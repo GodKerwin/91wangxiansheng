@@ -7,3 +7,4 @@ www.91wangjian.com 的静态主页。
 - 自定义域名：`91wangjian.com`、`www.91wangjian.com`
 
 自动部署：已接通 Cloudflare Workers Git 集成，推 main 分支即自动部署（2026-12-11 验证）。
+重连测试：2026-12-11 10:55 断开后重新接上 Git，验证 push 是否触发构建。
