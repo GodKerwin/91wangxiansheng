@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="www.91wangjian.com — 今日打烊，明天再开。" />
+    <link rel="icon" href="data:," />
+    <title>www.91wangjian.com · 今日打烊</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      :root{
+        --bg:#f3f3f1;
+        --surface:#ffffff;
+        --surface-2:#e9e9e6;
+        --ink:#131316;
+        --muted:#5c5c66;
+        --line:#131316;
+        --lime:#b8e62e;
+        --lime-ink:#1d2a00;
+        --violet:#5b3df0;
+        --pink:#ff3d7e;
+        --yellow:#ffc61a;
+        --shadow:10px 10px 0 #131316;
+        --radius:20px;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#101014;
+          --surface:#1b1b22;
+          --surface-2:#24242e;
+          --ink:#f4f4f2;
+          --muted:#a7a7b3;
+          --line:#f4f4f2;
+          --lime:#c6f542;
+          --lime-ink:#1d2a00;
+          --violet:#8b74ff;
+          --pink:#ff5c93;
+          --yellow:#ffd23e;
+          --shadow:10px 10px 0 rgba(0,0,0,.85);
+        }
+      }
+      *{ box-sizing:border-box; }
+      html{ scroll-behavior:smooth; }
+      body{
+        margin:0;
+        background:var(--bg);
+        color:var(--ink);
+        font-family:"Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        line-height:1.6;
+        overflow-x:hidden;
+        min-height:100vh;
+        display:flex;
+        flex-direction:column;
+      }
+      a{ color:inherit; }
+      .wrap{ width:min(1120px, 100% - 40px); margin-inline:auto; }
+      @media (max-width:560px){ .wrap{ width:calc(100% - 32px); } }
+
+      /* ---------- top bar ---------- */
+      .topbar{
+        position:sticky; top:0; z-index:50;
+        background:var(--bg);
+        border-bottom:2px solid var(--line);
+      }
+      .topbar-in{
+        display:flex; align-items:center; justify-content:space-between; gap:16px;
+        min-height:60px;
+      }
+      .brand{
+        font-family:"Archivo Black", "Noto Sans SC", sans-serif;
+        font-size:17px; letter-spacing:.02em; text-decoration:none; white-space:nowrap;
+      }
+      .brand em{ font-style:normal; color:var(--violet); }
+      .status-pill{
+        display:inline-flex; align-items:center; gap:8px;
+        font-weight:900; font-size:13px;
+        background:var(--surface); border:2px solid var(--line); border-radius:999px;
+        padding:6px 14px; white-space:nowrap;
+      }
+      .status-pill i{ width:8px; height:8px; border-radius:50%; background:var(--pink); display:inline-block; }
+      @media (max-width:560px){ .brand{ font-size:15px; } .status-pill{ font-size:12px; padding:5px 10px; } }
+
+      /* ---------- closed hero ---------- */
+      main{ flex:1; display:flex; align-items:center; }
+      .closed{
+        display:grid; grid-template-columns: 1.05fr .95fr; gap:48px;
+        align-items:center; padding:56px 0 64px; width:100%;
+      }
+      @media (max-width:860px){ .closed{ grid-template-columns:1fr; gap:40px; padding:40px 0 52px; } }
+      .closed-tag{
+        display:inline-flex; align-items:center; gap:8px;
+        background:var(--pink); color:#fff;
+        font-weight:900; font-size:13px; letter-spacing:.06em;
+        padding:7px 14px; border:2px solid var(--line); border-radius:999px;
+      }
+      .closed-tag i{ width:8px; height:8px; border-radius:50%; background:#fff; display:inline-block; animation:blink 1.6s steps(2) infinite; }
+      @keyframes blink{ 50%{ opacity:.2; } }
+      h1{
+        margin:20px 0 0; font-weight:900; line-height:1.08;
+        font-size:clamp(44px, 7vw, 76px); letter-spacing:-.01em;
+      }
+      h1 .hl{ background:linear-gradient(transparent 62%, var(--yellow) 62%); padding:0 2px; }
+      h1 .domain{
+        display:block; margin-top:14px;
+        font-family:"Archivo Black", sans-serif; font-weight:400;
+        font-size:clamp(19px, 2.6vw, 27px); letter-spacing:.01em; color:var(--violet);
+        word-break:break-all;
+      }
+      .closed-sub{ margin:20px 0 0; font-size:17px; color:var(--muted); max-width:34em; }
+      .closed-meta{ display:flex; gap:28px; flex-wrap:wrap; margin-top:36px; }
+      .closed-meta div b{ display:block; font-family:"Archivo Black", sans-serif; font-weight:400; font-size:22px; }
+      .closed-meta div span{ font-size:13px; color:var(--muted); }
+
+      /* closed sign card */
+      .sign-wrap{ position:relative; justify-self:center; width:min(360px, 86vw); }
+      .sign-card{
+        position:relative; border:3px solid var(--line); border-radius:26px;
+        background:var(--surface); box-shadow:var(--shadow);
+        padding:30px 26px 26px; transform:rotate(-2deg); text-align:center;
+      }
+      .sign-card .sign-top{
+        font-size:12px; font-weight:900; letter-spacing:.28em; color:var(--muted);
+      }
+      .sign-card .sign-big{
+        margin:10px 0 4px; font-weight:900; line-height:1.1;
+        font-size:clamp(52px, 14vw, 68px); letter-spacing:.04em;
+      }
+      .sign-card .sign-en{
+        font-family:"Archivo Black", sans-serif; font-weight:400;
+        font-size:15px; letter-spacing:.34em; color:var(--pink);
+      }
+      .sign-card .sign-line{
+        margin:20px auto 0; padding-top:16px; border-top:2px dashed var(--surface-2);
+        font-size:14px; color:var(--muted);
+      }
+      .sign-card .sign-line b{ color:var(--ink); }
+      .badge-spin{
+        position:absolute; top:-34px; right:-26px; width:104px; height:104px; z-index:2;
+        animation:spin 14s linear infinite; pointer-events:none;
+      }
+      .badge-spin text{ font-size:12.5px; font-weight:900; letter-spacing:.22em; fill:var(--ink); }
+      .badge-spin .core{ fill:var(--yellow); stroke:var(--line); stroke-width:2; }
+      @keyframes spin{ to{ transform:rotate(360deg); } }
+      @media (max-width:560px){ .badge-spin{ width:84px; height:84px; top:-24px; right:-8px; } }
+      .sticker{
+        position:absolute; left:-30px; bottom:64px; z-index:2;
+        background:var(--violet); color:#fff; font-weight:900; font-size:14px;
+        padding:8px 14px; border:2px solid var(--line); border-radius:12px;
+        transform:rotate(-7deg); box-shadow:4px 4px 0 var(--line);
+      }
+      @media (max-width:560px){ .sticker{ left:-6px; } }
+
+      /* ---------- marquee ---------- */
+      .marquee{
+        border-block:2px solid var(--line); background:var(--yellow); color:#131316;
+        overflow:hidden; white-space:nowrap; padding:10px 0;
+      }
+      .marquee-track{ display:inline-flex; gap:0; animation:mq 22s linear infinite; will-change:transform; }
+      .marquee span{
+        font-family:"Archivo Black", "Noto Sans SC", sans-serif; font-size:15px;
+        padding:0 18px; letter-spacing:.04em;
+      }
+      @keyframes mq{ to{ transform:translateX(-50%); } }
+
+      /* footer */
+      footer{
+        border-top:2px solid var(--line);
+        padding:30px 0 40px;
+      }
+      .foot{
+        display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; align-items:center;
+      }
+      .foot .fd{ font-family:"Archivo Black", sans-serif; font-size:16px; }
+      .foot p{ margin:4px 0 0; color:var(--muted); font-size:13px; }
+      .foot .clock{ font-weight:700; font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums; }
+
+      @media (prefers-reduced-motion: reduce){
+        html{ scroll-behavior:auto; }
+        .marquee-track, .badge-spin, .closed-tag i{ animation:none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-in">
+        <a class="brand" href="#top">91<em>WANGJIAN</em>.COM</a>
+        <span class="status-pill"><i></i>今日打烊 · CLOSED</span>
+      </div>
+    </header>
+
+    <main id="top">
+      <div class="wrap closed">
+        <div>
+          <span class="closed-tag"><i></i>暂停营业 · 今天先到这儿</span>
+          <h1>今天<span class="hl">打烊</span>了，<br />明天再开。
+            <span class="domain">WWW.91WANGJIAN.COM</span>
+          </h1>
+          <p class="closed-sub">网站先关一天：舞台撤了，灯也关了，主角回去休息。没什么大事，就是今天到此为止——明天同一时间，准时开门。</p>
+          <div class="closed-meta">
+            <div><b>今日</b><span>打烊休息</span></div>
+            <div><b>明日</b><span>恢复营业</span></div>
+            <div><b>01</b><span>天小假</span></div>
+          </div>
+        </div>
+
+        <div class="sign-wrap">
+          <svg class="badge-spin" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="core" cx="50" cy="50" r="17" />
+            <defs><path id="circ" d="M50,50 m-38,0 a38,38 0 1,1 76,0 a38,38 0 1,1 -76,0" /></defs>
+            <text><textPath href="#circ">91WANGJIAN.COM · CLOSED · SEE YOU TOMORROW ·</textPath></text>
+          </svg>
+          <div class="sign-card" role="img" aria-label="打烊告示牌：今日打烊，明天再开">
+            <div class="sign-top">— 公 告 —</div>
+            <div class="sign-big">今日打烊</div>
+            <div class="sign-en">CLOSED TODAY</div>
+            <p class="sign-line">明天（12 月 11 日）恢复营业<br /><b>先跳支舞的环节，明天补上。</b></p>
+          </div>
+          <span class="sticker">明天见，别跑空</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- MARQUEE -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track" id="mqTrack">
+        <span>今日打烊</span><span>✦</span><span>CLOSED TODAY</span><span>✦</span><span>明天再开</span><span>✦</span><span>SEE YOU TOMORROW</span><span>✦</span><span>WWW.91WANGJIAN.COM</span><span>✦</span>
+      </div>
+    </div>
+
+    <footer>
+      <div class="wrap foot">
+        <div>
+          <div class="fd">WWW.91WANGJIAN.COM</div>
+          <p>© 2026 91wangjian.com · 今日打烊，明天再开。</p>
+        </div>
+        <div class="clock" id="clock" aria-label="当前时间"></div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        // Marquee: duplicate track content for a seamless loop
+        var track = document.getElementById('mqTrack');
+        track.innerHTML += track.innerHTML;
+
+        // Clock (Asia/Shanghai)
+        var clockEl = document.getElementById('clock');
+        function tick() {
+          try {
+            clockEl.textContent = new Date().toLocaleString('zh-CN', {
+              timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric',
+              hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+          } catch (e) { clockEl.textContent = ''; }
+        }
+        tick();
+        setInterval(tick, 1000);
+      })();
+    </script>
+  </body>
+</html>
