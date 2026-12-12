@@ -8,33 +8,39 @@
 <title>王者万象棋攻略 · 双Ban速查</title>
 <style>
 :root{
---bg:#eef0f2; --panel:#fff; --panel2:#f7f8f9;
---ink:#1c2126; --muted:#5c666f; --faint:#8a949d;
---line:#dde1e5; --line2:#c8ced4;
+--bg:#e8eaef; --panel:#fff; --panel2:#f4f5f8; --panel3:#eceef3;
+--ink:#1d2129; --muted:#5a6470; --faint:#8a94a0;
+--line:#dde1e8; --line2:#c3cad4;
 --red:#b3372f; --red-bg:#fbeae8;
---gold:#8a6414; --gold-bg:#f6ecd4;
+--gold:#8a6414; --gold-solid:#c9a24b; --gold-bg:#f6ecd4;
 --teal:#0f6e64; --teal-bg:#e2f0ed;
 --amber:#8a5a10; --amber-bg:#f7ecd4;
---checker:rgba(28,33,38,.045);
+--purple:#241a45; --purple2:#32235e; --purple-ink:#f2eef8; --purple-mut:#b9b0d0;
+--checker:rgba(36,26,69,.05);
+--shadow:0 1px 2px rgba(29,33,41,.06),0 4px 14px rgba(29,33,41,.07);
+--shadow-lg:0 2px 4px rgba(29,33,41,.08),0 10px 28px rgba(36,26,69,.14);
+--r:14px;
 /* 六阵营固定色：三分绿 / 日落海橙 / 大河蓝 / 河洛红 / 逐鹿黄 / 建木紫，无阵营灰 */
---f-sanfen:#2e7d5b; --f-sanfen-bg:#e3f0e9;
---f-riluo:#b3541e; --f-riluo-bg:#f8eadd;
---f-dahe:#2f6fb2; --f-dahe-bg:#e2ecf6;
---f-heluo:#b3372f; --f-heluo-bg:#f9e7e5;
+--f-sanfen:#2e7d5b; --f-sanfen-bg:#e0efe6;
+--f-riluo:#b3541e; --f-riluo-bg:#f8e7d8;
+--f-dahe:#2f6fb2; --f-dahe-bg:#e0ebf6;
+--f-heluo:#b3372f; --f-heluo-bg:#f9e5e3;
 --f-zhulu:#8a6414; --f-zhulu-bg:#f6ecd4;
---f-jianmu:#6d4fa1; --f-jianmu-bg:#ece5f7;
---f-none:#6b757e; --f-none-bg:#eceef0;
+--f-jianmu:#6d4fa1; --f-jianmu-bg:#eae2f7;
+--f-none:#6b757e; --f-none-bg:#e9ebee;
 }
 @media (prefers-color-scheme: dark){
 :root{
---bg:#111417; --panel:#1a1e23; --panel2:#20252c;
---ink:#e8ebee; --muted:#a3adb6; --faint:#79848f;
---line:#2c333c; --line2:#3b444f;
+--bg:#101216; --panel:#1a1e26; --panel2:#21262f; --panel3:#262c37;
+--ink:#e9ecf1; --muted:#a6b0bc; --faint:#7c8794;
+--line:#2b323d; --line2:#3c4654;
 --red:#ef8d84; --red-bg:#37201e;
 --gold:#dcb96a; --gold-bg:#2e2716;
 --teal:#5fc4b5; --teal-bg:#17302c;
 --amber:#e3b96a; --amber-bg:#322812;
 --checker:rgba(255,255,255,.035);
+--shadow:0 1px 2px rgba(0,0,0,.35),0 4px 14px rgba(0,0,0,.3);
+--shadow-lg:0 2px 4px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.45);
 --f-sanfen:#63b98f; --f-sanfen-bg:#173028;
 --f-riluo:#e0955c; --f-riluo-bg:#38220f;
 --f-dahe:#7aabdd; --f-dahe-bg:#16283c;
@@ -49,7 +55,6 @@ html{scroll-behavior:smooth}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*{transition:none!important}}
 body{
 margin:0;color:var(--ink);background-color:var(--bg);
-/* 极淡棋盘格底纹，呼应站位棋盘；卡片保持纯色底 */
 background-image:
 linear-gradient(45deg,var(--checker) 25%,transparent 25%,transparent 75%,var(--checker) 75%),
 linear-gradient(45deg,var(--checker) 25%,transparent 25%,transparent 75%,var(--checker) 75%);
@@ -61,62 +66,11 @@ padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
 button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 a{color:var(--teal);text-decoration:none}
 a:hover{text-decoration:underline}
-.wrap{max-width:1080px;margin:0 auto;padding:0 14px 44px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 14px 48px}
 .num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--gold-solid);outline-offset:2px}
 
-/* 顶栏：S2「一念·神魔」主题带，深紫底 + 棋盘暗纹 + 金边 */
-.topbar{
-display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;
-margin-top:14px;padding:14px 16px;color:#f2eef8;
-background-color:#1b1530;
-background-image:
-linear-gradient(45deg,rgba(255,255,255,.05) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.05) 75%),
-linear-gradient(45deg,rgba(255,255,255,.05) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.05) 75%);
-background-size:28px 28px;background-position:0 0,14px 14px;
-border-bottom:3px solid #c9a24b;
-}
-.topbar .site{font-weight:800;font-size:18px;display:inline-flex;align-items:center;gap:9px}
-.topbar .site svg{flex:none}
-.s2-badge{
-font-size:12px;font-weight:800;color:#e8cf8f;border:1px solid #c9a24b;
-background:#2c1f4d;padding:2px 8px;white-space:nowrap;
-}
-.topbar .ver{color:#b9b0d0;font-size:13px}
-.topbar nav{margin-left:auto;display:flex;flex-wrap:wrap;gap:2px}
-.topbar nav a{color:#cfc8e2;padding:6px 8px;font-size:13px}
-.topbar nav a:hover{color:#e8cf8f;text-decoration:none}
-.sec-ico{display:inline-flex;align-items:center;color:var(--f-jianmu)}
-.sec-ico svg{display:block}
-
-section{margin-top:26px}
-h1{font-size:20px;margin:0}
-h2{font-size:17px;margin:0}
-.sec-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:10px}
-.sec-head .sub{color:var(--muted);font-size:13px}
-.sec-head .right{margin-left:auto}
-
-/* Ban 区 */
-.ban-box{background:var(--panel);border:1px solid var(--line2);padding:14px}
-.ban-note{margin:0 0 12px;color:var(--muted);font-size:13px}
-.ban-note b{color:var(--ink)}
-.faction-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.faction{
-border:1px solid var(--line2);border-top:4px solid var(--fc,var(--line2));
-background:var(--panel);padding:10px 8px;text-align:center;
-display:flex;flex-direction:column;gap:3px;align-items:center;min-height:78px;justify-content:center;
-}
-.faction:hover{border-color:var(--fc,var(--muted));border-top-color:var(--fc,var(--muted))}
-.faction .f-name{font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px}
-.faction .sw{width:9px;height:9px;flex:none;background:var(--fc)}
-.faction .f-kw{font-size:11.5px;color:var(--muted);line-height:1.4}
-.faction .f-tag{font-size:11px;color:var(--gold);font-weight:700}
-/* 已 Ban：整块填阵营色 + 白字，一眼看清（深色模式同） */
-.faction[aria-pressed="true"]{background:var(--fc-solid);border-color:var(--fc-solid);color:#fff}
-.faction[aria-pressed="true"] .f-name{color:#fff}
-.faction[aria-pressed="true"] .sw{background:#fff}
-.faction[aria-pressed="true"] .f-kw{color:#fff;font-weight:800;font-size:13px}
-.faction[aria-pressed="true"] .f-tag{color:#ffe9a8}
-/* 阵营色绑定：--fc 随深浅模式，--fc-solid 为 Ban 选中填充色（白字对比足够） */
+/* 阵营徽记：自绘 SVG，阵营色底 + 白色纹样 */
 .f-sanfen{--fc:var(--f-sanfen);--fc-bg:var(--f-sanfen-bg);--fc-solid:#2e7d5b}
 .f-riluo{--fc:var(--f-riluo);--fc-bg:var(--f-riluo-bg);--fc-solid:#b3541e}
 .f-dahe{--fc:var(--f-dahe);--fc-bg:var(--f-dahe-bg);--fc-solid:#2f6fb2}
@@ -124,226 +78,390 @@ display:flex;flex-direction:column;gap:3px;align-items:center;min-height:78px;ju
 .f-zhulu{--fc:var(--f-zhulu);--fc-bg:var(--f-zhulu-bg);--fc-solid:#8a6414}
 .f-jianmu{--fc:var(--f-jianmu);--fc-bg:var(--f-jianmu-bg);--fc-solid:#6d4fa1}
 .f-none{--fc:var(--f-none);--fc-bg:var(--f-none-bg);--fc-solid:#6b757e}
-.presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;font-size:13px;color:var(--muted)}
-.preset{padding:5px 10px;border:1px solid var(--line2);background:var(--panel);font-size:13px;min-height:32px}
+.f-ico{
+display:inline-flex;align-items:center;justify-content:center;flex:none;
+width:18px;height:18px;border-radius:5px;color:#fff;background:var(--fc-solid,#6b757e);
+}
+.f-ico svg{width:13px;height:13px;display:block}
+.f-ico.lg{width:46px;height:46px;border-radius:12px}
+.f-ico.lg svg{width:30px;height:30px}
+.f-ico.md{width:24px;height:24px;border-radius:7px}
+.f-ico.md svg{width:17px;height:17px}
+
+/* 顶栏主题带：S2 神魔深紫金 + 棋盘暗纹 */
+.topbar{
+margin-top:14px;padding:20px 20px 16px;color:var(--purple-ink);
+background-color:var(--purple);
+background-image:
+linear-gradient(45deg,rgba(255,255,255,.055) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.055) 75%),
+linear-gradient(45deg,rgba(255,255,255,.055) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.055) 75%);
+background-size:30px 30px;background-position:0 0,15px 15px;
+border:1px solid #17102e;border-bottom:3px solid var(--gold-solid);
+border-radius:18px;box-shadow:var(--shadow-lg);
+}
+.topbar-main{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.topbar .site{font-weight:900;font-size:27px;letter-spacing:.5px;display:inline-flex;align-items:center;gap:11px;line-height:1.2}
+.topbar .site svg{flex:none}
+.s2-badge{
+font-size:12.5px;font-weight:800;color:#e8cf8f;border:1px solid var(--gold-solid);
+background:var(--purple2);padding:3px 10px;border-radius:999px;white-space:nowrap;
+}
+.topbar .ver{color:var(--purple-mut);font-size:13px}
+.hero-stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.stat{
+display:inline-flex;align-items:baseline;gap:6px;padding:6px 12px;border-radius:10px;
+background:rgba(255,255,255,.07);border:1px solid rgba(232,207,143,.35);
+font-size:12.5px;color:var(--purple-mut);
+}
+.stat b{font-size:17px;color:#e8cf8f;font-family:ui-monospace,Menlo,monospace}
+.avatar-strip{display:flex;flex-wrap:wrap;gap:5px;margin-top:14px}
+.avatar-strip img{width:30px;height:30px;object-fit:cover;border-radius:8px;border:1px solid rgba(232,207,143,.45);display:block}
+.topbar nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.topbar nav a{
+color:#ddd6f0;padding:6px 13px;font-size:13.5px;font-weight:600;border-radius:999px;
+border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.05);
+}
+.topbar nav a:hover{color:#e8cf8f;border-color:var(--gold-solid);text-decoration:none}
+
+/* 板块标题 */
+section{margin-top:30px}
+h1{font-size:21px;margin:0}
+h2{font-size:19px;margin:0}
+.sec-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
+.sec-head::before{content:"";width:5px;height:24px;border-radius:3px;background:var(--gold-solid);flex:none}
+.sec-ico{
+display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:none;
+border-radius:9px;background:var(--f-jianmu-bg);color:var(--f-jianmu);
+}
+.sec-ico svg{display:block}
+.sec-head .sub{color:var(--muted);font-size:13px}
+.sec-head .right{margin-left:auto}
+
+/* 速查主卡 */
+.ban-box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow)}
+.step-label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:800;font-size:16px;margin:20px 0 10px}
+.step-label:first-child{margin-top:0}
+.step-num{
+display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none;
+border-radius:50%;background:var(--purple);color:#e8cf8f;font-size:13.5px;font-weight:900;
+border:1.5px solid var(--gold-solid);
+}
+.step-sub{font-weight:400;color:var(--muted);font-size:13px}
+.player-search{
+width:100%;max-width:340px;padding:9px 13px;border:1px solid var(--line2);border-radius:10px;
+background:var(--panel2);color:var(--ink);font:inherit;font-size:14px;margin-bottom:10px;
+}
+.player-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.player{
+position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;
+padding:10px 4px 8px;background:var(--panel2);border:1.5px solid var(--line);border-radius:13px;
+font-size:14px;transition:border-color .12s,background .12s;
+}
+.player:hover{border-color:var(--line2)}
+.player .p-ico{width:50px;height:50px;object-fit:cover;border-radius:11px;display:block}
+.player .p-any{
+width:50px;height:50px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;
+background:var(--f-jianmu-bg);color:var(--f-jianmu);
+}
+.player .p-any svg{width:30px;height:30px}
+.player .p-name{font-weight:700;line-height:1.25}
+.player .p-tag{font-size:11px;color:var(--muted);line-height:1.3}
+.player .p-count{
+position:absolute;top:6px;right:6px;min-width:20px;padding:1px 5px;border-radius:999px;
+background:var(--gold-solid);color:#3a2a08;font-size:11px;font-weight:800;line-height:1.5;
+font-family:ui-monospace,Menlo,monospace;
+}
+.player .p-none{position:absolute;top:6px;right:6px;padding:1px 6px;border-radius:999px;background:var(--red-bg);color:var(--red);font-size:10.5px;font-weight:700;line-height:1.6}
+.player[aria-pressed="true"]{
+border-color:var(--gold-solid);background:var(--gold-bg);
+box-shadow:inset 0 0 0 1.5px var(--gold-solid),var(--shadow);
+}
+.player[aria-pressed="true"] .p-name{color:var(--gold)}
+
+.ban-note{margin:0 0 12px;color:var(--muted);font-size:13px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.ban-note b{color:var(--ink)}
+.faction-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.faction{
+position:relative;overflow:hidden;border:1.5px solid var(--line);border-radius:15px;
+background:var(--panel2);padding:13px 6px 11px;text-align:center;
+display:flex;flex-direction:column;gap:5px;align-items:center;justify-content:flex-start;
+transition:border-color .12s,background .12s;
+}
+.faction::before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:var(--fc-solid)}
+.faction:hover{border-color:var(--fc)}
+.faction .f-name{font-weight:800;font-size:15.5px;line-height:1.3}
+.faction .f-kw{font-size:11.5px;color:var(--muted);line-height:1.45}
+.faction .f-tag{font-size:11px;color:var(--gold);background:var(--gold-bg);border:1px solid var(--gold-solid);padding:0 7px;border-radius:999px;font-weight:800;line-height:1.7}
+/* 已 Ban：整块阵营色 + 斜纹 + 白字 */
+.faction[aria-pressed="true"]{
+background-color:var(--fc-solid);border-color:var(--fc-solid);color:#fff;
+background-image:repeating-linear-gradient(-45deg,rgba(255,255,255,.13) 0 8px,transparent 8px 16px);
+box-shadow:var(--shadow);
+}
+.faction[aria-pressed="true"]::before{background:rgba(0,0,0,.25)}
+.faction[aria-pressed="true"] .f-ico{background:#fff;color:var(--fc-solid)}
+.faction[aria-pressed="true"] .f-kw{color:#fff;font-weight:900;font-size:15px}
+.faction[aria-pressed="true"] .f-tag{color:#3a2a08;background:#ffe9a8;border-color:#ffe9a8}
+.presets{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:13px;font-size:13px;color:var(--muted)}
+.preset{
+display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--line2);
+border-radius:999px;background:var(--panel);font-size:13px;min-height:34px;
+}
 .preset:hover{border-color:var(--muted)}
 .preset.active{border-color:var(--red);color:var(--red);background:var(--red-bg);font-weight:700}
-.clear-btn{padding:5px 10px;border:1px solid var(--line2);background:var(--panel);font-size:13px;color:var(--muted);min-height:32px}
+.clear-btn{padding:6px 12px;border:1px solid var(--line2);border-radius:999px;background:var(--panel);font-size:13px;color:var(--muted);min-height:34px}
 .clear-btn:hover{color:var(--ink)}
+.caliber{margin:14px 0 0;padding-top:11px;border-top:1px dashed var(--line);color:var(--muted);font-size:12.5px}
 
-.results-head{margin:16px 0 8px;font-size:13.5px;color:var(--muted)}
-.results-head b{color:var(--ink);font-size:15px}
-.rec-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.rec{
-border:1px solid var(--line2);background:var(--panel);padding:12px;text-align:left;width:100%;
-display:flex;flex-direction:column;gap:7px;
+/* 结果 */
+.results-head{margin:18px 0 10px;font-size:13.5px;color:var(--muted)}
+.results-head b{color:var(--ink);font-size:15.5px}
+.rec-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.result-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:11px}
+.rec,.mini{
+border:1.5px solid var(--line);background:var(--panel);border-radius:16px;padding:15px;text-align:left;width:100%;
+display:flex;flex-direction:column;gap:9px;box-shadow:var(--shadow);transition:border-color .12s;
 }
-.rec:hover{border-color:var(--muted)}
-.rec.top{border-color:var(--gold);border-top:3px solid var(--gold)}
-.rec .rec-label{font-size:12px;font-weight:800;color:var(--gold)}
-.rec.alt .rec-label{color:var(--teal)}
-.rec.easy .rec-label{color:var(--muted)}
-.rec h3{margin:0;font-size:17px;line-height:1.3}
-.rec .summary{margin:0;color:var(--muted);font-size:13px;line-height:1.6;flex:1}
-.rec .open-hint{font-size:13px;font-weight:700;color:var(--teal)}
+.rec:hover,.mini:hover{border-color:var(--gold-solid)}
+.rec.top{border-color:var(--gold-solid);box-shadow:inset 0 0 0 1px var(--gold-solid),var(--shadow-lg)}
+.rec-label{
+align-self:flex-start;font-size:12px;font-weight:900;letter-spacing:.5px;
+padding:2px 10px;border-radius:999px;background:var(--panel3);color:var(--muted);
+}
+.rec.top .rec-label{background:var(--gold-solid);color:#3a2a08}
+.rec.alt .rec-label{background:var(--teal-bg);color:var(--teal)}
+.rec h3{margin:0;font-size:19px;line-height:1.3}
+.mini h4{margin:0;font-size:16.5px;line-height:1.35}
+.rec .summary,.mini p{margin:0;color:var(--muted);font-size:13px;line-height:1.65;flex:1}
+.open-hint{font-size:13.5px;font-weight:800;color:var(--teal)}
 .empty-slot{
-border:1px dashed var(--line2);padding:18px 12px;color:var(--muted);font-size:13px;
-display:flex;align-items:center;justify-content:center;text-align:center;background:var(--panel2);
+border:1.5px dashed var(--line2);border-radius:16px;padding:22px 12px;color:var(--muted);font-size:13px;
+display:flex;align-items:center;justify-content:center;text-align:center;background:var(--panel2);line-height:1.7;
 }
-.meta-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:12.5px;color:var(--muted)}
+.meta-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--muted)}
 .tag{
-display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border:1px solid var(--line);
-background:var(--panel2);font-size:12px;color:var(--muted);white-space:nowrap;
+display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border:1px solid var(--line);
+border-radius:999px;background:var(--panel2);font-size:12px;color:var(--muted);white-space:nowrap;line-height:1.6;
 }
-.tag .sw{width:8px;height:8px;flex:none}
-.tag.faction-tag{color:var(--fc);background:var(--fc-bg);border-color:var(--fc);font-weight:700}
-.tag.faction-tag .sw{background:var(--fc)}
-.tag.core{color:var(--ink);font-weight:600;padding:2px 7px 2px 3px;border-top:3px solid var(--fc,var(--line2))}
-.h-ico{width:20px;height:20px;object-fit:cover;flex:none;display:block}
-.tag.core .h-ico{width:18px;height:18px}
-.core-strip{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
-.tag.tier{font-weight:800;color:var(--gold);background:var(--gold-bg);border-color:var(--gold)}
-.tag.status{color:var(--amber);background:var(--amber-bg);border-color:var(--amber);font-weight:700;white-space:normal;line-height:1.4}
+.tag.faction-tag{color:var(--fc);background:var(--fc-bg);border-color:var(--fc);font-weight:800;padding-left:3px}
+.tag.tier{font-weight:900;color:#3a2a08;background:var(--gold-solid);border-color:var(--gold-solid)}
+.tag.status{color:var(--amber);background:var(--amber-bg);border-color:var(--amber);font-weight:700;white-space:normal}
 .tag.status.playable{color:var(--teal);background:var(--teal-bg);border-color:var(--teal)}
-.tag.status.watch{color:var(--gold);background:var(--gold-bg);border-color:var(--gold)}
-.tag.status.new{color:var(--gold);background:var(--gold-bg);border-color:var(--gold)}
+.tag.status.watch,.tag.status.new{color:var(--gold);background:var(--gold-bg);border-color:var(--gold-solid)}
+.core-strip{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.core-ava{display:inline-flex;flex-direction:column;align-items:center;gap:2px;width:58px;text-align:center}
+.core-ava .h-ico{width:42px;height:42px;object-fit:cover;border-radius:10px;border-top:3px solid var(--fc-solid,var(--line2));display:block;background:var(--panel3)}
+.core-ava .c-nm{font-size:11px;color:var(--muted);line-height:1.3;overflow-wrap:anywhere}
+.core-ava .c-none{width:42px;height:42px;border-radius:10px;background:var(--panel3);color:var(--faint);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800}
+.card-foot{border-top:1px dashed var(--line);padding-top:9px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:12.5px;color:var(--muted)}
+.heat b{color:var(--ink);font-size:14px}
+.blocked-box,.alt-box{margin-top:16px}
+.blocked-box h3,.alt-box h3{font-size:14.5px;margin:0 0 9px}
+.mini.blocked{opacity:.72;background:var(--panel2)}
+.mini .block-why{color:var(--red);font-weight:800;font-size:13px}
+
+/* 榜单 */
+.rank-table{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
+.rank-head,.rank-row{
+display:grid;grid-template-columns:44px minmax(0,1.7fr) minmax(0,1.05fr) 104px 52px 150px;
+gap:10px;align-items:center;padding:11px 14px;
+}
+.rank-head{font-size:12px;color:var(--faint);border-bottom:1px solid var(--line2);background:var(--panel2);font-weight:700}
+.rank-row{width:100%;text-align:left;border-bottom:1px solid var(--line)}
+.rank-row:last-child{border-bottom:none}
+.rank-row:hover{background:var(--panel2)}
 .rank-row>*{min-width:0}
-.step-label{font-weight:800;font-size:14px;margin:14px 0 8px}
-.step-label:first-child{margin-top:0}
-.step-label span{font-weight:400;color:var(--muted);font-size:13px;margin-left:8px}
-.player-search{width:100%;max-width:320px;padding:8px 10px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);font:inherit;font-size:14px;margin-bottom:8px}
-.caliber{margin:14px 0 0;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
-.result-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
-.blocked-box{margin-top:14px}
-.blocked-box h3,.alt-box h3{font-size:14px;margin:0 0 8px}
-.mini.blocked{opacity:.75;background:var(--panel2)}
-.mini .block-why{color:var(--red);font-weight:700;font-size:13px}
-.alt-box{margin-top:14px}
-.player .p-none{color:var(--red);font-size:11.5px}
+.rank-no{
+display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;
+font-family:ui-monospace,Menlo,monospace;font-size:14px;font-weight:800;color:var(--muted);background:var(--panel3);
+}
+.rank-no.m1{background:var(--gold-solid);color:#3a2a08;box-shadow:inset 0 0 0 2px #a37f2c}
+.rank-no.m2{background:#c7ccd4;color:#3c434e;box-shadow:inset 0 0 0 2px #9aa3ae}
+.rank-no.m3{background:#d29a6b;color:#4a2c12;box-shadow:inset 0 0 0 2px #b07a4a}
+.rank-main h3{margin:0;font-size:15.5px}
+.rank-main p{margin:3px 0 0;color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px}
+.rank-main .h-ico{width:21px;height:21px;object-fit:cover;border-radius:6px;display:block}
+.rank-usage{font-size:13px;color:var(--muted)}
+.rank-usage b{color:var(--ink);font-size:14.5px}
+.usage-bar{display:block;height:5px;border-radius:3px;background:var(--panel3);margin-top:4px;overflow:hidden}
+.usage-bar i{display:block;height:100%;border-radius:3px;background:var(--gold-solid)}
+.rank-score{font-weight:800;color:var(--gold)}
+.ico-coin{
+display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;flex:none;
+border-radius:50%;background:var(--gold-solid);color:#3a2a08;font-size:10px;font-weight:800;vertical-align:-3px;margin-right:5px;
+}
+.note{margin-top:9px;font-size:13px;color:var(--muted)}
+.note b{color:var(--ink)}
 
 /* B站索引 */
-.bili{background:var(--panel);border:1px solid var(--line2)}
-.bili-group{padding:10px 12px;border-bottom:1px solid var(--line)}
-.bili-group:last-child{border-bottom:none}
-.bili-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
-.bili-head .up{font-weight:800;font-size:14.5px}
-.bili-head .fans{color:var(--gold);font-size:12.5px;font-weight:700}
+.bili{display:flex;flex-direction:column;gap:11px}
+.bili-group{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:13px 15px;box-shadow:var(--shadow)}
+.bili-head{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center}
+.up-ava{
+display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:none;
+border-radius:9px;background:var(--purple);color:#e8cf8f;font-weight:900;font-size:14px;
+border:1px solid var(--gold-solid);
+}
+.bili-head .up{font-weight:800;font-size:15px;color:var(--ink)}
+a.up:hover{color:var(--teal)}
+.bili-head .fans{color:var(--gold);background:var(--gold-bg);border:1px solid var(--gold-solid);padding:0 8px;border-radius:999px;font-size:12px;font-weight:800;line-height:1.8}
 .bili-head .role{color:var(--muted);font-size:12.5px}
-.bili-list{margin:6px 0 0;padding:0;list-style:none}
-.bili-list li{display:flex;flex-wrap:wrap;gap:2px 10px;padding:4px 0;border-top:1px dashed var(--line);font-size:13.5px}
+.bili-list{margin:8px 0 0;padding:0;list-style:none}
+.bili-list li{position:relative;display:flex;flex-wrap:wrap;gap:3px 10px;align-items:center;padding:8px 8px;border-top:1px dashed var(--line);font-size:13.5px;border-radius:8px}
 .bili-list li:first-child{border-top:none}
-.bili-list .v-title{font-weight:600}
+.bili-list li:has(a.v-title):hover{background:var(--panel2)}
+.bili-list .v-title{font-weight:700;color:var(--ink)}
+.bili-list a.v-title{color:var(--ink)}
+.bili-list a.v-title:hover{color:var(--teal);text-decoration:none}
+.bili-list a.v-title::after{content:"";position:absolute;inset:0}
+.bili-list span.v-title{color:var(--muted);font-weight:600}
+.v-chip{
+display:inline-flex;align-items:center;gap:4px;flex:none;padding:1px 8px;border-radius:999px;
+font-size:11px;font-weight:800;line-height:1.7;border:1px solid var(--line2);color:var(--muted);background:var(--panel2);
+}
+.v-chip.play{background:#fb7299;border-color:#fb7299;color:#fff}
+.v-chip.space{color:var(--teal);border-color:var(--teal);background:var(--teal-bg)}
+.v-chip.todo{color:var(--faint);border-style:dashed}
 .bili-list .v-meta{color:var(--faint);font-size:12.5px}
 .bili-list .v-for{color:var(--muted);font-size:12.5px;margin-left:auto;text-align:right}
 @media (max-width:560px){.bili-list .v-for{margin-left:0;text-align:left;width:100%}}
 
-/* 榜单表格 */
-.rank-table{background:var(--panel);border:1px solid var(--line2)}
-.rank-head,.rank-row{
-display:grid;grid-template-columns:40px minmax(0,1.6fr) minmax(0,1.1fr) 96px 64px 128px;
-gap:10px;align-items:center;padding:9px 12px;
-}
-.rank-head{font-size:12px;color:var(--faint);border-bottom:1px solid var(--line2);background:var(--panel2)}
-.rank-row{width:100%;text-align:left;border-bottom:1px solid var(--line)}
-.rank-row:last-child{border-bottom:none}
-.rank-row:hover{background:var(--panel2)}
-.rank-no{font-family:ui-monospace,Menlo,monospace;font-size:16px;font-weight:700;color:var(--muted)}
-.rank-row:first-of-type .rank-no{color:var(--gold)}
-.rank-main h3{margin:0;font-size:15px}
-.rank-main p{margin:2px 0 0;color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px}
-.rank-main .h-ico{width:20px;height:20px}
-.ico-coin{
-display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:none;
-border-radius:50%;background:#c9a24b;color:#3a2a08;font-size:10px;font-weight:800;vertical-align:-3px;margin-right:5px;
-}
-.rank-usage{font-size:13px;color:var(--muted)}
-.rank-usage b{color:var(--ink)}
-.note{margin-top:8px;font-size:13px;color:var(--muted)}
-.note b{color:var(--ink)}
-
 /* 改动 / 基础规则 */
-.plain-list{background:var(--panel);border:1px solid var(--line2)}
+.plain-list{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
 .plain-list .row{
-display:grid;grid-template-columns:128px minmax(0,1fr);gap:12px;
-padding:9px 12px;border-bottom:1px solid var(--line);font-size:13.5px;
+display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px;
+padding:12px 15px;border-bottom:1px solid var(--line);font-size:13.5px;align-items:start;
 }
+.plain-list .row:nth-child(even){background:var(--panel2)}
 .plain-list .row:last-child{border-bottom:none}
-.plain-list .k{font-weight:700}
+.plain-list .k{font-weight:800;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .plain-list .v{color:var(--muted)}
 .plain-list .v b{color:var(--ink)}
+.f-legend{display:inline-flex;flex-wrap:wrap;gap:5px;vertical-align:-4px;margin-left:4px}
 
-/* 棋手 */
-.player-grid{display:flex;flex-wrap:wrap;gap:6px}
-.player{
-display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 5px;min-height:38px;
-background:var(--panel);border:1px solid var(--line2);font-size:13.5px;
-}
-.player .p-ico{width:28px;height:28px;object-fit:cover;flex:none;display:block}
-.player .p-any{
-width:28px;height:28px;flex:none;display:inline-flex;align-items:center;justify-content:center;
-background:var(--f-jianmu-bg);color:var(--f-jianmu);font-weight:800;font-size:13px;
-}
-.player:hover{border-color:var(--muted)}
-.player[aria-pressed="true"]{border-color:var(--teal);background:var(--teal-bg);font-weight:700}
-.player .p-tag{font-size:11.5px;color:var(--muted);font-weight:400}
-.player .p-count{font-size:11px;color:var(--faint);font-family:ui-monospace,Menlo,monospace}
-.player-results{margin-top:12px}
-.mini-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
-.mini{text-align:left;background:var(--panel);border:1px solid var(--line2);padding:12px;display:flex;flex-direction:column;gap:7px;width:100%}
-.mini:hover{border-color:var(--muted)}
-.mini h4{margin:0;font-size:15px}
-.mini p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
-
-
-footer{margin-top:36px;border-top:1px solid var(--line2);padding-top:12px;color:var(--faint);font-size:12.5px;line-height:1.8}
-footer .links{display:flex;flex-wrap:wrap;gap:4px 16px}
-footer a{color:var(--muted)}
+footer{margin-top:38px;border-top:1px solid var(--line2);padding-top:14px;color:var(--faint);font-size:12.5px;line-height:1.85}
+footer .links{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+footer .links a{color:var(--muted);border:1px solid var(--line2);border-radius:999px;padding:3px 12px;background:var(--panel)}
+footer .links a:hover{color:var(--teal);text-decoration:none}
 
 /* 详情抽屉 */
-.scrim{position:fixed;inset:0;background:rgba(8,10,12,.5);opacity:0;pointer-events:none;transition:opacity .18s;z-index:40}
+.scrim{position:fixed;inset:0;background:rgba(10,8,20,.55);opacity:0;pointer-events:none;transition:opacity .18s;z-index:40}
 .scrim.open{opacity:1;pointer-events:auto}
 .drawer{
-position:fixed;top:0;right:0;height:100dvh;width:min(560px,100vw);z-index:41;
+position:fixed;top:0;right:0;height:100dvh;width:min(580px,100vw);z-index:41;
 background:var(--bg);border-left:1px solid var(--line2);
 transform:translateX(102%);transition:transform .2s ease;display:flex;flex-direction:column;
+box-shadow:var(--shadow-lg);
 }
 .drawer.open{transform:none}
-.drawer-head{padding:14px 16px 12px;border-bottom:1px solid var(--line2);background:var(--panel);display:flex;gap:12px;align-items:flex-start}
-.drawer-head h3{margin:0;font-size:20px;line-height:1.3}
-.drawer-head .d-sub{margin-top:4px;color:var(--muted);font-size:13px}
-.close-btn{margin-left:auto;flex:none;width:36px;height:36px;border:1px solid var(--line2);background:var(--panel2);font-size:15px;color:var(--muted)}
+.drawer-head{
+padding:16px 18px 14px;color:var(--purple-ink);display:flex;gap:12px;align-items:flex-start;
+background-color:var(--purple);
+background-image:
+linear-gradient(45deg,rgba(255,255,255,.055) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.055) 75%),
+linear-gradient(45deg,rgba(255,255,255,.055) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.055) 75%);
+background-size:26px 26px;background-position:0 0,13px 13px;
+border-bottom:3px solid var(--gold-solid);
+}
+.drawer-head h3{margin:0;font-size:22px;line-height:1.3}
+.drawer-head .d-sub{margin-top:5px;color:var(--purple-mut);font-size:13px;line-height:1.6}
+.close-btn{margin-left:auto;flex:none;width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);font-size:15px;color:var(--purple-ink)}
 .drawer-body{overflow-y:auto;padding:16px 16px calc(24px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-.d-sec{margin-bottom:18px}
-.d-sec h4{margin:0 0 7px;font-size:13.5px;color:var(--ink)}
-.d-sec p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.7}
-.chain{background:var(--panel);border:1px solid var(--line2);border-left:3px solid var(--gold);padding:10px 12px;font-size:13.5px;line-height:1.7}
-.hero-chips{display:flex;flex-wrap:wrap;gap:6px}
+.d-sec{margin-bottom:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 15px;box-shadow:var(--shadow)}
+.d-sec h4{margin:0 0 9px;font-size:14.5px;color:var(--ink);display:flex;align-items:center;gap:8px}
+.d-sec h4::before{content:"";width:4px;height:17px;border-radius:2px;background:var(--gold-solid);flex:none}
+.d-sec p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.75}
+.chain{background:var(--gold-bg);border:1px solid var(--gold-solid);border-radius:10px;padding:11px 13px;font-size:13.5px;line-height:1.75;color:var(--ink)}
+.hero-chips{display:flex;flex-wrap:wrap;gap:7px}
 .hero-chip{
-border:1px solid var(--line2);border-top:3px solid var(--fc,var(--line2));
-background:var(--panel);padding:4px 9px 4px 4px;font-size:13px;
+border:1.5px solid var(--line);border-top:3px solid var(--fc-solid,var(--line2));border-radius:11px;
+background:var(--panel2);padding:5px 10px 5px 5px;font-size:13px;
 display:inline-flex;align-items:center;gap:6px;
 }
-.hero-chip .h-ico{width:28px;height:28px}
+.hero-chip .h-ico{width:30px;height:30px;object-fit:cover;border-radius:8px;display:block}
 .hero-chip .tier{color:var(--faint);font-size:11.5px}
-.hero-chip .star{color:var(--gold)}
+.hero-chip .star{color:var(--gold-solid)}
 .hero-chip .role{color:var(--muted);font-size:12px}
-.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.kv .cell{background:var(--panel);border:1px solid var(--line);padding:10px 12px}
-.kv .cell h5{margin:0 0 5px;font-size:12.5px;color:var(--faint)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.kv .cell{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:11px 13px}
+.kv .cell h5{margin:0 0 5px;font-size:12.5px;color:var(--gold);font-weight:800}
 .kv .cell p{font-size:13px}
-.code-box{border:1px dashed var(--line2);padding:10px 12px;background:var(--panel2);font-size:13px;color:var(--muted)}
+.code-box{border:1.5px dashed var(--line2);border-radius:11px;padding:11px 13px;background:var(--panel2);font-size:13px;color:var(--muted)}
 .code-box b{color:var(--ink)}
-.src-line{font-size:12.5px;color:var(--faint);line-height:1.8}
-.swap-note{margin:8px 0 0;color:var(--muted);font-size:12.5px}
+.src-line{font-size:12.5px;color:var(--faint);line-height:1.85;padding:0 4px}
+.swap-note{margin:9px 0 0;color:var(--gold);font-size:12.5px;font-weight:700}
 
-/* 站位图：棋盘格底 + 英雄头像格，格顶色条 = 英雄所属阵营 */
+/* 站位图：棋盘格 + 英雄头像格，角标为阵营徽记 */
 .board{
-border:1px solid var(--line2);padding:10px;background-color:var(--panel2);
+border:1.5px solid var(--line2);border-radius:14px;padding:12px;background-color:var(--panel3);
 background-image:
 linear-gradient(45deg,var(--checker) 25%,transparent 25%,transparent 75%,var(--checker) 75%),
 linear-gradient(45deg,var(--checker) 25%,transparent 25%,transparent 75%,var(--checker) 75%);
-background-size:36px 36px;background-position:0 0,18px 18px;
+background-size:38px 38px;background-position:0 0,19px 19px;
 }
-.board-row{display:grid;gap:6px;margin-bottom:6px}
+.board-row{display:grid;gap:7px;margin-bottom:7px}
 .board-row:last-of-type{margin-bottom:0}
-.board-label{font-size:11.5px;color:var(--faint);margin:0 0 4px;font-weight:700}
+.board-label{margin:0 0 6px}
+.board-label span{
+display:inline-block;font-size:11.5px;font-weight:800;color:#e8cf8f;background:var(--purple);
+border:1px solid var(--gold-solid);padding:1px 10px;border-radius:999px;line-height:1.7;
+}
 .cell-hero{
-border:1px solid var(--line2);border-top:4px solid var(--fc,var(--line2));
-background:var(--panel);min-height:104px;min-width:0;
+position:relative;border:1.5px solid var(--line2);border-top:4px solid var(--fc-solid,var(--line2));
+border-radius:12px;background:var(--panel);min-height:108px;min-width:0;
 display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;
-padding:7px 3px 6px;text-align:center;
+padding:8px 3px 7px;text-align:center;box-shadow:var(--shadow);
 }
-.cell-hero .h-ico{width:54px;height:54px;max-width:100%}
-.cell-hero .c-name{font-weight:700;font-size:12.5px;line-height:1.3;overflow-wrap:anywhere}
+.cell-hero .f-ico{position:absolute;top:5px;left:5px;width:17px;height:17px;border-radius:5px}
+.cell-hero .f-ico svg{width:12px;height:12px}
+.cell-hero .h-ico{width:54px;height:54px;max-width:100%;object-fit:cover;border-radius:10px;display:block}
+.cell-hero .c-name{font-weight:800;font-size:12.5px;line-height:1.3;overflow-wrap:anywhere}
 .cell-hero .c-meta{font-size:11px;color:var(--muted);line-height:1.3}
-.cell-hero .star{color:var(--gold)}
-.cell-hero.main{border-color:var(--gold);border-top-color:var(--gold);background:var(--gold-bg);box-shadow:inset 0 0 0 1px var(--gold)}
+.cell-hero .star{color:var(--gold-solid)}
+.cell-hero.main{border-color:var(--gold-solid);border-top-color:var(--gold-solid);background:var(--gold-bg);box-shadow:inset 0 0 0 1.5px var(--gold-solid),var(--shadow)}
 .cell-hero.main .c-name{color:var(--gold)}
-.cell-hero.main .c-meta{color:var(--gold);font-weight:700}
-.cell-empty{border:1px dashed var(--line);min-height:104px;background:transparent}
-@media (max-width:560px){
-.cell-hero{min-height:92px}
-.cell-hero .h-ico{width:44px;height:44px}
-.cell-hero .c-name{font-size:11.5px}
-.cell-empty{min-height:92px}
-}
-.board-note{margin-top:8px;font-size:12.5px;color:var(--muted);line-height:1.65}
+.cell-hero.main .c-meta{color:var(--gold);font-weight:800}
+.cell-empty{border:1.5px dashed var(--line2);border-radius:12px;min-height:108px;background:transparent}
+.board-note{margin-top:9px;font-size:12.5px;color:var(--muted);line-height:1.7}
 
 @media (max-width:860px){
 .rec-grid{grid-template-columns:1fr}
 .rank-head{display:none}
-.rank-row{grid-template-columns:34px minmax(0,1fr) auto;grid-template-areas:"no main usage" "no deps deps"}
+.rank-row{grid-template-columns:38px minmax(0,1fr) auto;grid-template-areas:"no main usage" "no deps deps" "no tags tags"}
 .rank-no{grid-area:no}
 .rank-main{grid-area:main}
 .rank-deps{grid-area:deps}
 .rank-usage{grid-area:usage;text-align:right}
 .rank-score{display:none}
+.rank-tags{grid-area:tags}
 }
 @media (max-width:560px){
-.faction-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-.plain-list .row{grid-template-columns:96px minmax(0,1fr)}
+.wrap{padding:0 10px 44px}
+.topbar{padding:16px 14px 13px;border-radius:16px}
+.topbar .site{font-size:22px}
+.avatar-strip img{width:26px;height:26px}
+.ban-box{padding:14px 12px;border-radius:16px}
+.player-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.player{padding:8px 2px 7px;border-radius:11px}
+.player .p-ico,.player .p-any{width:38px;height:38px;border-radius:9px}
+.player .p-any svg{width:23px;height:23px}
+.player .p-name{font-size:12.5px}
+.player .p-tag{display:none}
+.player .p-count{top:4px;right:4px;min-width:17px;font-size:10px;padding:0 4px}
+.faction-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.faction{padding:11px 4px 9px;border-radius:13px}
+.f-ico.lg{width:40px;height:40px;border-radius:11px}
+.f-ico.lg svg{width:26px;height:26px}
+.faction .f-name{font-size:14.5px}
+.result-list{grid-template-columns:1fr}
+.plain-list .row{grid-template-columns:104px minmax(0,1fr);padding:11px 12px}
 .kv{grid-template-columns:1fr}
-.topbar nav{margin-left:0}
+.cell-hero{min-height:94px}
+.cell-hero .h-ico{width:44px;height:44px}
+.cell-hero .c-name{font-size:11.5px}
+.cell-empty{min-height:94px}
+.core-ava{width:48px}
+.core-ava .h-ico,.core-ava .c-none{width:38px;height:38px}
 }
 @media print{
 .topbar nav,.presets,.clear-btn,.drawer,.scrim{display:none!important}
@@ -355,12 +473,20 @@ body{background:#fff}
 <div class="wrap">
 
 <div class="topbar">
-<span class="site"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#c9a24b"/><rect x="12" y="1" width="9" height="9" fill="#6d4fa1"/><rect x="1" y="12" width="9" height="9" fill="#6d4fa1"/><rect x="12" y="12" width="9" height="9" fill="#e8cf8f"/></svg>王者万象棋攻略</span>
+<div class="topbar-main">
+<span class="site"><svg width="30" height="30" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="9" height="9" rx="2" fill="#c9a24b"/><rect x="12" y="1" width="9" height="9" rx="2" fill="#6d4fa1"/><rect x="1" y="12" width="9" height="9" rx="2" fill="#6d4fa1"/><rect x="12" y="12" width="9" height="9" rx="2" fill="#e8cf8f"/></svg>王者万象棋攻略</span>
 <span class="s2-badge">S2「一念·神魔」</span>
 <span class="ver">v2.0.4（12月11日）· 数据 2026-12-12</span>
+</div>
+<div class="hero-stats">
+<span class="stat"><b>68</b>套 S2 阵容</span>
+<span class="stat"><b>22</b>位棋手</span>
+<span class="stat"><b>15</b>种双 Ban 组合全覆盖</span>
+<span class="stat"><b>6</b>阵营 + 无阵营常驻</span>
+</div>
+<div class="avatar-strip" id="avatarStrip" aria-hidden="true"></div>
 <nav aria-label="页面导航">
-<a href="#lookup">棋手速查</a><a href="#rank">阵容榜</a><a href="#bili">B站索引</a><a href="#version">S2改动</a>
-<a href="#rules">基础规则</a>
+<a href="#lookup">棋手速查</a><a href="#rank">阵容榜</a><a href="#bili">B站索引</a><a href="#version">S2改动</a><a href="#rules">基础规则</a>
 </nav>
 </div>
 
@@ -371,10 +497,10 @@ body{background:#fff}
 <span class="sub">先选你的棋手，再选本局被禁的 2 个阵营。库里 68 套，每套标了来源。</span>
 </div>
 <div class="ban-box">
-<p class="step-label">第一步 · 选棋手<span>22 位，标了库里 S2 能玩的套数；太乙已有大河龙蛇、公式化养海月两套成型收录。</span></p>
+<p class="step-label"><span class="step-num">1</span>选棋手<span class="step-sub">22 位，右上角是库里 S2 能玩的套数；太乙已有大河龙蛇、公式化养海月两套成型收录。</span></p>
 <input class="player-search" id="playerSearch" type="search" placeholder="搜棋手，如 瑶妹" aria-label="搜索棋手" />
 <div class="player-grid" id="playerGrid" role="group" aria-label="选择棋手"></div>
-<p class="step-label">第二步 · 选被禁阵营<span>6 人局从 6 个阵营里禁 2 个，剩下 4 个能用。</span></p>
+<p class="step-label"><span class="step-num">2</span>选被禁阵营<span class="step-sub">6 人局从 6 个阵营里禁 2 个，剩下 4 个能用。</span></p>
 <p class="ban-note"><b>无阵营不是阵营，常驻可用，不参与 Ban 选</b>——明世隐这类无阵营牌不会被禁（赎罪之焰·太乙真人在建木，不算无阵营）。建木要至尊星耀才解锁，低段位对局里可能根本不出现，碰不到就别管它。</p>
 <div class="faction-grid" id="factionGrid" role="group" aria-label="选择被禁阵营"></div>
 <div class="presets" id="presets">
@@ -516,7 +642,7 @@ body{background:#fff}
 </div>
 <div class="plain-list">
 <div class="row"><span class="k">双 Ban</span><span class="v">单禁改双禁，6 个阵营禁 2 个剩 4 个。只会一套不够，至少备一套不吃同一个阵营的。</span></div>
-<div class="row"><span class="k">建木</span><span class="v">新阵营，13 张神魔牌，<b>至尊星耀解锁</b>。盘古、女娲双核心，神性/激发为主轴，能吸收友方转幻形法器，等级可突破 999。齐天大圣·孙悟空是建木五阶。首日口碑差（B站红黑榜「建木大翻车」），建木阵容先按开荒看，强度待观察。</span></div>
+<div class="row"><span class="k"><span data-fico="jianmu"></span>建木</span><span class="v">新阵营，13 张神魔牌，<b>至尊星耀解锁</b>。盘古、女娲双核心，神性/激发为主轴，能吸收友方转幻形法器，等级可突破 999。齐天大圣·孙悟空是建木五阶。首日口碑差（B站红黑榜「建木大翻车」），建木阵容先按开荒看，强度待观察。</span></div>
 <div class="row"><span class="k"><span class="ico-coin" aria-hidden="true">扭</span>棋手太乙</span><span class="v">S2 新棋手，攒扭蛋币开超级扭蛋机，偏慢运营。别和英雄牌搞混：<b>赎罪之焰·太乙真人</b>是建木英雄牌，和棋手太乙是两回事。</span></div>
 <div class="row"><span class="k"><span class="ico-coin" aria-hidden="true">扭</span>扭蛋狂欢</span><span class="v">钻石以上排位概率触发，特邀棋手天赋换成扭蛋专属天赋，全场生效。成型快的阵容在这种局占便宜。</span></div>
 <div class="row"><span class="k">巅峰赛</span><span class="v">上王者后开放，只限单排。单排同行抢牌更直接，热门阵容先想好备选。</span></div>
@@ -531,7 +657,7 @@ body{background:#fff}
 <span class="sub">新手先看这几条，详情里的节奏都按这个口径写。</span>
 </div>
 <div class="plain-list">
-<div class="row"><span class="k">对局</span><span class="v">6 人局。开局禁 2 个阵营（共 6 个可选），无阵营牌常驻可用。</span></div>
+<div class="row"><span class="k">对局</span><span class="v">6 人局。开局禁 2 个阵营（共 6 个可选）<span class="f-legend" id="factionLegend"></span>，无阵营牌常驻可用<span class="f-legend"><span data-fico="none"></span></span>。</span></div>
 <div class="row"><span class="k">人口</span><span class="v">开局 5 人口，升本加人口；3 本、5 本各多上 1 人，6 本解锁棋手专属。</span></div>
 <div class="row"><span class="k">能量</span><span class="v">每回合：1–3 回合 <span class="num">6</span> 点，4–7 回合 <span class="num">8</span> 点，8–11 回合 <span class="num">12</span> 点，12 回合后 <span class="num">15</span> 点。</span></div>
 <div class="row"><span class="k">拍卖</span><span class="v">共 3 次，约在 4 / 8 / 12 回合后。第一次出 2–3 阶英雄，第二次出 4–5 阶英雄，第三次出特殊效果牌。</span></div>
@@ -581,6 +707,24 @@ var FACTIONS = [
 ];
 var F = {};
 FACTIONS.forEach(function(f){ F[f.id]=f;});
+F.none={id:"none",name:"无阵营"};
+
+/* 阵营徽记：官网图鉴与 wxqwiki 均无可取的阵营图标，自绘统一纹样——
+   三分三柱 / 日落海落日波纹 / 大河水纹 / 河洛古币 / 逐鹿鹿角 / 建木神木 / 无阵营棋子 */
+var F_GLYPH = {
+sanfen:'<path d="M4 20h16"/><path d="M7 20V10M12 20V6M17 20V10"/><circle cx="7" cy="7" r="1.6"/><circle cx="12" cy="3.6" r="1.6"/><circle cx="17" cy="7" r="1.6"/>',
+riluo:'<path d="M6 15a6 6 0 0 1 12 0"/><path d="M12 4v2.4M5.2 6.8l1.7 1.7M18.8 6.8l-1.7 1.7"/><path d="M3 19c2-1.7 4-1.7 6 0s4 1.7 6 0 4-1.7 6 0"/>',
+dahe:'<path d="M3 7c2.4-2 4.8-2 7.2 0s4.8 2 7.2 0 2.4-1.4 3.6-.6"/><path d="M3 12.5c2.4-2 4.8-2 7.2 0s4.8 2 7.2 0 2.4-1.4 3.6-.6"/><path d="M3 18c2.4-2 4.8-2 7.2 0s4.8 2 7.2 0 2.4-1.4 3.6-.6"/>',
+heluo:'<circle cx="12" cy="12" r="8.2"/><rect x="9.4" y="9.4" width="5.2" height="5.2"/>',
+zhulu:'<path d="M12 21v-5.5"/><path d="M12 15.5C8.2 15.5 6 12.8 6 8"/><path d="M12 15.5c3.8 0 6-2.7 6-7.5"/><path d="M6 8L3.8 5.2M6.3 11.2H3.4M18 8l2.2-2.8M17.7 11.2h2.9"/>',
+jianmu:'<path d="M12 21v-6"/><path d="M12 15C9 13.4 7 10.6 7 6.5M12 15c3-1.6 5-4.4 5-8.5M12 12V4.5"/><path d="M8.5 21h7"/><circle cx="7" cy="4.6" r="1.5"/><circle cx="17" cy="4.6" r="1.5"/><circle cx="12" cy="2.8" r="1.5"/>',
+none:'<circle cx="12" cy="6.5" r="3.2"/><path d="M8.6 20l1.2-7h4.4l1.2 7z"/><path d="M6.5 20h11"/>'
+};
+function factionIcon(id,cls){
+return '<span class="f-ico f-'+id+(cls?' '+cls:'')+'" aria-hidden="true">'+
+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+
+(F_GLYPH[id]||F_GLYPH.none)+'</svg></span>';
+}
 
 /* 英雄/棋手头像：官网图鉴（wxq.qq.com）小尺寸头像，内嵌 WebP，不热链。2026-12-12 取图。 */
 var HERO_ICONS = {
@@ -947,26 +1091,29 @@ return '<p class="swap-note">S2换卡：'+esc(l.statusNote.replace("换","→"))
 function statusHtml(l){ return '<span class="tag status '+l.status+'">'+statusTxt(l)+'</span>'; }
 function tierHtml(l){ return l.tier==="—" ? "" : '<span class="tag tier">'+l.tier+'</span>'; }
 function factionTags(ids){
-if(!ids.length) return '<span class="tag faction-tag f-none"><span class="sw"></span>不吃阵营</span>';
+if(!ids.length) return '<span class="tag faction-tag f-none">'+factionIcon("none")+'不吃阵营</span>';
 return ids.map(function(id){
-return '<span class="tag faction-tag f-'+id+'"><span class="sw"></span>'+esc(F[id].name)+'</span>';
+return '<span class="tag faction-tag f-'+id+'">'+factionIcon(id)+esc(F[id].name)+'</span>';
 }).join("");
 }
 function coreTags(l){
 return l.core.map(function(c){
-return '<span class="tag core'+heroFactionCls(c)+'">'+heroIcon(c)+esc(c)+'</span>';
+var ico=HERO_ICONS[c]
+? '<img class="h-ico" src="'+HERO_ICONS[c]+'" alt="" width="96" height="96" loading="lazy" decoding="async">'
+: '<span class="c-none">'+esc(c.slice(0,1))+'</span>';
+return '<span class="core-ava'+heroFactionCls(c)+'">'+ico+'<span class="c-nm">'+esc(c)+'</span></span>';
 }).join("");
 }
 function heatTxt(l){
 var out="";
-if(l.usage!=null) out+='<span>营地累计 <b class="num">'+l.usage.toFixed(1)+'w</b></span>';
+if(l.usage!=null) out+='<span class="heat">营地累计 <b class="num">'+l.usage.toFixed(1)+'w</b></span>';
 if(l.score!=null) out+='<span>评分 <b class="num">'+l.score.toFixed(1)+'</b></span>';
 return out||'<span>热度未核到</span>';
 }
 function depHtml(l){
 var out=factionTags(l.required);
 if(l.flex) out+='<span class="tag">'+l.flex.map(function(id){
-return '<span class="f-'+id+'" style="display:inline-flex;align-items:center;gap:4px"><span class="sw" style="background:var(--fc)"></span>'+esc(F[id].name)+'</span>';
+return '<span class="f-'+id+'" style="display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--fc)">'+factionIcon(id)+esc(F[id].name)+'</span>';
 }).join(" / ")+' 二选一</span>';
 return out;
 }
@@ -997,7 +1144,7 @@ return b;
 var anyBtn=document.createElement("button");
 anyBtn.type="button"; anyBtn.className="player"; anyBtn.dataset.name="__any";
 anyBtn.setAttribute("aria-pressed","false");
-anyBtn.innerHTML='<span class="p-any" aria-hidden="true">棋</span><span>不限棋手</span><span class="p-tag">只看Ban位</span>';
+anyBtn.innerHTML='<span class="p-any" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+F_GLYPH.none+'</svg></span><span class="p-name">不限棋手</span><span class="p-tag">只看 Ban 位</span>';
 anyBtn.addEventListener("click",function(){
 selectedPlayer = (selectedPlayer==="__any")?null:"__any"; renderAll();
 });
@@ -1009,8 +1156,8 @@ var b=document.createElement("button");
 b.type="button"; b.className="player"; b.dataset.name=name;
 b.setAttribute("aria-pressed","false");
 b.innerHTML=(PLAYER_ICONS[name]?'<img class="p-ico" src="'+PLAYER_ICONS[name]+'" alt="" width="80" height="80" decoding="async">':'')+
-'<span>'+esc(name)+'</span><span class="p-tag">'+esc(tag)+'</span>'+
-(count?'<span class="p-count">'+count+'套</span>':(LINEUPS.some(function(l){return l.players.indexOf(name)>=0 && l.status==="watch";})?'<span class="p-none">开荒观察</span>':'<span class="p-none">暂无收录</span>'));
+'<span class="p-name">'+esc(name)+'</span><span class="p-tag">'+esc(tag)+'</span>'+
+(count?'<span class="p-count" title="S2 能玩 '+count+' 套">'+count+'</span>':(LINEUPS.some(function(l){return l.players.indexOf(name)>=0 && l.status==="watch";})?'<span class="p-none">开荒</span>':'<span class="p-none">暂无</span>'));
 b.addEventListener("click",function(){
 selectedPlayer = (selectedPlayer===name)?null:name; renderAll();
 });
@@ -1029,7 +1176,8 @@ b.type="button"; b.className="faction f-"+f.id; b.dataset.id=f.id;
 b.setAttribute("aria-pressed","false");
 b.setAttribute("aria-label","禁 "+f.name);
 b.innerHTML =
-'<span class="f-name"><span class="sw"></span>'+esc(f.name)+'</span>'+
+factionIcon(f.id,"lg")+
+'<span class="f-name">'+esc(f.name)+'</span>'+
 '<span class="f-kw">'+esc(f.kw)+'</span>'+
 (f.tag ? '<span class="f-tag">'+esc(f.tag)+'</span>' : '');
 b.addEventListener("click",function(){ toggleBan(f.id);});
@@ -1044,7 +1192,7 @@ var clearBtn = document.getElementById("clearBan");
 PRESETS.forEach(function(pair){
 var b=document.createElement("button");
 b.type="button"; b.className="preset"; b.dataset.pair=pair.join(",");
-b.textContent="禁 "+F[pair[0]].name+" + "+F[pair[1]].name;
+b.innerHTML="禁 "+factionIcon(pair[0])+esc(F[pair[0]].name)+" + "+factionIcon(pair[1])+esc(F[pair[1]].name);
 b.addEventListener("click",function(){ selected=pair.slice(); renderAll();});
 presetsEl.insertBefore(b, clearBtn);
 });
@@ -1075,20 +1223,17 @@ return '<button type="button" class="rec '+cls+'" data-open="'+l.id+'">'+
 '<span class="rec-label">'+label+'</span>'+
 '<h3>'+esc(l.name)+'</h3>'+
 '<span class="meta-row">'+tierHtml(l)+'<span class="tag">'+l.diff+'</span>'+statusHtml(l)+'<span>棋手 '+esc(l.players.join(" · "))+'</span></span>'+
-'<span class="meta-row">'+coreTags(l)+'</span>'+
+'<span class="core-strip">'+coreTags(l)+'</span>'+
 '<p class="summary">'+esc(l.summary)+'</p>'+
-'<span class="meta-row">'+heatTxt(l)+'</span>'+
-'<span class="meta-row"><span>依赖</span>'+depHtml(l)+'</span>'+
-'<span class="open-hint">看打法 →</span>'+
+'<span class="card-foot">'+heatTxt(l)+'<span class="meta-row"><span>依赖</span>'+depHtml(l)+'</span><span class="open-hint" style="margin-left:auto">看打法 →</span></span>'+
 '</button>';
 }
 function miniCard(l,extra){
 return '<button type="button" class="mini'+(extra&&extra.blocked?' blocked':'')+'" data-open="'+l.id+'">'+
-'<span class="meta-row">'+tierHtml(l)+'<span class="tag">'+l.diff+'</span>'+statusHtml(l)+'</span>'+
+'<span class="meta-row">'+tierHtml(l)+'<span class="tag">'+l.diff+'</span>'+statusHtml(l)+'<span style="margin-left:auto">棋手 '+esc(l.players.join(" · "))+'</span></span>'+
 '<h4>'+esc(l.name)+'</h4><span class="core-strip">'+coreTags(l)+'</span><p>'+esc(l.summary)+'</p>'+
 (extra&&extra.why?'<span class="block-why">'+esc(extra.why)+'</span>':'')+
-'<span class="meta-row">'+heatTxt(l)+'<span>棋手 '+esc(l.players.join(" · "))+'</span></span>'+
-'<span class="meta-row"><span>依赖</span>'+depHtml(l)+'</span>'+
+'<span class="card-foot">'+heatTxt(l)+'<span class="meta-row"><span>依赖</span>'+depHtml(l)+'</span></span>'+
 '</button>';
 }
 
@@ -1211,13 +1356,13 @@ rankList.innerHTML =
 '<div class="rank-head"><span>#</span><span>阵容</span><span>依赖阵营</span><span>累计使用</span><span>评分</span><span>T级 / 难度 / 状态</span></div>'+
 ranked.map(function(l,idx){
 return '<button type="button" class="rank-row" data-open="'+l.id+'">'+
-'<span class="rank-no">'+(idx+1)+'</span>'+
+'<span class="rank-no'+(idx<3?' m'+(idx+1):'')+'">'+(idx+1)+'</span>'+
 '<span class="rank-main"><h3>'+esc(l.name)+'</h3><p><span>棋手 '+esc(l.players.join(" · "))+'</span>'+
 l.core.map(function(c){ return heroIcon(c)+'<span>'+esc(c)+'</span>'; }).join("")+'</p></span>'+
 '<span class="rank-deps meta-row">'+depHtml(l)+'</span>'+
-'<span class="rank-usage"><b class="num">'+l.usage.toFixed(1)+'w</b></span>'+
+'<span class="rank-usage"><b class="num">'+l.usage.toFixed(1)+'w</b><span class="usage-bar"><i style="width:'+Math.max(4,Math.round(l.usage/757.2*100))+'%"></i></span></span>'+
 '<span class="rank-score num">'+l.score.toFixed(1)+'</span>'+
-'<span class="meta-row">'+tierHtml(l)+'<span class="tag">'+l.diff+'</span>'+statusHtml(l)+'</span>'+
+'<span class="meta-row rank-tags">'+tierHtml(l)+'<span class="tag">'+l.diff+'</span>'+statusHtml(l)+'</span>'+
 '</button>';
 }).join("");
 
@@ -1231,16 +1376,17 @@ var cells=names.map(function(name){
 var h=heroMap[name]||[name,null,0,""];
 var main=l.board.main.indexOf(name)>=0;
 return '<div class="cell-hero'+heroFactionCls(name)+(main?" main":"")+'">'+
+factionIcon(HERO_FACTION[name]||"none")+
 heroIcon(name)+
 '<span class="c-name">'+esc(name)+(h[2]?' <span class="star">★</span>':'')+'</span>'+
 '<span class="c-meta">'+(h[1]?h[1]+" 阶":"阶位待核")+(main?" · 主C":"")+'</span>'+
 '</div>';
 }).join("");
 for(var i=names.length;i<cols;i++) cells+='<div class="cell-empty"></div>';
-return '<p class="board-label">'+label+'</p><div class="board-row" style="grid-template-columns:repeat('+cols+',minmax(0,1fr))">'+cells+'</div>';
+return '<p class="board-label"><span>'+label+'</span></p><div class="board-row" style="grid-template-columns:repeat('+cols+',minmax(0,1fr))">'+cells+'</div>';
 }
 return '<div class="board">'+rowHtml(l.board.front,"前排")+rowHtml(l.board.back,"后排")+'</div>'+
-'<p class="board-note">'+esc(l.board.note)+'<br />站位示意，只表示大致前后排；格顶色条为英雄所属阵营，金框为主C，★ 为优先觉醒。</p>';
+'<p class="board-note">'+esc(l.board.note)+'<br />站位示意，只表示大致前后排；格左上角徽记与格顶色条为英雄所属阵营，金框为主C，★ 为优先觉醒。</p>';
 }
 
 /* ---------- 详情 ---------- */
@@ -1262,7 +1408,7 @@ drawerSub.innerHTML=
 ? '营地累计使用 <span class="num">'+l.usage.toFixed(1)+'w</span>'+(l.score!=null?' · 评分 <span class="num">'+l.score.toFixed(1)+'</span>':'')+'（2026-12-12）'
     : '热度未核到，不写数字');
 var heroes=l.heroes.map(function(h){
-return '<span class="hero-chip'+heroFactionCls(h[0])+'">'+heroIcon(h[0])+'<b>'+esc(h[0])+'</b>'+(h[2]?' <span class="star">★</span>':'')+
+return '<span class="hero-chip'+heroFactionCls(h[0])+'">'+heroIcon(h[0])+factionIcon(HERO_FACTION[h[0]]||"none")+'<b>'+esc(h[0])+'</b>'+(h[2]?' <span class="star">★</span>':'')+
 ' <span class="tier">'+(h[1]?h[1]+" 阶":"阶位待核")+'</span> <span class="role">'+esc(h[3])+'</span></span>';
 }).join("");
 drawerBody.innerHTML=
@@ -1306,6 +1452,41 @@ el.addEventListener("click",function(){ openDetail(el.dataset.open);});
 });
 }
 bindOpen(rankList);
+
+/* 顶栏棋手头像带（装饰，取前 16 位） */
+var strip=document.getElementById("avatarStrip");
+if(strip){
+strip.innerHTML=PLAYERS.slice(0,16).map(function(p){
+return PLAYER_ICONS[p[0]]?'<img src="'+PLAYER_ICONS[p[0]]+'" alt="" width="80" height="80" loading="lazy" decoding="async">':"";
+}).join("");
+}
+/* 静态文案里的阵营徽记占位 */
+Array.prototype.forEach.call(document.querySelectorAll("[data-fico]"),function(el){
+el.outerHTML=factionIcon(el.getAttribute("data-fico"),"md");
+});
+var legend=document.getElementById("factionLegend");
+if(legend) legend.innerHTML=FACTIONS.map(function(f){return factionIcon(f.id);}).join("");
+
+/* B站索引可点性：视频直达标播放、链 UP 主页的明说、没链接的不装可点。
+   2026-12-12 全量实测：站内 22 条外链均可打开；点不了的是没收录 BV 的条目。 */
+Array.prototype.forEach.call(document.querySelectorAll(".bili-head .up"),function(el){
+var ava=document.createElement("span");
+ava.className="up-ava"; ava.setAttribute("aria-hidden","true");
+ava.textContent=el.textContent.trim().slice(0,1);
+el.parentNode.insertBefore(ava,el);
+});
+Array.prototype.forEach.call(document.querySelectorAll(".bili-list li"),function(li){
+var a=li.querySelector("a.v-title");
+var chip=document.createElement("span");
+if(a && /\/video\//.test(a.getAttribute("href"))){
+chip.className="v-chip play"; chip.textContent="▶ 视频";
+}else if(a){
+chip.className="v-chip space"; chip.textContent="UP主页 ↗";
+}else{
+chip.className="v-chip todo"; chip.textContent="链接待补";
+}
+li.insertBefore(chip,li.firstChild);
+});
 
 renderAll();
 })();
