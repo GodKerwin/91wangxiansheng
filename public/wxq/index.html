@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234c3480'/%3E%3Cstop offset='1' stop-color='%23120d24'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='20' r='8' fill='%23e8cf8f'/%3E%3Cpath d='M22 52 L27 30 h10 L42 52 Z' fill='%23e8cf8f'/%3E%3Crect x='18' y='52' width='28' height='4' rx='2' fill='%23c9a24b'/%3E%3C/svg%3E" />
-<title>王者万象棋攻略 · 双Ban速查</title>
-<meta name="description" content="王者万象棋 S2 双Ban速查：选棋手、选被禁的 2 个阵营，这局能玩的阵容、站位与打法一眼看清。71 套 S2 阵容、阵容榜与 B站攻略索引。" />
+<title>王者万象棋攻略 · 双Ban速查与英雄反查</title>
+<meta name="description" content="王者万象棋 S2 双Ban速查与英雄反查：选棋手、选被禁的 2 个阵营，这局能玩什么一眼看清；刷到关键英雄，点他反查能转哪套。71 套 S2 阵容、99 张英雄卡、阵容榜与 B站攻略索引。" />
 <meta name="theme-color" content="#0c0918" />
 <link rel="canonical" href="https://wxq.91wangjian.com/" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="王者万象棋攻略" />
-<meta property="og:title" content="王者万象棋攻略 · 双Ban速查" />
-<meta property="og:description" content="选棋手、选被禁阵营，这局能玩什么一眼看清。S2「一念·神魔」71 套阵容、站位打法、阵容榜。" />
+<meta property="og:title" content="王者万象棋攻略 · 双Ban速查与英雄反查" />
+<meta property="og:description" content="选棋手、选被禁阵营，这局能玩什么一眼看清；刷到关键英雄，点他反查能转哪套。S2「一念·神魔」71 套阵容、站位打法、阵容榜。" />
 <meta property="og:url" content="https://wxq.91wangjian.com/" />
 <meta property="og:locale" content="zh_CN" />
 <meta name="twitter:card" content="summary" />
-<meta name="twitter:title" content="王者万象棋攻略 · 双Ban速查" />
-<meta name="twitter:description" content="选棋手、选被禁阵营，这局能玩什么一眼看清。" />
+<meta name="twitter:title" content="王者万象棋攻略 · 双Ban速查与英雄反查" />
+<meta name="twitter:description" content="选棋手、选被禁阵营，这局能玩什么一眼看清；刷到关键英雄，点他反查能转哪套。" />
 <style>
 :root{
 --bg:#0c0918; --bg2:#120d24;
@@ -317,6 +317,106 @@ background:linear-gradient(150deg,rgba(201,162,75,.35),rgba(139,111,232,.3));bor
 .mini.blocked:hover{opacity:.85}
 .mini .block-why{color:var(--red);font-weight:800;font-size:13.5px}
 .more-head{margin:22px 0 12px;font-size:16px;font-weight:900}
+
+
+/* 英雄反查 */
+.hero-tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.hero-search{
+flex:1 1 220px;max-width:340px;padding:11px 15px;border:1px solid var(--line);border-radius:12px;
+background:rgba(0,0,0,.28);color:var(--ink);font:inherit;font-size:14.5px;
+transition:border-color .18s,box-shadow .18s;
+}
+.hero-search:focus{outline:none;border-color:var(--gold-solid);box-shadow:0 0 0 3px rgba(201,162,75,.22)}
+.hero-search::placeholder{color:var(--faint)}
+.hero-fchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.hero-fchips .chip{display:inline-flex;align-items:center;gap:6px}
+.hero-ban-ctx{
+margin:14px 0 0;color:#cfc9e8;font-size:14px;background:rgba(139,111,232,.12);
+border:1px solid rgba(183,154,224,.3);border-radius:13px;padding:11px 15px;line-height:1.7;
+}
+.hero-ban-ctx .ban-name{color:var(--red);font-weight:900}
+.hero-group{margin-top:22px}
+.hero-group-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:11px}
+.hero-group-head .g-name{font-size:16.5px;font-weight:900}
+.hero-group-head .g-kw{font-size:12.5px;color:var(--muted)}
+.hero-group-head .g-count{margin-left:auto;font-size:12.5px;color:var(--faint);font-weight:700}
+.hero-picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
+.hero-tile{
+position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;
+padding:11px 4px 9px;background:var(--glass);border:1.5px solid var(--line);
+border-top:3.5px solid var(--fc,var(--line));border-radius:15px;text-align:center;
+transition:transform .18s,border-color .18s,background .18s,box-shadow .18s,opacity .18s;
+}
+.hero-tile:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--fc) 65%,transparent);background:var(--glass2)}
+.hero-tile:active{transform:scale(.97)}
+.hero-tile .h-ico{width:48px;height:48px;object-fit:cover;border-radius:12px;display:block;box-shadow:0 5px 14px rgba(0,0,0,.4)}
+.hero-tile .h-none{
+width:48px;height:48px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;
+font-weight:900;font-size:19px;color:#fff;border:1px solid var(--line);
+background:linear-gradient(150deg,var(--fc),var(--fc-deep));box-shadow:0 5px 14px rgba(0,0,0,.4);
+}
+.hero-tile .h-name{font-weight:800;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.hero-tile .h-meta{font-size:11px;color:var(--muted);line-height:1.35}
+.hero-tile.zero{opacity:.6}
+.hero-tile.zero:hover{opacity:.88}
+.hero-tile.zero .h-meta{color:var(--faint)}
+.hero-tile[aria-pressed="true"]{
+opacity:1;border-color:var(--gold);
+background:linear-gradient(160deg,rgba(201,162,75,.22),rgba(139,111,232,.16));
+box-shadow:0 0 0 1.5px var(--gold),0 12px 28px rgba(0,0,0,.45),0 0 24px rgba(201,162,75,.25);
+}
+.hero-tile[aria-pressed="true"] .h-name{color:var(--gold)}
+#heroResult{margin-top:26px;scroll-margin-top:84px}
+.hero-picked{
+display:flex;flex-wrap:wrap;gap:14px 16px;align-items:center;
+padding:16px;border:1px solid var(--line-gold);border-radius:18px;margin-bottom:14px;
+background:linear-gradient(165deg,rgba(201,162,75,.15),rgba(139,111,232,.09) 65%,rgba(255,255,255,.02));
+box-shadow:var(--shadow);
+}
+.hero-picked .hp-ava{width:72px;height:72px;object-fit:cover;border-radius:18px;display:block;flex:none;border:1.5px solid var(--line-gold);box-shadow:0 10px 26px rgba(0,0,0,.45)}
+.hero-picked .hp-none{
+width:72px;height:72px;border-radius:18px;flex:none;display:inline-flex;align-items:center;justify-content:center;
+font-weight:900;font-size:28px;color:#fff;border:1.5px solid var(--line-gold);
+background:linear-gradient(150deg,var(--fc),var(--fc-deep));box-shadow:0 10px 26px rgba(0,0,0,.45);
+}
+.hero-picked h3{margin:0 0 6px;font-size:24px;line-height:1.25;font-weight:900;overflow-wrap:anywhere}
+.hero-picked .hp-main{min-width:0;flex:1 1 200px}
+.hero-clear{
+margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:8px 15px;border-radius:999px;
+border:1px solid var(--line);background:rgba(0,0,0,.25);font-size:13.5px;font-weight:800;color:var(--muted);
+transition:transform .16s,color .16s,border-color .16s;
+}
+.hero-clear:hover{color:var(--gold);border-color:var(--gold-solid);transform:translateY(-2px)}
+.hero-result-head{margin:0 0 14px;font-size:15px;color:var(--muted)}
+.hero-result-head b{color:var(--ink);font-size:17px}
+.hero-result-head .ban-name{color:var(--red);font-weight:900}
+.hero-warn{
+margin:0 0 14px;color:#ffd9d2;font-size:14px;background:rgba(255,107,94,.13);
+border:1px solid rgba(255,107,94,.45);border-radius:13px;padding:11px 15px;line-height:1.7;
+}
+.tag.role-tag{font-weight:900}
+.tag.role-core{color:#3a2a08;background:linear-gradient(140deg,var(--gold),var(--gold-solid));border-color:transparent}
+.tag.role-hang{color:var(--violet-soft);background:rgba(139,111,232,.18);border-color:rgba(183,154,224,.55)}
+.tag.role-sub{color:var(--muted);border-style:dashed;background:rgba(0,0,0,.18)}
+.hero-role-line{font-size:13px;font-weight:700;color:var(--gold);line-height:1.55}
+.mini.blocked .hero-role-line{color:var(--muted)}
+.hero-zero-btns{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+@media (max-width:760px){
+.hero-search{max-width:none;flex-basis:100%}
+.hero-picker-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+}
+@media (max-width:560px){
+.hero-picker-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.hero-tile{padding:9px 2px 8px;border-radius:13px}
+.hero-tile .h-ico,.hero-tile .h-none{width:40px;height:40px;border-radius:10px}
+.hero-tile .h-name{font-size:11.5px}
+.hero-tile .h-meta{font-size:10.5px}
+.hero-group-head .g-name{font-size:15px}
+.hero-picked{padding:13px}
+.hero-picked .hp-ava,.hero-picked .hp-none{width:56px;height:56px;border-radius:15px}
+.hero-picked h3{font-size:20px}
+.hero-clear{margin-left:0}
+}
 
 /* 榜单 */
 .rank-table{background:var(--glass);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--shadow);backdrop-filter:blur(10px)}
@@ -751,7 +851,7 @@ body{background:#fff;color:#111}
 <div class="topbar" id="topbar">
 <span class="tb-title">万象棋攻略</span>
 <nav aria-label="快捷导航">
-<a href="#lookup" data-spy="lookup">速查</a><a href="#rank" data-spy="rank">阵容榜</a><a href="#bili" data-spy="bili">B站</a><a href="#version" data-spy="version">S2改动</a>
+<a href="#lookup" data-spy="lookup">速查</a><a href="#heroes" data-spy="heroes">英雄</a><a href="#rank" data-spy="rank">阵容榜</a><a href="#bili" data-spy="bili">B站</a><a href="#version" data-spy="version">S2改动</a>
 </nav>
 </div>
 <div class="wrap">
@@ -759,20 +859,20 @@ body{background:#fff;color:#111}
 <header class="hero rv">
 <div class="hero-grid">
 <div>
-<span class="kicker">双BAN速查 · 阵容榜 · B站攻略</span>
+<span class="kicker">双BAN速查 · 英雄反查 · 阵容榜</span>
 <h1>王者万象棋攻略<span class="s2-badge">S2「一念·神魔」</span></h1>
-<p class="lede">选棋手、选被禁的 2 个阵营，这局能玩什么一眼看清。</p>
+<p class="lede">选棋手、选被禁的 2 个阵营，这局能玩什么一眼看清；刷到关键英雄，点他反查能转哪套。</p>
 <div class="hero-stats">
 <span class="stat"><b class="num" data-count="71">71</b><span>S2 阵容</span></span>
 <span class="stat"><b class="num" data-count="22">22</b><span>棋手</span></span>
-<span class="stat"><b class="num" data-count="15">15</b><span>双 Ban 组合</span></span>
+<span class="stat"><b class="num" data-count="99">99</b><span>英雄反查</span></span>
 <span class="stat"><b class="num">v2.0.4</b><span>12-12 更新</span></span>
 </div>
 </div>
 <div class="collage" id="collage" aria-hidden="true"></div>
 </div>
 <nav aria-label="页面导航">
-<a href="#lookup">这局玩什么</a><a href="#rank">阵容榜</a><a href="#bili">B站攻略</a><a href="#version">S2改动</a><a href="#rules">基础规则</a>
+<a href="#lookup">这局玩什么</a><a href="#heroes">按英雄找阵容</a><a href="#rank">阵容榜</a><a href="#bili">B站攻略</a><a href="#version">S2改动</a><a href="#rules">基础规则</a>
 </nav>
 </header>
 
@@ -807,6 +907,28 @@ body{background:#fff;color:#111}
 </div>
 <div id="recGrid"></div>
 </div>
+</div>
+</section>
+
+<section id="heroes" aria-labelledby="heroes-h" class="rv">
+<div class="sec-head">
+<span class="sec-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5 1.5 0 2.9.4 4 1.1"/><circle cx="17" cy="17" r="3.4"/><path d="M19.6 19.6L22 22"/></svg></span>
+<h2 id="heroes-h">按英雄找阵容</h2>
+<span class="sub">刷到关键卡点他，看能转哪套 · 跟上面 Ban 位联动</span>
+</div>
+<div class="panel">
+<div class="hero-tools">
+<input class="hero-search" id="heroSearch" type="search" placeholder="搜英雄，如 公孙离 / 武则天 / 云中君" aria-label="搜索英雄" />
+<div class="hero-fchips" id="heroFactionChips" role="group" aria-label="按阵营筛选英雄"></div>
+</div>
+<p class="hero-ban-ctx" id="heroBanCtx"></p>
+<div id="heroPicker"></div>
+<div class="empty-state" id="heroNoMatch" hidden>
+<span class="e-ico" data-fico="none"></span>
+<p>没找到这个英雄。带前缀的卡按全名搜，如「真假女帝·武则天」「无忧猛士·猪八戒」；云中君和神巫·云中神君是两张卡。</p>
+<button type="button" class="clear-filters" data-clear-hero-search>清除搜索与筛选</button>
+</div>
+<div id="heroResult" aria-live="polite"></div>
 </div>
 </section>
 
@@ -872,6 +994,7 @@ body{background:#fff;color:#111}
 
 <nav class="bottom-nav" aria-label="移动端导航">
 <a href="#lookup" data-spy="lookup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>速查</a>
+<a href="#heroes" data-spy="heroes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5 1.5 0 2.9.4 4 1.1"/><circle cx="17" cy="17" r="3.4"/><path d="M19.6 19.6L22 22"/></svg>英雄</a>
 <a href="#rank" data-spy="rank"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>榜单</a>
 <a href="#bili" data-spy="bili"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z" fill="currentColor" stroke="none"/></svg>B站</a>
 <button type="button" id="bottomFav"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>收藏</button>
@@ -985,6 +1108,8 @@ var PLAYERS = [
 /* ---------- 棋手 + 双Ban速查（默认不限棋手） ---------- */
 var selectedPlayer = "__any";
 var selected = [];
+var selectedHero = "";
+var heroQuery = "", heroFactionFilter = "all";
 var query = "", diffFilter = "全部", statusFilter = "全部", favMode = false;
 var PLAYER_SLUG = {"乔汐":"qiaoxi","姜导":"jiangdao","嬴律":"yinglv","孙小宾":"sunxiaobin","小妲己":"xiaodaji","常小娥":"changxiaoe","庄小鱼":"zhuangxiaoyu","弈星":"yixing","明先生":"mingxiansheng","昭君":"zhaojun","玉环":"yuhuan","班叔":"banshu","瑶妹":"yaomei","白歌":"baige","镜":"jing","闹闹":"naonao","香香":"xiangxiang","马可":"make","阿离":"ali","安琪拉":"anqila","武凤":"wufeng","太乙":"taiyi"};
 var SLUG_PLAYER = {};
@@ -1022,6 +1147,7 @@ function stateParams(){
 var parts=[];
 if(selectedPlayer!=="__any") parts.push("p="+(PLAYER_SLUG[selectedPlayer]||encodeURIComponent(selectedPlayer)));
 if(selected.length) parts.push("ban="+selected.join(","));
+if(selectedHero) parts.push("h="+encodeURIComponent(selectedHero));
 return parts.join("&");
 }
 function syncUrl(){
@@ -1039,6 +1165,8 @@ var bb=q.get("ban");
 if(bb){
 selected=bb.split(",").filter(function(id,i,arr){ return F[id] && id!=="none" && arr.indexOf(id)===i; }).slice(0,2);
 }
+var hh=q.get("h");
+if(hh && HERO_FACTION[hh]) selectedHero=hh;
 }catch(e){}
 }
 var factionGrid = document.getElementById("factionGrid");
@@ -1162,8 +1290,10 @@ return '<div class="rec '+cls+'" role="button" tabindex="0" data-open="'+l.id+'"
 }
 function miniCard(l,extra,delay){
 return '<div class="mini'+(extra&&extra.blocked?' blocked':'')+'" role="button" tabindex="0" data-open="'+l.id+'" style="animation-delay:'+(delay||0)+'ms">'+favBtn(l)+
-'<span class="meta-row">'+tierHtml(l)+'<span class="tag">'+l.diff+'</span>'+popTag(l)+statusHtml(l)+'<span style="margin-left:auto">棋手 '+esc(l.players.join(" · "))+'</span></span>'+
-'<h4>'+esc(l.name)+'</h4><span class="core-strip">'+coreTags(l)+'</span><p>'+esc(l.summary)+'</p>'+
+'<span class="meta-row">'+(extra&&extra.roleTag?extra.roleTag:"")+tierHtml(l)+'<span class="tag">'+l.diff+'</span>'+popTag(l)+statusHtml(l)+'<span style="margin-left:auto">棋手 '+esc(l.players.join(" · "))+'</span></span>'+
+'<h4>'+esc(l.name)+'</h4>'+
+(extra&&extra.roleLine?'<span class="hero-role-line">'+extra.roleLine+'</span>':"")+
+'<span class="core-strip">'+coreTags(l)+'</span><p>'+esc(l.summary)+'</p>'+
 (extra&&extra.why?'<span class="block-why">'+esc(extra.why)+'</span>':'')+
 '<span class="card-foot">'+heatTxt(l)+'<span class="meta-row"><span>依赖</span>'+depHtml(l)+'</span></span>'+
 '</div>';
@@ -1269,7 +1399,7 @@ Array.prototype.forEach.call(presetsEl.querySelectorAll(".preset"),function(b){
 var pair=b.dataset.pair.split(",");
 b.classList.toggle("active",selected.length===2 && pair.every(function(id){return selected.indexOf(id)>=0;}));
 });
-syncUrl(); syncToolbar(); renderRecent();
+syncUrl(); syncToolbar(); renderRecent(); renderHeroResults();
 var banTxt=selected.map(function(id){return F[id].name;}).join(" + ");
 
 function blockedWhy(l){
@@ -1390,6 +1520,230 @@ picks.map(function(x,i){
 return miniCard(x.lineup,{why:"换 "+x.player+" 玩"},i*55);
 }).join("")+'</div></div>';
 }
+
+
+/* ---------- 英雄反查：选英雄 → 能转的阵容 ---------- */
+/* 索引从 71 套英雄表 + 可选替换生成；核心看 core 名单，挂件是成型名单里非核心，可选替换看 subs */
+var HERO_INDEX = {};
+Object.keys(HERO_FACTION).forEach(function(name){
+HERO_INDEX[name]={name:name,faction:HERO_FACTION[name],cost:null,entries:[]};
+});
+function heroEntry(name){
+if(!HERO_INDEX[name]) HERO_INDEX[name]={name:name,faction:"none",cost:null,entries:[]};
+return HERO_INDEX[name];
+}
+LINEUPS.forEach(function(l){
+l.heroes.forEach(function(h){
+var e=heroEntry(h[0]); e.cost=h[1];
+e.entries.push({lineup:l,role:(l.core.indexOf(h[0])>=0?"core":"hang"),hero:h});
+});
+(l.subs||[]).forEach(function(h){
+var e=heroEntry(h[0]); e.cost=h[1];
+e.entries.push({lineup:l,role:"sub",hero:h});
+});
+});
+var ROLE_META = {
+core:{label:"核心",w:0},
+hang:{label:"挂件",w:1},
+sub:{label:"可选替换",w:2}
+};
+function heroEntriesSorted(info){
+return info.entries.slice().sort(function(a,b){
+if(ROLE_META[a.role].w!==ROLE_META[b.role].w) return ROLE_META[a.role].w-ROLE_META[b.role].w;
+if(TIER_W[b.lineup.tier]!==TIER_W[a.lineup.tier]) return TIER_W[b.lineup.tier]-TIER_W[a.lineup.tier];
+return lineupScore(b.lineup)-lineupScore(a.lineup);
+});
+}
+function heroAvatar(name,cls,noneCls){
+var src=HERO_ICONS[name];
+if(src) return '<img class="'+cls+'" src="'+src+'" alt="" width="96" height="96" loading="lazy" decoding="async">';
+return '<span class="'+noneCls+'" aria-hidden="true">'+esc(name.split("·").pop().slice(0,1))+'</span>';
+}
+var heroPickerEl=document.getElementById("heroPicker");
+var heroResultEl=document.getElementById("heroResult");
+var heroBanCtxEl=document.getElementById("heroBanCtx");
+var heroNoMatchEl=document.getElementById("heroNoMatch");
+var HERO_GROUP_ORDER=["sanfen","riluo","dahe","heluo","zhulu","jianmu","none"];
+var HERO_GROUP_KW={none:"常驻可用，不参与 Ban"};
+FACTIONS.forEach(function(f){ HERO_GROUP_KW[f.id]=f.kw; });
+
+/* 阵营筛选 chips */
+var heroChipsEl=document.getElementById("heroFactionChips");
+[{id:"all",name:"全部"}].concat(FACTIONS).concat([{id:"none",name:"无阵营"}]).forEach(function(f){
+var c=document.createElement("button");
+c.type="button"; c.className="chip"; c.dataset.faction=f.id;
+c.innerHTML=(f.id==="all"?"":factionIcon(f.id))+esc(f.name);
+c.addEventListener("click",function(){ heroFactionFilter=f.id; applyHeroFilter(); });
+heroChipsEl.appendChild(c);
+});
+
+/* 选择器：全部英雄按阵营分组，组内按阶位、出现套数排 */
+heroPickerEl.innerHTML=HERO_GROUP_ORDER.map(function(fid){
+var names=Object.keys(HERO_INDEX).filter(function(n){ return HERO_INDEX[n].faction===fid; });
+names.sort(function(a,b){
+var ea=HERO_INDEX[a], eb=HERO_INDEX[b];
+var ca=ea.cost==null?99:ea.cost, cb=eb.cost==null?99:eb.cost;
+if(ca!==cb) return ca-cb;
+if(eb.entries.length!==ea.entries.length) return eb.entries.length-ea.entries.length;
+return a<b?-1:(a>b?1:0);
+});
+return '<div class="hero-group" data-group="'+fid+'">'+
+'<div class="hero-group-head">'+factionIcon(fid,"md")+
+'<span class="g-name">'+esc(F[fid].name)+'</span>'+
+'<span class="g-kw">'+esc(HERO_GROUP_KW[fid]||"")+'</span>'+
+'<span class="g-count">'+names.length+' 张</span></div>'+
+'<div class="hero-picker-grid">'+names.map(function(name){
+var e=HERO_INDEX[name], n=e.entries.length;
+return '<button type="button" class="hero-tile f-'+fid+(n?"":" zero")+'" data-hero="'+esc(name)+'" aria-pressed="false" '+
+(HERO_ICONS[name]?"":'title="头像暂缺" ')+
+'aria-label="查'+esc(name)+(n?"能转的阵容":"，暂无收录阵容")+(HERO_ICONS[name]?"":"，头像暂缺")+'">'+
+heroAvatar(name,"h-ico","h-none")+
+'<span class="h-name">'+esc(name)+'</span>'+
+'<span class="h-meta">'+(n?e.cost+" 阶 · "+n+" 套":"阶位待确认 · 暂无收录")+'</span></button>';
+}).join("")+'</div></div>';
+}).join("");
+
+function applyHeroFilter(){
+Array.prototype.forEach.call(heroChipsEl.children,function(c){
+c.classList.toggle("active",c.dataset.faction===heroFactionFilter);
+});
+var anyVisible=false;
+Array.prototype.forEach.call(heroPickerEl.querySelectorAll(".hero-group"),function(g){
+var vis=0;
+Array.prototype.forEach.call(g.querySelectorAll(".hero-tile"),function(t){
+var name=t.dataset.hero, info=HERO_INDEX[name];
+var ok=(heroFactionFilter==="all"||info.faction===heroFactionFilter) &&
+(!heroQuery || name.indexOf(heroQuery)>=0 || F[info.faction].name.indexOf(heroQuery)>=0);
+t.style.display=ok?"":"none";
+if(ok) vis++;
+});
+g.style.display=vis?"":"none";
+if(vis) anyVisible=true;
+});
+heroNoMatchEl.hidden=anyVisible;
+}
+document.getElementById("heroSearch").addEventListener("input",function(e){
+heroQuery=e.target.value.trim(); applyHeroFilter();
+});
+heroNoMatchEl.addEventListener("click",function(e){
+if(e.target.closest && e.target.closest("[data-clear-hero-search]")){
+heroQuery=""; heroFactionFilter="all";
+document.getElementById("heroSearch").value="";
+applyHeroFilter();
+}
+});
+heroPickerEl.addEventListener("click",function(e){
+var t=e.target.closest?e.target.closest("[data-hero]"):null;
+if(!t) return;
+var name=t.dataset.hero;
+var picking=selectedHero!==name;
+selectedHero=picking?name:"";
+pop(t); renderAll();
+if(picking) heroResultEl.scrollIntoView({behavior:REDUCED?"auto":"smooth",block:"start"});
+});
+heroResultEl.addEventListener("click",function(e){
+if(!e.target.closest) return;
+if(e.target.closest("[data-clear-hero]")){
+selectedHero=""; renderAll();
+document.getElementById("heroes").scrollIntoView({behavior:REDUCED?"auto":"smooth"});
+return;
+}
+var gf=e.target.closest("[data-hero-faction]");
+if(gf){
+heroFactionFilter=gf.dataset.heroFaction; heroQuery="";
+document.getElementById("heroSearch").value="";
+applyHeroFilter();
+heroPickerEl.scrollIntoView({behavior:REDUCED?"auto":"smooth",block:"start"});
+}
+});
+
+function heroCard(entry,delay,blocked,why){
+var l=entry.lineup, h=entry.hero;
+var extra={
+roleTag:'<span class="tag role-tag role-'+entry.role+'">'+ROLE_META[entry.role].label+'</span>',
+roleLine:esc(selectedHero)+'在这套：'+esc(h[3])+(h[2]?' · ★ 优先觉醒':"")
+};
+if(blocked){ extra.blocked=true; extra.why=why; }
+return miniCard(l,extra,delay);
+}
+function renderHeroResults(){
+/* 选择器选中态 */
+Array.prototype.forEach.call(heroPickerEl.querySelectorAll(".hero-tile"),function(t){
+t.setAttribute("aria-pressed",t.dataset.hero===selectedHero?"true":"false");
+});
+/* Ban 联动说明 */
+var banNames=selected.map(function(id){ return F[id].name; });
+if(selected.length===0){
+heroBanCtxEl.innerHTML='还没选 Ban 位，先按全部阵容排。<a href="#lookup">去上面选满 2 个被禁阵营</a>，被卡住的套会单独标出来。';
+}else if(selected.length===1){
+heroBanCtxEl.innerHTML='已禁 <span class="ban-name">'+esc(banNames[0])+'</span>，再选 1 个。下面先把卡在'+esc(banNames[0])+'的套标出来。';
+}else{
+heroBanCtxEl.innerHTML='这局禁 <span class="ban-name">'+esc(banNames.join(" + "))+'</span>：能玩的排前面，被 Ban 卡住的置灰在后面。上面改 Ban，这里跟着变。';
+}
+if(!selectedHero){
+heroResultEl.innerHTML='<div class="empty-slot">点一个英雄，这里列他能转的阵容：核心套排前面，被 Ban 卡住的单独标。</div>';
+return;
+}
+var info=HERO_INDEX[selectedHero];
+if(!info){ heroResultEl.innerHTML=""; return; }
+var entries=heroEntriesSorted(info);
+var counts={core:0,hang:0,sub:0};
+entries.forEach(function(e){ counts[e.role]++; });
+var breakdown=["core","hang","sub"].filter(function(r){ return counts[r]>0; })
+.map(function(r){ return ROLE_META[r].label+" "+counts[r]; }).join(" · ");
+var head='<div class="hero-picked f-'+info.faction+'">'+
+heroAvatar(selectedHero,"hp-ava","hp-none")+
+'<div class="hp-main"><h3>'+esc(selectedHero)+'</h3>'+
+'<span class="meta-row">'+factionTags([info.faction])+
+'<span class="tag">'+(info.cost!=null?info.cost+" 阶":"阶位待确认")+'</span>'+
+(HERO_ICONS[selectedHero]?"":'<span class="tag">头像暂缺</span>')+
+'<span class="tag">出现 '+entries.length+' 套</span>'+
+(breakdown?'<span>'+esc(breakdown)+'</span>':"")+
+'</span></div>'+
+'<button type="button" class="hero-clear" data-clear-hero>换个英雄</button></div>';
+if(entries.length===0){
+heroResultEl.innerHTML=head+
+'<div class="empty-state"><span class="e-ico">'+factionIcon(info.faction,"md")+'</span>'+
+'<p>71 套里暂时没人带'+esc(selectedHero)+'，先别硬凑。有新套收录了，这里会列出来。</p>'+
+'<div class="hero-zero-btns">'+
+'<button type="button" class="clear-filters" data-hero-faction="'+info.faction+'">看'+esc(F[info.faction].name)+'其他英雄</button>'+
+'</div></div>';
+return;
+}
+var playable=[], blocked=[];
+entries.forEach(function(e){
+if(blockedBy(e.lineup).length) blocked.push(e); else playable.push(e);
+});
+var warn=(info.faction!=="none" && selected.indexOf(info.faction)>=0)
+? '<p class="hero-warn">这局禁了'+esc(F[info.faction].name)+'，'+esc(selectedHero)+'基本刷不到。下面按阵容依赖标卡住情况，换张卡查更准。</p>'
+: "";
+var headLine;
+if(selected.length===0){
+headLine='<p class="hero-result-head"><b>'+esc(selectedHero)+'</b> 能转 '+entries.length+' 套 · 核心优先，T 级排前面</p>';
+}else if(selected.length===1){
+headLine='<p class="hero-result-head"><b>'+esc(selectedHero)+'</b> · 已禁 <span class="ban-name">'+esc(banNames[0])+'</span>，目前能玩 '+playable.length+' 套，被卡住 '+blocked.length+' 套</p>';
+}else{
+headLine='<p class="hero-result-head"><b>'+esc(selectedHero)+'</b> · 禁 <span class="ban-name">'+esc(banNames.join(" + "))+'</span>，这局能玩 '+playable.length+' 套，被卡住 '+blocked.length+' 套</p>';
+}
+var out=head+warn+headLine;
+if(playable.length){
+out+='<div class="result-list">'+playable.map(function(e,i){
+return heroCard(e,Math.min(i*55,330),false,null);
+}).join("")+'</div>';
+}else{
+out+='<div class="empty-slot">这局他能转的套全被 Ban 卡住了，换个英雄查，或换棋手。</div>';
+}
+if(blocked.length){
+out+='<div class="blocked-box"><h3>被 Ban 卡住的（'+blocked.length+' 套）</h3><div class="result-list">'+
+blocked.map(function(e,i){
+var why="卡在："+blockedBy(e.lineup).map(function(id){ return F[id].name; }).join("、")+" 被禁";
+return heroCard(e,Math.min(i*55,330),true,why);
+}).join("")+'</div></div>';
+}
+heroResultEl.innerHTML=out;
+bindOpen(heroResultEl);
+}
+applyHeroFilter();
 
 /* ---------- 阵容榜 ---------- */
 var rankList=document.getElementById("rankList");
@@ -1814,7 +2168,7 @@ a.classList.toggle("active",a.dataset.spy===en.target.id);
 });
 });
 },{rootMargin:"-38% 0px -52% 0px"});
-["lookup","rank","bili","version"].forEach(function(id){
+["lookup","heroes","rank","bili","version"].forEach(function(id){
 var el=document.getElementById(id); if(el) spy.observe(el);
 });
 }
