@@ -1085,47 +1085,16 @@ color:var(--gold);letter-spacing:2px;writing-mode:vertical-rl}
 background:rgba(0,0,0,.22);font-size:13.5px;line-height:1.65;color:var(--ink);animation:fadeUp .38s ease both}
 @media (max-width:560px){.stage-text{font-size:13px;padding:9px 11px}}
 
-/* 透视棋盘 */
-.board{position:relative;border:none;background:none;filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))}
-.board::before{content:"";position:absolute;inset:0;
-background:radial-gradient(420px 200px at 50% -20%,rgba(139,111,232,.30),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.06),rgba(0,0,0,.30));
-clip-path:polygon(5.5% 0,94.5% 0,100% 100%,0 100%)}
-.board::after{content:"";position:absolute;inset:0;pointer-events:none;
-box-shadow:inset 0 0 0 1.5px rgba(232,207,143,.28);
-clip-path:polygon(5.5% 0,94.5% 0,100% 100%,0 100%)}
-.board>*{position:relative;z-index:1}
-.stage-grid{display:block}
-.stage-row{display:grid;grid-template-columns:20px repeat(7,minmax(0,1fr));gap:6px;margin:0 auto 6px}
-.stage-row.r0{width:89%}
-.stage-row.r1{width:92.7%}
-.stage-row.r2{width:96.3%}
-.stage-row.r3{width:100%;margin-bottom:0}
-.stage-row.r0 .cell-hero.stage-cell,.stage-row.r0 .stage-empty{min-height:76px}
-.stage-row.r1 .cell-hero.stage-cell,.stage-row.r1 .stage-empty{min-height:80px}
-.stage-row.r2 .cell-hero.stage-cell,.stage-row.r2 .stage-empty{min-height:83px}
-.stage-row.r3 .cell-hero.stage-cell,.stage-row.r3 .stage-empty{min-height:86px}
-.stage-row.r0 .cell-hero.stage-cell .h-ico{width:34px;height:34px}
-.stage-row.r1 .cell-hero.stage-cell .h-ico{width:36px;height:36px}
-.stage-row.r2 .cell-hero.stage-cell .h-ico{width:38px;height:38px}
-.stage-row.r3 .cell-hero.stage-cell .h-ico{width:40px;height:40px}
-.board-row{margin-left:auto;margin-right:auto}
-.board-row.front{width:91%}
-.board-row.back{width:100%}
-.board-label.front{margin-left:4.5%}
-.board-row.front .cell-hero,.board-row.front .cell-empty{min-height:102px}
-.board-row.front .cell-hero .h-ico{width:50px;height:50px}
+/* 错位棋盘：逐行错开半格，z=3/z=1 靠左，z=2/z=0 右移半格，总宽按 7.5 格排布 */
+.stage-grid{display:block;padding-left:22px}
+.stage-row{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;width:93.333%;margin:0 0 6px}
+.stage-row.r1,.stage-row.r3{margin-left:6.667%}
+.stage-row.r3{margin-bottom:0}
+.stage-rowlab{position:absolute;left:-22px;top:0;bottom:0;width:20px}
 @media (max-width:560px){
-.stage-row{grid-template-columns:15px repeat(7,minmax(0,1fr));gap:4px;margin-bottom:4px}
-.stage-row.r0 .cell-hero.stage-cell,.stage-row.r0 .stage-empty{min-height:56px}
-.stage-row.r1 .cell-hero.stage-cell,.stage-row.r1 .stage-empty{min-height:59px}
-.stage-row.r2 .cell-hero.stage-cell,.stage-row.r2 .stage-empty{min-height:61px}
-.stage-row.r3 .cell-hero.stage-cell,.stage-row.r3 .stage-empty{min-height:64px}
-.stage-row.r0 .cell-hero.stage-cell .h-ico{width:25px;height:25px}
-.stage-row.r1 .cell-hero.stage-cell .h-ico{width:27px;height:27px}
-.stage-row.r2 .cell-hero.stage-cell .h-ico{width:28px;height:28px}
-.stage-row.r3 .cell-hero.stage-cell .h-ico{width:30px;height:30px}
-.board-row.front .cell-hero,.board-row.front .cell-empty{min-height:88px}
-.board-row.front .cell-hero .h-ico{width:41px;height:41px}
+.stage-grid{padding-left:17px}
+.stage-row{gap:4px;margin-bottom:4px}
+.stage-rowlab{left:-17px;width:15px}
 }
 </style>
 </head>
@@ -1148,7 +1117,7 @@ clip-path:polygon(5.5% 0,94.5% 0,100% 100%,0 100%)}
 <span class="stat"><b class="num" data-count="87">87</b><span>阵容</span></span>
 <span class="stat"><b class="num" data-count="22">22</b><span>棋手</span></span>
 <span class="stat"><b class="num" data-count="99">99</b><span>英雄反查</span></span>
-<span class="stat"><b class="num">v2.4.9</b><span>12-23 更新</span></span>
+<span class="stat"><b class="num">v2.4.10</b><span>12-23 更新</span></span>
 </div>
 </div>
 <div class="collage" id="collage" aria-hidden="true"></div>
@@ -2337,7 +2306,8 @@ heroIcon(name)+
 '</div>';
 }).join("");
 for(var i=names.length;i<cols;i++) cells+='<div class="cell-empty"></div>';
-return '<p class="board-label '+cls+'"><span>'+label+'</span></p><div class="board-row '+cls+'" style="grid-template-columns:repeat('+cols+',minmax(0,1fr))">'+cells+'</div>';
+var rowW=(cols/(cols+0.5)*100).toFixed(3), off=(cls==="back"?(0.5/(cols+0.5)*100).toFixed(3):"0");
+return '<p class="board-label '+cls+'" style="margin-left:'+off+'%"><span>'+label+'</span></p><div class="board-row '+cls+'" style="grid-template-columns:repeat('+cols+',minmax(0,1fr));width:'+rowW+'%;margin-left:'+off+'%">'+cells+'</div>';
 }
 return '<div class="board">'+rowHtml(l.board.front,"前排","front")+rowHtml(l.board.back,"后排","back")+'</div>'+
 '<p class="board-note">'+esc(l.board.note)+'<br />左上角徽记是英雄所属阵营，金框为主C，★ 优先觉醒。</p>';
