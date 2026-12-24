@@ -1119,7 +1119,6 @@ background:rgba(0,0,0,.22);font-size:13.5px;line-height:1.65;color:var(--ink);an
 .chg-srv{flex:0 0 auto;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 5px;line-height:1.6}
 .ver-more{width:100%;padding:8px;border:0;background:transparent;color:var(--gold);font-size:13px;font-weight:800;cursor:pointer}
 .ver-group{margin:14px 0 2px;font-size:14px;font-weight:900;color:var(--gold)}
-.chg-badge{position:absolute;top:6px;left:6px;z-index:2;padding:0 6px;border-radius:999px;font-size:10.5px;font-weight:900;line-height:1.7;pointer-events:none}
 .hero-tile{position:relative}
 @media (max-width:640px){.chg-txt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ver-mod{padding:12px 12px 6px}}
 </style>
@@ -1143,7 +1142,7 @@ background:rgba(0,0,0,.22);font-size:13.5px;line-height:1.65;color:var(--ink);an
 <span class="stat"><b class="num" data-count="87">87</b><span>阵容</span></span>
 <span class="stat"><b class="num" data-count="22">22</b><span>棋手</span></span>
 <span class="stat"><b class="num" data-count="99">99</b><span>英雄反查</span></span>
-<span class="stat"><b class="num">v2.4.12</b><span>12-24 更新</span></span>
+<span class="stat"><b class="num">v2.4.13</b><span>12-24 更新</span></span>
 </div>
 </div>
 <div class="collage" id="collage" aria-hidden="true"></div>
@@ -1153,11 +1152,6 @@ background:rgba(0,0,0,.22);font-size:13.5px;line-height:1.65;color:var(--ink);an
 <div class="quick-tabs" id="quickTabs" role="tablist" aria-label="速查分类"><button type="button" class="quick-tab active" role="tab" data-quick-tab="lineup" aria-selected="true">阵容速查</button><button type="button" class="quick-tab" role="tab" data-quick-tab="bili" aria-selected="false">B站攻略<span class="n" id="biliCount"></span></button></div>
 
 <section id="lookup" aria-labelledby="lookup-h" class="rv">
-<div class="sec-head">
-<span class="sec-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>
-<h2 id="lookup-h">这局玩什么</h2>
-<span class="sub">先选棋手，再选被禁阵营 · 推荐按当前版本强度排</span>
-</div>
 <div class="ver-mod" id="verMod">
 <div class="ver-head"><h3>版本动态</h3><span class="ver-sub">最近改了谁 · 点条目看详情</span>
 <span class="ver-tabs" role="tablist" aria-label="正式服体验服切换">
@@ -1166,6 +1160,11 @@ background:rgba(0,0,0,.22);font-size:13.5px;line-height:1.65;color:var(--ink);an
 </span></div>
 <div class="ver-list" id="verList"></div>
 <button type="button" class="ver-more" id="verMore">展开全部历史版本</button>
+</div>
+<div class="sec-head">
+<span class="sec-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>
+<h2 id="lookup-h">这局玩什么</h2>
+<span class="sub">先选棋手，再选被禁阵营 · 推荐按当前版本强度排</span>
 </div>
 <div class="panel">
 <div class="recent-strip" id="recentStrip" hidden></div>
@@ -1538,7 +1537,7 @@ el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
 
 
 /* 版本变更数据：[日期,服,版本,类别,实体,类型,要点] */
-var CHANGES=[["12-24", "正式服", "v2.2.1", "棋手", "嬴律", "削弱", "三分天下下调：·蜀每回合金币 8→7、·吴经验 10→9、·魏免费刷新 8→7"], ["12-24", "正式服", "v2.2.1", "天赋", "万象的馈赠", "削弱", "给史诗/传说装备的间隔每 2 回合→每 3 回合"], ["12-24", "正式服", "v2.2.1", "奕子", "桑启", "削弱", "云梦泽生命加成 15%/30%→12%/25%；桑木为引普攻真伤 30/45/60/90→25/37/50/75，主动 200/300/400/600→175/262/350/525"], ["12-24", "正式服", "v2.2.1", "奕子", "貂蝉", "加强", "主动技能击杀刷新冷却"], ["12-24", "正式服", "v2.2.1", "棋手", "乔汐", "加强", "天赋异禀每 4 次羁绊→每 3 次 +1 攻"], ["12-24", "正式服", "v2.2.1", "棋手", "小妲己", "加强", "金铲子满 5 铭文给万能铭文；多多益善对小妲己 1%→2%"], ["12-24", "正式服", "v2.2.1", "装备", "钻石装备", "削弱", "20 项整体下调：魔女斗篷护盾 40%→30%、贤者的庇护复活 30%→25%、辉月无敌 1.5→1 秒、减速 30%→20%、破军 30%→25%、穿透 45%→40% 等"], ["12-24", "正式服", "v2.2.1", "装备", "梦魇之牙", "加强", "减疗 50%→75%（制裁之刃同）"], ["12-22", "体验服", "", "棋手", "七号", "新增", "新棋手：玩具牌+开心值，胜 +2 败 -2，每 2 回合取 1 张玩具牌"], ["12-22", "体验服", "", "棋手", "玉环", "调整", "新增演奏形态（相逢拿牌/流云免费刷新/登高随机 2 人升回合数级），原技能为创作形态"], ["12-22", "体验服", "", "棋手", "太乙", "加强", "彩色扭蛋全体等级 +40→+50"], ["12-22", "体验服", "", "棋手", "阿离", "调整", "枫叶舞移除保留 25%→35%、出售保留 75%→65%"], ["12-22", "体验服", "", "奕子", "桑启", "削弱", "技能伤害与治疗 100+50%→40+50% 法攻；凯旋改按棋手等级给能量或转瞬牌"], ["12-22", "体验服", "", "奕子", "周瑜", "削弱", "焦土回复最大生命系数 2.5%→1.5%，100 级 6%→2%"], ["12-22", "体验服", "", "奕子", "哪吒", "加强", "普攻新增灼烧"], ["12-22", "体验服", "", "奕子", "李信", "加强", "100 级跳劈结束按血量得 20%/70%/120% 最大生命永久护盾"], ["12-22", "体验服", "", "奕子", "齐天大圣·孙悟空", "加强", "100 级期间免控，蓄力减伤 30%"], ["12-22", "体验服", "", "系统", "冠军擂台", "新增", "新玩法开放"], ["12-22", "体验服", "官方栏目", "天赋", "猛虎擂台", "预告", "《万万有看到》第十二期：三分阵营本周下调相关天赋，猛虎擂台优先削弱前期群体战力"], ["12-22", "体验服", "官方栏目", "天赋", "锦囊妙计", "预告", "收益更平滑、压上限"], ["12-22", "体验服", "官方栏目", "奕子", "貂蝉", "预告", "本周调整（已随 v2.2.1 上正式服）"], ["12-22", "体验服", "官方栏目", "奕子", "桑启", "预告", "新削弱方案已上体验服，12-24 上正式服，1 级只提供能量"], ["12-22", "体验服", "官方栏目", "棋手", "嬴律", "预告", "降温部分 12-24 上正式服；嬴律/乔汐分批进正式服"], ["12-22", "体验服", "官方栏目", "棋手", "玉环", "预告", "重做方向公布"], ["12-17", "正式服", "v2.1.1", "棋手", "香香", "削弱", "激光每次攻击伤害 30/45/60/75%→25/40/55/70%"], ["12-17", "正式服", "v2.1.1", "奕子", "桑启", "削弱", "基础攻击 95→85；萤火之光伤害 140+50%→120+40% 法攻、治疗 280+100%→240+80% 法攻"], ["12-17", "正式服", "v2.1.1", "棋手", "嬴律", "削弱", "秘技延后：战略决策 3-5→4-6 回合随机获得，至高决策 9-12→10-13 回合、下一回合开始时生效"], ["12-17", "正式服", "v2.1.1", "奕子", "女娲", "加强", "每次获得效果牌永久 +10% 基础法攻；神辉·诀灭 350+30%→400+35% 法攻"], ["12-17", "正式服", "v2.1.1", "天赋", "势如破竹", "削弱", "每回合攻 +3%→2%"], ["12-17", "正式服", "v2.1.1", "天赋", "超级坦克", "削弱", "免伤次数 1/2→1/1"], ["12-17", "正式服", "v2.1.1", "天赋", "钢铁之躯", "削弱", "护盾 15/25%→10/20%"], ["12-17", "正式服", "v2.1.1", "装备", "神装", "新增", "新增 6 件：暗影战斧/影刃/无尽战刃/日暮之流/时之预言/破军"], ["12-17", "正式服", "v2.1.1", "效果牌", "效果牌", "新增", "新增 6 张：魔女斗篷/霸者重装/影刃/不祥征兆/时之预言/不死鸟之眼"], ["12-17", "正式服", "v2.1.1", "系统", "加时阶段Ⅱ", "调整", "生命恢复降低 75%→85% 正式服生效"], ["12-15", "正式服", "", "系统", "加时阶段Ⅱ", "调整", "治疗降低 75%→85%，奶系拖加时更难"], ["12-10", "正式服", "S2", "系统", "双 Ban", "新增", "单禁改双禁：6 个阵营禁 2 个剩 4 个"], ["12-10", "正式服", "S2", "系统", "建木", "新增", "新阵营 13 张神魔牌，至尊星耀解锁，等级可突破 999"], ["12-10", "正式服", "S2", "棋手", "太乙", "新增", "新棋手：攒扭蛋币开超级扭蛋机"], ["12-10", "正式服", "S2", "系统", "扭蛋狂欢", "新增", "钻石以上排位概率触发，特邀棋手天赋换成扭蛋专属天赋"], ["12-10", "正式服", "S2", "系统", "巅峰赛", "新增", "上王者后开放，只限单排"], ["12-10", "正式服", "S2", "奕子", "旧卡停用", "调整", "9 张旧卡停用，新版带前缀：齐天大圣·孙悟空、真假女帝·武则天、叛誓者·牛魔等"]];
+var CHANGES=[["12-24", "正式服", "v2.2.1", "棋手", "嬴律", "削弱", "三分天下下调：·蜀每回合金币 8→7、·吴经验 10→9、·魏免费刷新 8→7"], ["12-24", "正式服", "v2.2.1", "天赋", "万象的馈赠", "削弱", "给史诗/传说装备的间隔每 2 回合→每 3 回合"], ["12-24", "正式服", "v2.2.1", "奕子", "桑启", "削弱", "云梦泽生命加成 15%/30%→12%/25%；桑木为引普攻真伤 30/45/60/90→25/37/50/75，主动 200/300/400/600→175/262/350/525"], ["12-24", "正式服", "v2.2.1", "奕子", "貂蝉", "加强", "主动技能击杀刷新冷却"], ["12-24", "正式服", "v2.2.1", "棋手", "乔汐", "加强", "天赋异禀每 4 次羁绊→每 3 次 +1 攻"], ["12-24", "正式服", "v2.2.1", "棋手", "小妲己", "加强", "金铲子满 5 铭文给万能铭文；多多益善对小妲己 1%→2%"], ["12-24", "正式服", "v2.2.1", "装备", "钻石装备", "削弱", "20 项整体下调：魔女斗篷护盾 40%→30%、贤者的庇护复活 30%→25%、辉月无敌 1.5→1 秒、减速 30%→20%、破军 30%→25%、穿透 45%→40% 等"], ["12-24", "正式服", "v2.2.1", "装备", "梦魇之牙", "加强", "减疗 50%→75%（制裁之刃同）"], ["12-22", "体验服", "", "棋手", "七号", "新增", "新棋手：玩具牌+开心值，胜 +2 败 -2，每 2 回合取 1 张玩具牌"], ["12-22", "体验服", "", "棋手", "玉环", "调整", "新增演奏形态（相逢拿牌/流云免费刷新/登高随机 2 人升回合数级），原技能为创作形态"], ["12-22", "体验服", "", "棋手", "太乙", "加强", "彩色扭蛋全体等级 +40→+50"], ["12-22", "体验服", "", "棋手", "阿离", "调整", "枫叶舞移除保留 25%→35%、出售保留 75%→65%"], ["12-22", "体验服", "", "奕子", "周瑜", "削弱", "焦土回复最大生命系数 2.5%→1.5%，100 级 6%→2%"], ["12-22", "体验服", "", "奕子", "哪吒", "加强", "普攻新增灼烧"], ["12-22", "体验服", "", "奕子", "李信", "加强", "100 级跳劈结束按血量得 20%/70%/120% 最大生命永久护盾"], ["12-22", "体验服", "", "奕子", "齐天大圣·孙悟空", "加强", "100 级期间免控，蓄力减伤 30%"], ["12-22", "体验服", "", "系统", "冠军擂台", "新增", "新玩法开放"], ["12-22", "体验服", "官方栏目", "天赋", "猛虎擂台", "预告", "《万万有看到》第十二期：三分阵营本周下调相关天赋，猛虎擂台优先削弱前期群体战力"], ["12-22", "体验服", "官方栏目", "天赋", "锦囊妙计", "预告", "收益更平滑、压上限"], ["12-22", "体验服", "官方栏目", "棋手", "玉环", "预告", "重做方向公布"], ["12-17", "正式服", "v2.1.1", "棋手", "香香", "削弱", "激光每次攻击伤害 30/45/60/75%→25/40/55/70%"], ["12-17", "正式服", "v2.1.1", "奕子", "桑启", "削弱", "基础攻击 95→85；萤火之光伤害 140+50%→120+40% 法攻、治疗 280+100%→240+80% 法攻"], ["12-17", "正式服", "v2.1.1", "棋手", "嬴律", "削弱", "秘技延后：战略决策 3-5→4-6 回合随机获得，至高决策 9-12→10-13 回合、下一回合开始时生效"], ["12-17", "正式服", "v2.1.1", "奕子", "女娲", "加强", "每次获得效果牌永久 +10% 基础法攻；神辉·诀灭 350+30%→400+35% 法攻"], ["12-17", "正式服", "v2.1.1", "天赋", "势如破竹", "削弱", "每回合攻 +3%→2%"], ["12-17", "正式服", "v2.1.1", "天赋", "超级坦克", "削弱", "免伤次数 1/2→1/1"], ["12-17", "正式服", "v2.1.1", "天赋", "钢铁之躯", "削弱", "护盾 15/25%→10/20%"], ["12-17", "正式服", "v2.1.1", "装备", "神装", "新增", "新增 6 件：暗影战斧/影刃/无尽战刃/日暮之流/时之预言/破军"], ["12-17", "正式服", "v2.1.1", "效果牌", "效果牌", "新增", "新增 6 张：魔女斗篷/霸者重装/影刃/不祥征兆/时之预言/不死鸟之眼"], ["12-17", "正式服", "v2.1.1", "系统", "加时阶段Ⅱ", "调整", "生命恢复降低 75%→85% 正式服生效"], ["12-15", "正式服", "", "系统", "加时阶段Ⅱ", "调整", "治疗降低 75%→85%，奶系拖加时更难"], ["12-10", "正式服", "S2", "系统", "双 Ban", "新增", "单禁改双禁：6 个阵营禁 2 个剩 4 个"], ["12-10", "正式服", "S2", "系统", "建木", "新增", "新阵营 13 张神魔牌，至尊星耀解锁，等级可突破 999"], ["12-10", "正式服", "S2", "棋手", "太乙", "新增", "新棋手：攒扭蛋币开超级扭蛋机"], ["12-10", "正式服", "S2", "系统", "扭蛋狂欢", "新增", "钻石以上排位概率触发，特邀棋手天赋换成扭蛋专属天赋"], ["12-10", "正式服", "S2", "系统", "巅峰赛", "新增", "上王者后开放，只限单排"], ["12-10", "正式服", "S2", "奕子", "旧卡停用", "调整", "9 张旧卡停用，新版带前缀：齐天大圣·孙悟空、真假女帝·武则天、叛誓者·牛魔等"]];
 var CHG_CLS={"加强":"chg-up","削弱":"chg-down","调整":"chg-adj","新增":"chg-new","预告":"chg-adj"};
 var CHG_ARROW={"加强":"↑","削弱":"↓","调整":"◆","新增":"＋","预告":"◐"};
 function chgRowHtml(c,showSrv){
@@ -1557,12 +1556,6 @@ var list=entityChanges(name,kind);
 if(!list.length) return "";
 return '<div class="d-sec" style="animation-delay:40ms"><h4>变更记录（'+list.length+'）</h4>'+
 list.map(function(c){return chgRowHtml(c,true);}).join("")+"</div>";
-}
-function recentChgBadge(name,kind){
-var list=entityChanges(name,kind).filter(function(c){return c[0]>="12-17";});
-if(!list.length) return "";
-var c=list[0];
-return '<span class="chg-badge '+CHG_CLS[c[5]]+'" title="'+esc(c[0]+" "+c[1]+" "+c[5])+'">'+CHG_ARROW[c[5]]+esc(c[0])+'</span>';
 }
 var verSrv="正式服", verExpanded=false;
 function renderVerMod(){
@@ -1618,7 +1611,7 @@ cell.className="player-cell"; cell.dataset.name=name;
 var b=document.createElement("button");
 b.type="button"; b.className="player"; b.dataset.name=name;
 b.setAttribute("aria-pressed","false");
-b.innerHTML=recentChgBadge(name,"棋手")+(PLAYER_ICONS[name]?'<img class="p-ico" src="'+PLAYER_ICONS[name]+'" alt="" width="80" height="80" loading="lazy" decoding="async">':'')+
+b.innerHTML=(PLAYER_ICONS[name]?'<img class="p-ico" src="'+PLAYER_ICONS[name]+'" alt="" width="80" height="80" loading="lazy" decoding="async">':'')+
 '<span class="p-name">'+esc(name)+'</span><span class="p-tag">'+esc(tag)+'</span>'+
 (count?'<span class="p-count" title="'+count+' 套">'+count+'</span>':'');
 b.addEventListener("click",function(){
@@ -2856,7 +2849,7 @@ function atlasLordsHtml(){
 var list=PLAYERS.filter(function(p){ return atlasMatch(p[0]+" "+p[1]); });
 var html='<div class="atlas-grid">'+list.map(function(p){
 var n=playableCount(p[0]);
-return '<button type="button" class="hero-tile atlas-lord-tile" data-atlas-lord="'+esc(p[0])+'" aria-label="看'+esc(p[0])+'详情">'+recentChgBadge(p[0],"棋手")+
+return '<button type="button" class="hero-tile atlas-lord-tile" data-atlas-lord="'+esc(p[0])+'" aria-label="看'+esc(p[0])+'详情">'+
 (PLAYER_ICONS[p[0]]?'<img class="h-ico" src="'+PLAYER_ICONS[p[0]]+'" alt="" width="112" height="112" loading="lazy" decoding="async">':"")+
 '<span class="h-name">'+esc(p[0])+'</span><span class="h-meta">'+esc(p[1])+" · "+n+" 套阵容</span></button>";
 }).join("")+"</div>";
@@ -2879,7 +2872,7 @@ return a<b?-1:(a>b?1:0);
 });
 var html='<div class="atlas-grid">'+names.map(function(name){
 var e=HERO_INDEX[name], n=e.entries.length;
-return '<button type="button" class="hero-tile f-'+e.faction+' cost-'+e.cost+'" data-atlas-hero="'+esc(name)+'" aria-label="看'+esc(name)+'详情">'+recentChgBadge(name,"奕子")+
+return '<button type="button" class="hero-tile f-'+e.faction+' cost-'+e.cost+'" data-atlas-hero="'+esc(name)+'" aria-label="看'+esc(name)+'详情">'+
 heroAvatar(name,"h-ico","h-none")+
 '<span class="h-name">'+esc(name)+'</span><span class="h-meta">'+esc({sanfen:"三分",riluo:"日落海",dahe:"大河",heluo:"河洛",zhulu:"逐鹿",jianmu:"建木",none:"无阵营"}[e.faction])+" · "+e.cost+" 阶"+(n?" · "+n+" 套":"")+"</span></button>";
 }).join("")+"</div>";
