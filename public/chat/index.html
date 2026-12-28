@@ -923,6 +923,7 @@
   // ---- 管理员模式 ?admin=true ----
   let isAdmin = false;
   const adminMode = new URLSearchParams(location.search).get("admin") === "true";
+  let adminRetried = false;
   function adminLogin() {
     if (!adminMode) return;
     let token = sessionStorage.getItem("chat-admin-token");
@@ -958,7 +959,16 @@
         if (!window.__chatVersion) window.__chatVersion = m.version;
         else if (window.__chatVersion !== m.version) $("update-bar").classList.add("open");
       }
-      if (m.type === "music") {
+      if (m.type === "admin_ok") {
+        isAdmin = true;
+        document.body.classList.add("admin");
+        $("admin-bar").classList.add("open");
+        addSys("已进入管理员模式");
+      } else if (m.type === "kicked") {
+        addSys(m.text);
+        alert(m.text);
+      } else if (m.type === "music") {
+
         musicState = m.music;
         renderMusic();
       } else if (m.type === "poke") {
@@ -1071,6 +1081,12 @@
         clearTimeout(typingTimer);
         typingTimer = setTimeout(() => (typingEl.textContent = ""), 2500);
       } else if (m.type === "error") {
+        if (m.text === "管理员口令不对" && !adminRetried) {
+          adminRetried = true;
+          sessionStorage.removeItem("chat-admin-token");
+          adminLogin();
+        }
+
         addSys(m.text);
       }
     };
