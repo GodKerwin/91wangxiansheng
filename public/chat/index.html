@@ -1174,7 +1174,8 @@
         d.textContent = ev.text; log.append(d);
       }
       log.scrollTop = log.scrollHeight;
-      const sa = last?.a || { hp: 100, en: 20 }, sb = last?.b || { hp: 100, en: 20 };
+      let sa = { hp: 100, en: 20 }, sb = { hp: 100, en: 20 };
+      for (let i = 0; i < idx; i++) { if (b.events[i].a) sa = b.events[i].a; if (b.events[i].b) sb = b.events[i].b; }
       $("fa-hp").style.width = sa.hp + "%"; $("fa-en").style.width = sa.en + "%";
       $("fb-hp").style.width = sb.hp + "%"; $("fb-en").style.width = sb.en + "%";
       $("fa-meta").textContent = "血 " + sa.hp + " · 怒 " + sa.en + (sa.shield ? " · 护盾" : "") + (sa.rage ? " · 狂怒" : "") + " · " + b.a.skills.join("/");

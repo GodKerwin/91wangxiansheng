@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.45";
+const VERSION = "2026-12-28.46";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -131,10 +131,10 @@ export class ChatRoom {
     const events = [];
     let turn = Math.random() < 0.5 ? 0 : 1;
     const fighters = [A, B];
-    events.push({ kind: "intro", text: a + " VS " + b + "，" + fighters[turn].name + " 先手！" });
+    events.push({ kind: "intro", a: snap(A), b: snap(B), text: a + " VS " + b + "，" + fighters[turn].name + " 先手！" });
     for (let round = 1; round <= 60; round++) {
       const atk = fighters[turn], def = fighters[1 - turn];
-      if (atk.hp <= 30 && !atk.rage) { atk.rage = true; events.push({ kind: "status", text: atk.name + " 血量告急，进入狂怒！" }); }
+      if (atk.hp <= 30 && !atk.rage) { atk.rage = true; events.push({ kind: "status", a: snap(A), b: snap(B), text: atk.name + " 血量告急，进入狂怒！" }); }
       let skill;
       const ult = atk.skills.find((x) => x.t === "ult");
       if (atk.en >= 100) skill = ult;
