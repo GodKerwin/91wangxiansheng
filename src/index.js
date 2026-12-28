@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.106";
+const VERSION = "2026-12-28.107";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -954,7 +954,7 @@ export class ChatRoom {
     if (used >= 200) { this.botSay("@" + att.name + " 今天口袋里的能量用完了，明天再聊吧。"); return; }
     this.sql.exec("INSERT INTO bot_usage (day, cnt) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET cnt = cnt + 1", day);
     try {
-      const r = await this.env.AI.run("@cf/qwen/qwen1.5-14b-chat-awq", {
+      const r = await this.env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
         messages: [
           { role: "system", content: BOT_PROMPT },
           { role: "user", content: att.name + " 说：" + q.slice(0, 300) },
