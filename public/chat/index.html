@@ -864,6 +864,11 @@
   #arena .fighter, #arena .side { min-width:0; overflow:hidden; }
   #arena .fname, #arena .fmeta, #arena .skills { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   body { overflow-x:hidden; }
+
+  /* 气泡文字色兜底，防主题切换残留白字 */
+  .bubble { color:var(--ink) !important; }
+  html[data-theme="linear"] .row.mine .bubble { color:#fff !important; }
+  .meta, .meta b { color:var(--ink); }
 </style>
 </head>
 <body>
