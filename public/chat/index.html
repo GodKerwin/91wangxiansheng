@@ -909,10 +909,24 @@
       recallBtn.onclick = () => send({ type: "recall", msgId: m.id });
       toolbar.append(recallBtn);
     }
+    const placeToolbar = () => {
+      const r = bubble.getBoundingClientRect();
+      const logR = log.getBoundingClientRect();
+      toolbar.style.position = "fixed";
+      toolbar.style.right = "auto";
+      const tw = 248;
+      let left = m.name === myName() ? r.right - tw : r.left;
+      left = Math.max(logR.left + 6, Math.min(left, logR.right - tw - 6));
+      toolbar.style.left = left + "px";
+      // 固定在气泡上方；上方空间不够（贴近顶部）时翻到气泡下方
+      toolbar.style.top = (r.top - logR.top < 52 ? r.bottom + 6 : r.top - 42) + "px";
+    };
+    row.addEventListener("mouseenter", placeToolbar);
     bubble.addEventListener("click", (ev) => {
       if (ev.target.closest("a,img")) return;
       document.querySelectorAll(".row.show").forEach((r) => { if (r !== row) r.classList.remove("show"); });
       row.classList.toggle("show");
+      placeToolbar();
     });
     body.append(meta, bubble, actions, toolbar);
     row.append(avatar, body);
