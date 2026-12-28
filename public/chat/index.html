@@ -798,6 +798,37 @@
     background:#fff8e6; color:#5c4a12; }
   html[data-theme="paper"] #announce-bar, html[data-theme="paper"] #admin-bar {
     background:#f7ecd4; color:#6b4d1f; }
+
+  /* v79 动效大加强 */
+  body::before { content:""; position:fixed; inset:-40%; z-index:-1; pointer-events:none;
+    background:radial-gradient(420px 260px at 20% 15%, color-mix(in srgb,var(--blue) 16%,transparent), transparent 70%),
+               radial-gradient(380px 240px at 85% 85%, color-mix(in srgb,var(--blue) 12%,transparent), transparent 70%);
+    animation:bgDrift 18s ease-in-out infinite alternate; }
+  @keyframes bgDrift { to { transform:translate(3%,2%) scale(1.06); } }
+  .row { animation:rowIn .34s cubic-bezier(.2,.9,.3,1.25) both; }
+  @keyframes rowIn { from { opacity:0; transform:translateX(-14px) scale(.985); } }
+  .row.mine { animation-name:rowInMine; }
+  @keyframes rowInMine { from { opacity:0; transform:translateX(14px) scale(.985); } }
+  .avatar { transition:transform .22s cubic-bezier(.2,.9,.3,1.5); }
+  .row:hover .avatar { transform:scale(1.12) rotate(-4deg); }
+  .rail-ic:hover { transform:translateY(-3px) scale(1.1); }
+  .rail-ic.on { animation:railGlow 2.6s ease-in-out infinite; }
+  @keyframes railGlow { 50% { box-shadow:0 0 0 5px color-mix(in srgb,var(--blue) 22%,transparent); } }
+  #send-btn, .send-btn { transition:transform .18s cubic-bezier(.2,.9,.3,1.6); }
+  #send-btn:hover { transform:scale(1.12) rotate(-6deg); }
+  .toolbar button { transition:transform .14s ease; }
+  .toolbar button:hover { transform:translateY(-3px) scale(1.25); }
+  .react-chip, .reactions span { animation:chipPop .3s cubic-bezier(.2,.9,.3,1.6) both; }
+  @keyframes chipPop { from { transform:scale(.6); opacity:0; } }
+  #arena.open .arena-vs, #arena.open .vs { animation:vsPulse 1.2s ease-in-out infinite; }
+  @keyframes vsPulse { 50% { transform:scale(1.14); } }
+  #typing { animation:typingFloat 1.4s ease-in-out infinite; }
+  @keyframes typingFloat { 50% { transform:translateY(-2px); opacity:.75; } }
+  .online-row { animation:rowIn .3s ease both; }
+  #player { transition:box-shadow .3s ease; }
+  #player:hover { box-shadow:0 12px 36px color-mix(in srgb,var(--blue) 28%,transparent); }
+  html { transition:background .4s ease; }
+  body, header, #sidebar, #player, #form, .bubble { transition:background-color .4s ease, color .4s ease, border-color .4s ease; }
 </style>
 </head>
 <body>
