@@ -245,6 +245,45 @@
   @media (prefers-color-scheme: dark) {
     #music-q, #player .tool-btn { background: rgba(18,49,78,.8); }
   }
+  .avatar { cursor: pointer; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-7px); } 40% { transform: translateX(7px); }
+    60% { transform: translateX(-5px); } 80% { transform: translateX(5px); }
+  }
+  body.shaking { animation: shake .45s ease; }
+  #profile-card {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.96);
+    width: min(300px, 86vw); z-index: 60; padding: 20px; border-radius: 20px;
+    background: var(--card); border: 1px solid var(--line); backdrop-filter: blur(14px);
+    box-shadow: 0 18px 50px rgba(10, 60, 110, .28); opacity: 0; pointer-events: none;
+    transition: opacity .16s ease, transform .16s ease;
+  }
+  #profile-card.open { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+  #profile-card .p-head { display: flex; align-items: center; gap: 12px; }
+  #profile-card .p-avatar {
+    width: 52px; height: 52px; border-radius: 50%; color: #fff; flex: none;
+    display: grid; place-items: center; font-size: 22px; font-weight: 700;
+  }
+  #profile-card .p-name { font-size: 17px; font-weight: 700; }
+  #profile-card .p-status { font-size: 12.5px; color: var(--muted); }
+  #profile-card .p-status .on { color: #1a9e54; }
+  #profile-card .p-stats { display: flex; gap: 8px; margin: 16px 0 4px; }
+  #profile-card .p-stat {
+    flex: 1; text-align: center; padding: 10px 4px; border-radius: 14px;
+    background: rgba(21,147,230,.08);
+  }
+  #profile-card .p-stat b { display: block; font-size: 17px; }
+  #profile-card .p-stat span { font-size: 11.5px; color: var(--muted); }
+  #profile-card .p-songs { font-size: 12.5px; color: var(--muted); margin-top: 10px; line-height: 1.7; }
+  #profile-card .p-actions { display: flex; gap: 8px; margin-top: 16px; }
+  #profile-card .p-actions button {
+    flex: 1; border: 0; border-radius: 999px; padding: 10px; cursor: pointer; font-size: 14px;
+    background: linear-gradient(135deg, #37a9f2, var(--blue-dark)); color: #fff;
+  }
+  #profile-card .p-actions button.ghost { background: rgba(21,147,230,.12); color: var(--blue-dark); }
+  #profile-mask { position: fixed; inset: 0; z-index: 59; background: rgba(8, 40, 70, .25); display: none; }
+  #profile-mask.open { display: block; }
 </style>
 </head>
 <body>
@@ -277,6 +316,26 @@
   <div id="music-queue"></div>
 </div>
 <audio id="audio" preload="auto"></audio>
+<div id="profile-mask"></div>
+<div id="profile-card">
+  <div class="p-head">
+    <div class="p-avatar" id="pc-avatar">?</div>
+    <div>
+      <div class="p-name" id="pc-name"></div>
+      <div class="p-status" id="pc-status"></div>
+    </div>
+  </div>
+  <div class="p-stats">
+    <div class="p-stat"><b id="pc-msgs">-</b><span>消息</span></div>
+    <div class="p-stat"><b id="pc-imgs">-</b><span>图片</span></div>
+    <div class="p-stat"><b id="pc-songs-n">-</b><span>点歌</span></div>
+  </div>
+  <div class="p-songs" id="pc-songs"></div>
+  <div class="p-actions">
+    <button type="button" id="pc-poke">戳一戳</button>
+    <button type="button" class="ghost" id="pc-at">@ 他</button>
+  </div>
+</div>
 <div id="update-bar">版本已更新，刷新后使用新版<button type="button" onclick="location.reload()">刷新</button></div>
 <div id="announce-bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span id="announce-text"></span><button class="x" type="button" title="关闭">✕</button></div>
 <div id="typing"></div>
@@ -392,6 +451,16 @@
     avatar.className = "avatar";
     avatar.style.background = avatarColor(m.name);
     avatar.textContent = [...m.name][0] || "?";
+    avatar.title = "查看资料卡，双击戳一戳";
+    let avatarClickTimer = null;
+    avatar.onclick = () => {
+      clearTimeout(avatarClickTimer);
+      avatarClickTimer = setTimeout(() => openProfile(m.name), 240);
+    };
+    avatar.ondblclick = () => {
+      clearTimeout(avatarClickTimer);
+      if (m.name !== myName()) send({ type: "poke", target: m.name });
+    };
     const body = document.createElement("div");
     body.className = "body";
     const meta = document.createElement("div");
@@ -652,6 +721,38 @@
   }
   $("music-search").onclick = searchMusic;
   $("music-q").addEventListener("keydown", (ev) => { if (ev.key === "Enter") searchMusic(); });
+
+
+  // ---- 戳一戳 + 资料卡 ----
+  let profileTarget = null;
+  function openProfile(name) {
+    profileTarget = name;
+    $("pc-avatar").textContent = [...name][0] || "?";
+    $("pc-avatar").style.background = avatarColor(name);
+    $("pc-name").textContent = name;
+    $("pc-status").textContent = "加载中…";
+    $("pc-msgs").textContent = "-"; $("pc-imgs").textContent = "-"; $("pc-songs-n").textContent = "-";
+    $("pc-songs").textContent = "";
+    $("profile-card").classList.add("open");
+    $("profile-mask").classList.add("open");
+    send({ type: "profile", target: name });
+  }
+  function closeProfile() {
+    $("profile-card").classList.remove("open");
+    $("profile-mask").classList.remove("open");
+  }
+  $("profile-mask").onclick = closeProfile;
+  $("pc-poke").onclick = () => {
+    if (profileTarget && profileTarget !== myName()) send({ type: "poke", target: profileTarget });
+    closeProfile();
+  };
+  $("pc-at").onclick = () => {
+    if (profileTarget) {
+      input.value = "@" + profileTarget + " " + input.value;
+      input.focus();
+    }
+    closeProfile();
+  };
 
   function send(obj) {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ name: myName(), clientId: CLIENT_ID, ...obj }));

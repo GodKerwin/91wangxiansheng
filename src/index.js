@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.16";
+const VERSION = "2026-12-28.17";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -26,6 +26,7 @@ export class ChatRoom {
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS reactions (msg_id INTEGER NOT NULL, name TEXT NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY (msg_id, name, emoji))"
     );
+    this.sql.exec("CREATE TABLE IF NOT EXISTS song_log (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, title TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS music_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS announcement (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, ts INTEGER NOT NULL)");
     const cols = this.sql.exec("PRAGMA table_info(messages)").toArray().map((r) => r.name);
@@ -287,6 +288,7 @@ export class ChatRoom {
         return;
       }
       this.saveMusic(m);
+      this.sql.exec("INSERT INTO song_log (name, title, ts) VALUES (?, ?, ?)", att.name, song.title, Date.now());
       this.sysMessage(att.name + " 点了《" + song.title + "》");
       return;
     }
@@ -338,6 +340,39 @@ export class ChatRoom {
           Date.now() >= m.startedAt + (m.current.duration || 0) * 1000 - 3000) {
         this.advanceMusic();
       }
+      return;
+    }
+
+    if (msg.type === "poke") {
+      const target = clean(msg.target, MAX_NAME);
+      if (!target || target === att.name) return;
+      if (!this.rateOk(ws, att, "pokeAt", 5, 10000)) {
+        ws.send(JSON.stringify({ type: "error", text: "戳太快了，歇几秒" }));
+        ws.serializeAttachment(att);
+        return;
+      }
+      ws.serializeAttachment(att);
+      this.broadcast({ type: "poke", version: VERSION, from: att.name, to: target });
+      return;
+    }
+
+    if (msg.type === "profile") {
+      const target = clean(msg.target, MAX_NAME);
+      if (!target) return;
+      const agg = this.sql.exec(
+        "SELECT COUNT(*) AS n, SUM(kind = 'image') AS imgs, MIN(ts) AS first_ts, MAX(ts) AS last_ts FROM messages WHERE name = ?",
+        target).one();
+      const songs = this.sql.exec(
+        "SELECT title FROM song_log WHERE name = ? ORDER BY id DESC LIMIT 5", target)
+        .toArray().map((r) => r.title);
+      const online = this.state.getWebSockets()
+        .some((w) => w.readyState === 1 && w.deserializeAttachment()?.name === target);
+      ws.send(JSON.stringify({
+        type: "profile", name: target,
+        msgCount: agg.n || 0, imageCount: agg.imgs || 0,
+        firstSeen: agg.first_ts || null, lastSeen: agg.last_ts || null,
+        online, songs,
+      }));
       return;
     }
 
