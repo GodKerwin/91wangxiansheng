@@ -840,6 +840,8 @@
     if (id) {
       el.classList.add("has-img");
       el.style.backgroundImage = "url(" + imgBase + id + ")";
+      el.style.backgroundSize = "cover";
+      el.style.backgroundPosition = "center";
       el.textContent = "";
     } else {
       el.classList.remove("has-img");
