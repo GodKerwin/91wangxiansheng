@@ -900,6 +900,9 @@
   #gift-picker button { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:999px; padding:7px 13px; cursor:pointer; }
   .gift-float { position:fixed; z-index:120; font-size:54px; pointer-events:none; animation:giftUp 2.6s ease-out forwards; }
   @keyframes giftUp { 0%{transform:translateY(0) scale(.6);opacity:0} 15%{opacity:1;transform:translateY(-40px) scale(1.2)} 100%{transform:translateY(-46vh) scale(1) rotate(14deg);opacity:0} }
+
+  .gift-banner { position:fixed; left:50%; top:18%; transform:translateX(-50%); z-index:121; background:rgba(20,49,74,.88); color:#fff; padding:12px 22px; border-radius:999px; font-weight:700; animation:giftBanner 3.2s ease forwards; max-width:92vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  @keyframes giftBanner { 0%{opacity:0;transform:translateX(-50%) translateY(-16px) scale(.9)} 12%{opacity:1;transform:translateX(-50%) scale(1)} 82%{opacity:1} 100%{opacity:0} }
 </style>
 </head>
 <body>
@@ -2331,6 +2334,23 @@
 
         musicState = m.music;
         renderMusic();
+      } else if (m.type === "gift") {
+        const icons = { dorayaki: "🥮", bell: "🔔", door: "🚪", rocket: "🚀", flower: "🌸", crown: "👑" };
+        const banner = document.createElement("div");
+        banner.className = "gift-banner";
+        banner.textContent = m.from + " 送给 " + m.to + " " + (icons[m.gift] || "🎁");
+        document.body.append(banner);
+        setTimeout(() => banner.remove(), 3200);
+        for (let i = 0; i < 9; i++) {
+          const el = document.createElement("div");
+          el.className = "gift-float";
+          el.textContent = icons[m.gift] || "🎁";
+          el.style.left = (14 + Math.random() * 72) + "vw";
+          el.style.bottom = "10vh";
+          el.style.animationDelay = (i * 0.13) + "s";
+          document.body.append(el);
+          setTimeout(() => el.remove(), 4000);
+        }
       } else if (m.type === "poke") {
         if (m.to === myName()) {
           document.body.classList.remove("shaking");
