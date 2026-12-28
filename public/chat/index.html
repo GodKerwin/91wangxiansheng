@@ -447,6 +447,26 @@
   #invite-decline { background: var(--surface-muted); color: var(--text); }
   #arena.mini #arena-log, #arena.mini #arena-talk { display: none; }
   #arena.mini { max-height: none; }
+  #help-btn { margin-left: 10px; border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); border-radius: 999px; padding: 6px 14px; cursor: pointer; font-size: 13px; flex: none; }
+  #help-btn:hover { border-color: #f5b301; }
+  #help-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none;
+    align-items: center; justify-content: center; z-index: 70; padding: 16px; }
+  #help-modal.open { display: flex; }
+  #help-card { background: var(--surface); color: var(--text); border-radius: 18px;
+    width: min(560px, 94vw); max-height: 86vh; display: flex; flex-direction: column;
+    box-shadow: 0 12px 40px rgba(0,0,0,.3); overflow: hidden; }
+  #help-head { display: flex; align-items: center; gap: 8px; padding: 16px 20px 0; }
+  #help-head h3 { margin: 0; margin-right: auto; }
+  #help-head .tab { border: 0; border-radius: 999px; padding: 7px 16px; cursor: pointer;
+    background: var(--surface-muted); color: var(--text); font-size: 14px; }
+  #help-head .tab.on { background: #f5b301; color: #2b2118; font-weight: 700; }
+  #help-close { border: 0; background: none; color: var(--text); cursor: pointer; font-size: 16px; }
+  #help-body { padding: 14px 20px 20px; overflow-y: auto; font-size: 14.5px; line-height: 1.7; }
+  #help-body h4 { margin: 16px 0 4px; font-size: 15px; }
+  #help-body h4:first-child { margin-top: 0; }
+  #help-body ul { margin: 0; padding-left: 20px; }
+  #help-body .ver { color: var(--muted); font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -459,6 +479,7 @@
     <div class="sub">chat.91wangjian.com</div>
   </div>
   <span id="presence">连接中…</span>
+  <button id="help-btn" type="button">功能导览</button>
 </header>
 <div id="player">
   <div class="main">
@@ -524,6 +545,16 @@
     <button id="arena-send" type="button">发送</button>
   </div>
 </div>
+
+<div id="help-modal"><div id="help-card">
+  <div id="help-head">
+    <h3>聊天室指南</h3>
+    <button class="tab on" id="tab-tour" type="button">功能导览</button>
+    <button class="tab" id="tab-log" type="button">更新日志</button>
+    <button id="help-close" type="button">✕</button>
+  </div>
+  <div id="help-body"></div>
+</div></div>
 <div id="invite-modal"><div id="invite-card">
   <h3>有人向你邀战</h3>
   <div id="invite-text"></div>
@@ -1077,6 +1108,63 @@
   };
   $("arena-send").onclick = arenaSend;
   $("arena-input").onkeydown = (e) => { if (e.key === "Enter") arenaSend(); };
+
+  const HELP_TOUR = `
+    <h4>聊天</h4>
+    <ul>
+      <li>进房自动分配昵称，点左下角昵称可改名；同名在线会自动加数字区分</li>
+      <li>Enter 发送，Shift+Enter 换行；输入 @ 可补全在线用户，被 @ 的人标题栏会提醒</li>
+      <li>悬停（手机长按）消息出现工具条：表情回应、引用回复、复制、撤回自己的消息</li>
+      <li>图片可粘贴、拖拽或点图片按钮发送，发送前有预览确认</li>
+      <li>刷屏会被警告，警告 3 次会被移出并禁入 10 分钟</li>
+    </ul>
+    <h4>一起听歌</h4>
+    <ul>
+      <li>搜歌名/歌手点歌，全房间同步播放，中途进来自动对齐进度（首次需点一下播放按钮出声）</li>
+      <li>每人队列最多 3 首，多人点歌轮流排队；重复歌曲不能再点</li>
+      <li>点歌人可直接切歌/暂停；其他人投票过半切歌，或用本地静音</li>
+      <li>没人在线时自动暂停，有人回来可继续</li>
+    </ul>
+    <h4>邀战擂台</h4>
+    <ul>
+      <li>在线列表点「邀战」指定对手，对方接受才开打，60 秒不回应过期</li>
+      <li>文字对战：100 血 20 怒气，随机技能模板，暴击/斩杀/吸血/护盾/狂怒，怒气满放绝招</li>
+      <li>全房间实时观战；参战双方在擂台里有专属对话区；打完擂台自动收起，点标题可展开战报</li>
+    </ul>
+    <h4>互动</h4>
+    <ul>
+      <li>点在线用户或头像看资料卡（在线状态、发言数、点过的歌）</li>
+      <li>双击头像或资料卡按钮「戳一戳」，对方屏幕会抖一下</li>
+      <li>顶部公告栏是房主通知，可点 ✕ 关闭当条</li>
+    </ul>`;
+  const HELP_LOG = `
+    <h4>2026-12-28 <span class="ver">v33–v36</span></h4>
+    <ul><li>邀战擂台上线：指定用户邀战、接受开打、全房观战、擂台对话；打完自动收起</li>
+    <li>功能导览与更新日志（就是你正在看的这个）</li></ul>
+    <h4>2026-12-28 <span class="ver">v17–v32</span></h4>
+    <ul><li>戳一戳、头像资料卡、右侧在线用户列表</li>
+    <li>防刷屏：警告 3 次移出禁入 10 分钟；重复内容也算刷屏</li>
+    <li>发图前预览确认；涉政歌曲不可点；音乐服务挂了会显示维护中</li>
+    <li>布局放宽，在线列表去重</li></ul>
+    <h4>2026-12-28 <span class="ver">v13–v16</span></h4>
+    <ul><li>一起听歌上线：搜索点歌、同步播放、公平队列、切歌投票、本地静音</li></ul>
+    <h4>2026-12-28 <span class="ver">v6–v12</span></h4>
+    <ul><li>顶部公告栏；随机昵称；界面改版（分组消息、日期分隔、深色模式）</li>
+    <li>钉钉式悬浮表情工具条；@ 补全与高亮提醒</li></ul>
+    <h4>2026-12-28 <span class="ver">v1–v5</span></h4>
+    <ul><li>聊天室开张：昵称进房、历史消息、图片、表情回应、引用回复、撤回、正在输入</li></ul>`;
+  const helpBody = $("help-body");
+  const showHelp = (which) => {
+    $("tab-tour").classList.toggle("on", which === "tour");
+    $("tab-log").classList.toggle("on", which === "log");
+    helpBody.innerHTML = which === "tour" ? HELP_TOUR : HELP_LOG;
+    helpBody.scrollTop = 0;
+  };
+  $("help-btn").onclick = () => { showHelp("tour"); $("help-modal").classList.add("open"); };
+  $("tab-tour").onclick = () => showHelp("tour");
+  $("tab-log").onclick = () => showHelp("log");
+  $("help-close").onclick = () => $("help-modal").classList.remove("open");
+  $("help-modal").onclick = (e) => { if (e.target.id === "help-modal") e.target.classList.remove("open"); };
   let adminRetried = false;
   function adminLogin() {
     if (!adminMode) return;
