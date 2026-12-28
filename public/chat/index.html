@@ -491,6 +491,17 @@
   .battle-card button { margin-top: 10px; border: 0; border-radius: 999px; padding: 8px 22px;
     background: #f5b301; color: #2b2118; font-weight: 800; cursor: pointer; font-size: 14px; }
   .battle-card button:hover { background: #ffc61a; }
+  #sidebar { transition: width .25s, padding .25s, opacity .2s; }
+  body.side-collapsed #sidebar { width: 0 !important; padding-left: 0; padding-right: 0; opacity: 0; overflow: hidden; border: 0; }
+  @media (max-width: 820px) {
+    body.side-collapsed #sidebar { width: min(300px, 84vw) !important; opacity: 1; padding: 18px 14px; }
+  }
+  #side-toggle { margin-left: 8px; border: 1px solid var(--line); background: #ffffff; color: var(--ink);
+    border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 13px; flex: none; }
+  #player .p-collapse { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; flex: none; }
+  #player.mini .tools, #player.mini #music-queue, #player.mini #music-results { display: none; }
+  #player.mini { padding-top: 8px; padding-bottom: 8px; }
+  @media (prefers-color-scheme: dark) { #side-toggle { background: #16304a; } }
 </style>
 </head>
 <body>
@@ -504,6 +515,7 @@
   </div>
   <span id="presence">连接中…</span>
   <button id="help-btn" type="button">功能导览</button>
+  <button id="side-toggle" type="button" title="收起/展开在线用户">在线</button>
 </header>
 <div id="player">
   <div class="main">
@@ -512,7 +524,7 @@
       <div class="title" id="p-title">一起听歌</div>
       <div class="artist" id="p-artist">点一首歌，大家同步听</div>
     </div>
-    <button id="p-mute" type="button" title="只关你自己的声音，不影响别人"></button>
+    <button class="p-collapse" id="p-collapse" type="button" title="收起/展开播放器">收起</button><button id="p-mute" type="button" title="只关你自己的声音，不影响别人"></button>
     <button class="pbtn" id="p-toggle" type="button" title="播放/暂停"></button>
     <button class="pbtn ghost" id="p-next" type="button" title="下一首"></button>
   </div>
@@ -1211,6 +1223,31 @@
   $("tab-log").onclick = () => showHelp("log");
   $("help-close").onclick = () => $("help-modal").classList.remove("open");
   $("help-modal").onclick = (e) => { if (e.target.id === "help-modal") e.target.classList.remove("open"); };
+
+  const applySide = () => {
+    const collapsed = localStorage.getItem("chat-side-collapsed") === "1";
+    document.body.classList.toggle("side-collapsed", collapsed);
+    $("side-toggle").textContent = collapsed ? "展开在线" : "收起在线";
+  };
+  $("side-toggle").onclick = () => {
+    if (window.innerWidth <= 820) { $("sidebar").classList.toggle("open"); return; }
+    localStorage.setItem("chat-side-collapsed",
+      localStorage.getItem("chat-side-collapsed") === "1" ? "0" : "1");
+    applySide();
+  };
+  applySide();
+  const applyPlayerMini = () => {
+    const mini = localStorage.getItem("chat-player-mini") === "1";
+    $("player").classList.toggle("mini", mini);
+    const b = $("p-collapse"); if (b) b.textContent = mini ? "展开" : "收起";
+  };
+  const pc = $("p-collapse");
+  if (pc) pc.onclick = () => {
+    localStorage.setItem("chat-player-mini",
+      localStorage.getItem("chat-player-mini") === "1" ? "0" : "1");
+    applyPlayerMini();
+  };
+  applyPlayerMini();
   let adminRetried = false;
   function adminLogin() {
     if (!adminMode) return;
