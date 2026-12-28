@@ -85,12 +85,18 @@
   .actions { display: flex; gap: 4px; margin-top: 4px; align-items: center; flex-wrap: wrap; }
   .actions:empty { display: none; margin: 0; }
   .toolbar {
-    display: none; gap: 1px; align-items: center; position: absolute; top: -30px; left: 0; z-index: 6;
-    background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px 7px;
+    display: flex; gap: 1px; align-items: center; position: absolute; top: -17px; right: -8px; z-index: 6;
+    background: #fff; border: 1px solid var(--line); border-radius: 9px; padding: 3px 7px;
     box-shadow: 0 6px 20px rgba(20,49,74,.18);
+    opacity: 0; visibility: hidden; transform: translateY(3px);
+    transition: opacity .14s ease .12s, transform .14s ease .12s, visibility 0s linear .26s;
+    pointer-events: none;
   }
-  .row.mine .toolbar { left: auto; right: 0; }
-  .row.show .toolbar { display: flex; }
+  .row.mine .toolbar { right: auto; left: -8px; }
+  .row:hover .toolbar, .row.show .toolbar {
+    opacity: 1; visibility: visible; transform: none; pointer-events: auto;
+    transition: opacity .14s ease .12s, transform .14s ease .12s;
+  }
   @media (prefers-color-scheme: dark) { .toolbar { background: #173a58; } }
   .toolbar button {
     border: 0; background: none; cursor: pointer; font-size: 14px; line-height: 1;
