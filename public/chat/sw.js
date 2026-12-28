@@ -1,4 +1,4 @@
-const CACHE = "chat-cache-v1";
+const CACHE = "chat-cache-v2";
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(clients.claim()); });
 self.addEventListener("fetch", (e) => {
@@ -19,8 +19,11 @@ self.addEventListener("fetch", (e) => {
   if (e.request.mode === "navigate") {
     e.respondWith(caches.open(CACHE).then(async (c) => {
       const hit = await c.match(e.request);
-      const net = fetch(e.request).then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; }).catch(() => hit);
-      return hit || net;
+      try {
+        const res = await fetch(e.request);
+        if (res.ok) c.put(e.request, res.clone());
+        return res;
+      } catch { return hit; }
     }));
   }
 });
