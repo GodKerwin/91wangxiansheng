@@ -2142,8 +2142,11 @@
   }
 
   let oldestId = 0, historyDone = false, loadingMore = false;
+  let userScrolled = false;
+  log.addEventListener("wheel", () => { userScrolled = true; }, { passive: true });
+  log.addEventListener("touchmove", () => { userScrolled = true; }, { passive: true });
   log.addEventListener("scroll", () => {
-    if (log.scrollTop < 80 && !historyDone && !loadingMore && oldestId) {
+    if (userScrolled && log.scrollTop < 80 && !historyDone && !loadingMore && oldestId) {
       loadingMore = true;
       send({ type: "history_more", before: oldestId });
     }
