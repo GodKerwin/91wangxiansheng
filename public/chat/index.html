@@ -925,6 +925,8 @@
 
   .gift-ring { opacity:.55; z-index:118; }
   .gift-hero { z-index:121; }
+
+  .gift-hero { filter:drop-shadow(0 16px 30px rgba(20,49,74,.35)); }
 </style>
 </head>
 <body>
@@ -2323,7 +2325,7 @@
     giftCanvas(icons[m.gift], m.gift);
     const hero = document.createElement("div"); hero.className = "gift-hero" + (m.gift === "rocket" ? " rocket" : m.gift === "car" ? " car" : ""); hero.innerHTML = GIFT_SVG[m.gift];
     const ring = document.createElement("div"); ring.className = "gift-ring";
-    document.body.append(ring, hero);
+    document.body.append(hero);
     setTimeout(() => { hero.remove(); ring.remove(); }, 2600);
     setTimeout(nextGift, 1400);
   }
