@@ -2332,6 +2332,28 @@
       return true;
     } catch (e) { wrap.remove(); return false; }
   }
+
+  const GIFT_LOTTIE = {
+    rocket: "https://assets-v2.lottiefiles.com/a/b9f3e48a-ac83-4be4-8c4f-8cc1e392b4d7/kCWeZdRCUF.lottie",
+    carnival: "https://assets-v2.lottiefiles.com/a/7a10d2c0-1163-11ee-9c1e-d33a4b24fa50/XCRml6WSSZ.lottie",
+    balloon: "https://assets-v2.lottiefiles.com/a/e2e3c868-8236-4fe0-ab98-98f1300faaa6/7IOjwMYDIb.lottie",
+  };
+  function playLottie(gift) {
+    const src = GIFT_LOTTIE[gift];
+    if (!src || !window.DotLottie) return false;
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "position:fixed;inset:0;z-index:120;pointer-events:none;display:flex;align-items:center;justify-content:center";
+    const cv = document.createElement("canvas");
+    const size = Math.min(620, innerWidth * 0.94);
+    cv.width = size; cv.height = size; cv.style.width = size + "px"; cv.style.height = size + "px";
+    wrap.append(cv); document.body.append(wrap);
+    try {
+      const dl = new DotLottie({ canvas: cv, src, autoplay: true, loop: false });
+      dl.addEventListener("complete", () => setTimeout(() => wrap.remove(), 400));
+      setTimeout(() => wrap.remove(), 7000);
+      return true;
+    } catch (e) { wrap.remove(); return false; }
+  }
   const giftQueue = [];
   let giftPlaying = false;
   function playGift(m) {
@@ -2351,7 +2373,7 @@
     banner.textContent = m.from + " 送给 " + m.to + " " + names[m.gift] + (m.combo > 1 ? " ×" + m.combo : "");
     document.body.append(banner);
     setTimeout(() => banner.remove(), 3200);
-    giftCanvas(icons[m.gift], m.gift); playSvga(m.gift);
+    giftCanvas(icons[m.gift], m.gift); if (!playLottie(m.gift)) playSvga(m.gift);
     const hero = document.createElement("div"); hero.className = "gift-hero" + (m.gift === "rocket" ? " rocket" : m.gift === "car" ? " car" : ""); hero.innerHTML = GIFT_SVG[m.gift];
     const ring = document.createElement("div"); ring.className = "gift-ring";
     const scene = document.createElement("div"); scene.className = "gift-scene";
@@ -2708,5 +2730,6 @@
 </script>
 <script src="https://unpkg.com/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 <script src="https://unpkg.com/svgaplayerweb@2.3.1/build/svga.min.js"></script>
+<script src="https://unpkg.com/@lottiefiles/dotlottie-web@0.38.0/dist/index.js"></script>
 </body>
 </html>
