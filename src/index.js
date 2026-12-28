@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.62";
+const VERSION = "2026-12-28.63";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -80,7 +80,7 @@ export class ChatRoom {
       KEEP_MESSAGES
     );
     this.sql.exec(
-      "DELETE FROM images WHERE id NOT IN (SELECT image_id FROM messages WHERE image_id IS NOT NULL) AND id NOT IN (SELECT recalled_image_id FROM messages WHERE recalled_image_id IS NOT NULL)"
+      "DELETE FROM images WHERE id NOT IN (SELECT image_id FROM messages WHERE image_id IS NOT NULL) AND id NOT IN (SELECT recalled_image_id FROM messages WHERE recalled_image_id IS NOT NULL) AND id NOT IN (SELECT image_id FROM avatars)"
     );
     this.sql.exec(
       "DELETE FROM messages WHERE id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)",
