@@ -2273,7 +2273,7 @@
         renderFeedback(m.rows || []);
       } else if (m.type === "avatar_ok") {
         addSys("头像已更新");
-      } else if (m.type === "sig_ok") {
+      } else if (m.type === "poke_text_ok") { /* saved */ } else if (m.type === "sig_ok") {
         addSys(m.sig ? "签名已更新" : "签名已删除");
       } else if (m.type === "battle_cheer") {
         floatCheer(m.emoji);
