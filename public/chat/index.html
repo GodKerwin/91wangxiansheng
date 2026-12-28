@@ -958,6 +958,8 @@
   <input id="me-edit-name" maxlength="20" placeholder="昵称">
   <label>个性签名</label>
   <input id="me-edit-sig" maxlength="40" placeholder="一句话介绍自己（40 字内）">
+  <label>戳一戳文案</label>
+  <input id="me-edit-poke" maxlength="20" placeholder="如：的肩膀，说加油（别人戳你时显示）">
   <div class="me-actions">
     <button type="button" class="ghost" id="me-cancel">取消</button>
     <button type="button" id="me-save">保存</button>
@@ -1621,7 +1623,9 @@
         const sig = prompt("个性签名（40 字以内，清空则删除）", cur);
         if (sig === null) return;
         localStorage.setItem("chat-sig", sig.trim());
-        send({ type: "set_sig", sig: sig.trim() });
+        send({ type: "set_poke_text", txt: $("me-edit-poke").value.trim() });
+    localStorage.setItem("chat-poke-text", $("me-edit-poke").value.trim());
+    send({ type: "set_sig", sig: sig.trim() });
         closeProfile();
       };
       document.querySelector("#profile-card .p-actions").append(sigBtn);
@@ -1943,6 +1947,7 @@
   function openMeEditor() {
     pendingAvatarData = undefined;
     $("me-edit-name").value = myName();
+    $("me-edit-poke").value = localStorage.getItem("chat-poke-text") || "";
     $("me-edit-sig").value = localStorage.getItem("chat-sig") || "";
     paintAvatar($("me-edit-preview"), myName());
     $("me-editor").classList.add("open");
