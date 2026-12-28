@@ -2508,7 +2508,7 @@
   });
 </script>
 <script>
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=93").then((r) => r.update()).catch(() => {});
 </script>
 </body>
 </html>
