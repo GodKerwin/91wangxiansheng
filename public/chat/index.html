@@ -773,6 +773,31 @@
   @keyframes tbIn { from { opacity:0; transform:translateY(4px) scale(.96); } }
   #arena.open { animation:arenaIn .35s cubic-bezier(.2,.9,.3,1.15) both; }
   @keyframes arenaIn { from { opacity:0; transform:translateY(14px) scale(.98); } }
+
+  /* v78 深色主题对比度全过一遍 */
+  html[data-theme="cyber"] button, html[data-theme="night"] button { color:var(--ink); }
+  html[data-theme="cyber"] #help-btn, html[data-theme="cyber"] #feedback-btn,
+  html[data-theme="cyber"] .pill, html[data-theme="cyber"] #player button,
+  html[data-theme="night"] #help-btn, html[data-theme="night"] #feedback-btn {
+    background:var(--card); color:var(--ink); border-color:var(--line); }
+  html[data-theme="cyber"] #announce-bar, html[data-theme="cyber"] #admin-bar,
+  html[data-theme="night"] #announce-bar, html[data-theme="night"] #admin-bar {
+    background:#1a1a08; color:#f5e6b8; border-color:#5c4d12; }
+  html[data-theme="cyber"] #admin-bar button { background:#26260e; color:#f5e6b8; border-color:#5c4d12; }
+  html[data-theme="cyber"] #player, html[data-theme="cyber"] #form,
+  html[data-theme="cyber"] #sidebar, html[data-theme="cyber"] header,
+  html[data-theme="cyber"] .toolbar, html[data-theme="cyber"] #theme-pop,
+  html[data-theme="cyber"] #help-card, html[data-theme="cyber"] #fb-modal,
+  html[data-theme="cyber"] #me-editor, html[data-theme="cyber"] #profile-card {
+    background:var(--card); color:var(--ink); }
+  html[data-theme="cyber"] input, html[data-theme="cyber"] textarea {
+    background:#07070c; color:var(--ink); border-color:var(--line); }
+  html[data-theme="cyber"] .bubble, html[data-theme="cyber"] .meta b { color:var(--ink); }
+  html[data-theme="cyber"] #side-toggle { background:var(--card); color:var(--ink); }
+  html[data-theme="linear"] #announce-bar, html[data-theme="linear"] #admin-bar {
+    background:#fff8e6; color:#5c4a12; }
+  html[data-theme="paper"] #announce-bar, html[data-theme="paper"] #admin-bar {
+    background:#f7ecd4; color:#6b4d1f; }
 </style>
 </head>
 <body>
