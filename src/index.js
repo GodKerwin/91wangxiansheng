@@ -29,12 +29,13 @@ export class ChatRoom {
     if (!cols.includes("image_id")) this.sql.exec("ALTER TABLE messages ADD COLUMN image_id INTEGER");
     if (!cols.includes("reply_name")) this.sql.exec("ALTER TABLE messages ADD COLUMN reply_name TEXT");
     if (!cols.includes("reply_text")) this.sql.exec("ALTER TABLE messages ADD COLUMN reply_text TEXT");
+    if (!cols.includes("recalled")) this.sql.exec("ALTER TABLE messages ADD COLUMN recalled INTEGER DEFAULT 0");
   }
 
   history() {
     const rows = this.sql
       .exec(
-        "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text FROM messages ORDER BY id DESC LIMIT ?",
+        "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled FROM messages ORDER BY id DESC LIMIT ?",
         HISTORY_LIMIT
       )
       .toArray()
@@ -51,7 +52,7 @@ export class ChatRoom {
       name: r.name,
       text: r.text,
       ts: r.ts,
-      kind: r.kind || "text",
+      kind: r.recalled ? "recalled" : (r.kind || "text"),
       imageId: r.image_id || null,
       reply: r.reply_name ? { name: r.reply_name, text: r.reply_text } : null,
       reactions: byMsg[r.id] || {},
@@ -140,6 +141,27 @@ export class ChatRoom {
       att.name = clean(msg.name, MAX_NAME) || "访客";
       ws.serializeAttachment(att);
       this.broadcastPresence();
+      return;
+    }
+
+    if (msg.type === "recall") {
+      const msgId = Number(msg.msgId);
+      if (!Number.isInteger(msgId)) return;
+      const rows = this.sql.exec("SELECT name, ts, image_id, recalled FROM messages WHERE id = ?", msgId).toArray();
+      if (!rows.length) return;
+      const row = rows[0];
+      if (row.recalled || row.name !== att.name) {
+        ws.send(JSON.stringify({ type: "error", text: "只能撤回自己发的消息" }));
+        return;
+      }
+      if (Date.now() - row.ts > 2 * 60 * 1000) {
+        ws.send(JSON.stringify({ type: "error", text: "超过 2 分钟，不能撤回了" }));
+        return;
+      }
+      this.sql.exec("UPDATE messages SET recalled = 1, text = '', image_id = NULL, reply_name = NULL, reply_text = NULL WHERE id = ?", msgId);
+      this.sql.exec("DELETE FROM reactions WHERE msg_id = ?", msgId);
+      if (row.image_id) this.sql.exec("DELETE FROM images WHERE id = ?", row.image_id);
+      this.broadcast({ type: "recalled", msgId, name: att.name });
       return;
     }
 

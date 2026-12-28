@@ -46,11 +46,11 @@
     display: grid; place-items: center; font-size: 14px; font-weight: 600;
     box-shadow: 0 2px 6px rgba(20,49,74,.18); user-select: none;
   }
-  .body { display: flex; flex-direction: column; min-width: 0; }
+  .body { display: flex; flex-direction: column; min-width: 0; align-items: flex-start; position: relative; }
   .row.mine .body { align-items: flex-end; }
   .meta { font-size: 12px; color: var(--muted); margin: 0 4px 3px; }
   .bubble {
-    background: #fff; border-radius: 4px 16px 16px 16px; padding: 9px 13px;
+    background: #fff; border-radius: 4px 16px 16px 16px; padding: 9px 13px; width: fit-content; max-width: 100%;
     font-size: 15px; line-height: 1.55; word-break: break-word; white-space: pre-wrap;
     box-shadow: 0 1px 5px rgba(20,49,74,.09); position: relative;
   }
@@ -63,7 +63,22 @@
   }
   .bubble img.chat-img { display: block; max-width: min(300px, 62vw); max-height: 340px; border-radius: 10px; cursor: zoom-in; }
   .actions { display: flex; gap: 4px; margin-top: 4px; align-items: center; flex-wrap: wrap; }
-  .row.mine .actions { flex-direction: row-reverse; }
+  .actions:empty { display: none; margin: 0; }
+  .toolbar {
+    position: absolute; top: -16px; right: -6px; z-index: 4; display: none; gap: 1px;
+    background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px 6px;
+    box-shadow: 0 4px 16px rgba(20,49,74,.16); align-items: center;
+  }
+  .row.mine .toolbar { right: auto; left: -6px; }
+  .row:hover .toolbar, .row.show .toolbar { display: flex; }
+  .toolbar button {
+    border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1;
+    padding: 4px 3px; border-radius: 999px; color: var(--muted); display: grid; place-items: center;
+  }
+  .toolbar button:hover { background: #e3f4ff; transform: scale(1.15); }
+  .toolbar .sep { width: 1px; height: 16px; background: var(--line); margin: 0 3px; }
+  .toolbar svg, .icon-btn svg { width: 18px; height: 18px; }
+  .bell svg { width: 20px; height: 20px; color: #8a5a00; }
   .chip {
     border: 1px solid var(--line); background: rgba(255,255,255,.85); border-radius: 999px;
     padding: 2px 8px; font-size: 12.5px; cursor: pointer; color: var(--ink); line-height: 1.5;
@@ -72,9 +87,6 @@
   .chip .n { color: var(--muted); font-size: 11.5px; margin-left: 2px; }
   .mini { border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px 4px; }
   .mini:hover { color: var(--blue-dark); }
-  .react-bar { display: none; gap: 2px; }
-  .row:hover .react-bar, .row:focus-within .react-bar { display: flex; }
-  @media (hover: none) { .react-bar { display: flex; } .react-bar .chip { padding: 2px 6px; } }
   .sys { align-self: center; color: var(--muted); font-size: 12px; background: rgba(255,255,255,.65); padding: 3px 12px; border-radius: 999px; }
   #reply-bar {
     display: none; margin: 0 12px; padding: 7px 12px; font-size: 13px; color: var(--muted);
@@ -106,7 +118,7 @@
   }
   .icon-btn {
     flex: none; width: 42px; height: 42px; border: 1px solid #bcdcf5; border-radius: 14px;
-    background: #fff; font-size: 19px; cursor: pointer; display: grid; place-items: center;
+    background: #fff; cursor: pointer; display: grid; place-items: center; color: var(--muted);
   }
   .icon-btn:hover { border-color: var(--blue); }
   #send {
@@ -131,7 +143,7 @@
 </head>
 <body>
 <header>
-  <div class="bell">🔔</div>
+  <div class="bell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
   <div>
     <h1>聊天室</h1>
     <div class="sub">chat.91wangjian.com</div>
@@ -144,8 +156,8 @@
 <div id="emoji-panel"></div>
 <form id="form">
   <input id="name" maxlength="20" placeholder="昵称" autocomplete="nickname">
-  <button class="icon-btn" id="emoji-btn" type="button" title="表情">😀</button>
-  <button class="icon-btn" id="img-btn" type="button" title="发图片">🖼️</button>
+  <button class="icon-btn" id="emoji-btn" type="button" title="表情"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button>
+  <button class="icon-btn" id="img-btn" type="button" title="发图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
   <input id="file" type="file" accept="image/*" hidden>
   <textarea id="text" rows="1" maxlength="500" placeholder="说点什么…（Enter 发送）" autocomplete="off" enterkeyhint="send"></textarea>
   <button id="send" type="submit" disabled>发送</button>
@@ -206,7 +218,18 @@
       bar.append(chip);
     }
   }
+  const ICON_REPLY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>';
+  const ICON_RECALL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
   function addMsg(m, scroll = true) {
+    if (m.kind === "recalled") {
+      const el = document.createElement("div");
+      el.className = "sys";
+      el.textContent = (m.name === myName() ? "你" : m.name) + " 撤回了一条消息";
+      log.append(el);
+      if (m.id) rowsById.set(m.id, { row: el, m });
+      if (scroll) log.scrollTop = log.scrollHeight;
+      return;
+    }
     const row = document.createElement("div");
     row.className = "row" + (m.name === myName() ? " mine" : "");
     const avatar = document.createElement("div");
@@ -239,16 +262,18 @@
     actions.className = "actions";
     const reacts = document.createElement("span");
     reacts.className = "reacts"; reacts.style.display = "contents";
-    const reactBar = document.createElement("span");
-    reactBar.className = "react-bar";
+    actions.append(reacts);
+    const toolbar = document.createElement("div");
+    toolbar.className = "toolbar";
     for (const e of REACTS) {
-      const chip = document.createElement("button");
-      chip.className = "chip"; chip.type = "button"; chip.textContent = e;
-      chip.onclick = () => send({ type: "react", msgId: m.id, emoji: e });
-      reactBar.append(chip);
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = e; b.title = "回应 " + e;
+      b.onclick = () => { send({ type: "react", msgId: m.id, emoji: e }); row.classList.remove("show"); };
+      toolbar.append(b);
     }
+    const sep = document.createElement("span"); sep.className = "sep"; toolbar.append(sep);
     const replyBtn = document.createElement("button");
-    replyBtn.className = "mini"; replyBtn.type = "button"; replyBtn.textContent = "回复";
+    replyBtn.type = "button"; replyBtn.title = "回复"; replyBtn.innerHTML = ICON_REPLY;
     replyBtn.onclick = () => {
       replyTo = { name: m.name, text: m.kind === "image" ? "[图片]" : m.text.slice(0, 80) };
       replyBar.style.display = "block";
@@ -257,9 +282,22 @@
       x.textContent = "✕"; x.onclick = clearReply;
       replyBar.append(x);
       textInput.focus();
+      row.classList.remove("show");
     };
-    actions.append(reacts, reactBar, replyBtn);
-    body.append(meta, bubble, actions);
+    toolbar.append(replyBtn);
+    if (m.name === myName() && Date.now() - m.ts < 2 * 60 * 1000) {
+      const recallBtn = document.createElement("button");
+      recallBtn.type = "button"; recallBtn.title = "撤回"; recallBtn.innerHTML = ICON_RECALL;
+      recallBtn.onclick = () => send({ type: "recall", msgId: m.id });
+      toolbar.append(recallBtn);
+      setTimeout(() => recallBtn.remove(), 2 * 60 * 1000 - (Date.now() - m.ts));
+    }
+    bubble.addEventListener("click", (ev) => {
+      if (ev.target.closest("a,img")) return;
+      document.querySelectorAll(".row.show").forEach((r) => { if (r !== row) r.classList.remove("show"); });
+      row.classList.toggle("show");
+    });
+    body.append(meta, bubble, actions, toolbar);
     row.append(avatar, body);
     log.append(row);
     if (m.id) rowsById.set(m.id, { row, m });
@@ -298,6 +336,15 @@
         log.scrollTop = log.scrollHeight;
       } else if (m.type === "msg") {
         addMsg(m);
+      } else if (m.type === "recalled") {
+        const rec = rowsById.get(m.msgId);
+        if (rec) {
+          const el = document.createElement("div");
+          el.className = "sys";
+          el.textContent = (m.name === myName() ? "你" : m.name) + " 撤回了一条消息";
+          rec.row.replaceWith(el);
+          rowsById.set(m.msgId, { row: el, m: { ...rec.m, kind: "recalled" } });
+        }
       } else if (m.type === "reactions") {
         const rec = rowsById.get(m.msgId);
         if (rec) { rec.m.reactions = m.reactions; renderReactions(rec.row, rec.m); }
