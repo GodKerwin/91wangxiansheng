@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.54";
+const VERSION = "2026-12-28.55";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -30,6 +30,7 @@ export class ChatRoom {
     );
     this.sql.exec("CREATE TABLE IF NOT EXISTS mutes (name TEXT PRIMARY KEY, until INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bans (client_id TEXT PRIMARY KEY, name TEXT, until INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS signatures (name TEXT PRIMARY KEY, sig TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS song_log (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, title TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS battles (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS battle_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
@@ -704,10 +705,23 @@ export class ChatRoom {
         msgCount: agg.n || 0, imageCount: agg.imgs || 0,
         firstSeen: agg.first_ts || null, lastSeen: agg.last_ts || null,
         online, songs,
+        sig: this.sql.exec("SELECT sig FROM signatures WHERE name = ?", target).toArray()[0]?.sig || "",
       }));
       return;
     }
 
+    if (msg.type === "set_sig") {
+      const sig = clean(msg.sig, 40);
+      if (textBlocked(sig)) {
+        ws.send(JSON.stringify({ type: "error", text: "这类内容不能发，换一句吧" }));
+        return;
+      }
+      if (sig) this.sql.exec("INSERT OR REPLACE INTO signatures (name, sig, ts) VALUES (?, ?, ?)", att.name, sig, Date.now());
+      else this.sql.exec("DELETE FROM signatures WHERE name = ?", att.name);
+      this.broadcastPresence();
+      ws.send(JSON.stringify({ type: "sig_ok", sig }));
+      return;
+    }
     if (msg.type === "typing") {
       this.broadcast({ type: "typing", name: att.name }, ws);
       return;

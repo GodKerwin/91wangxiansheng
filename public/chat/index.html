@@ -588,6 +588,9 @@
   .side-row .avatar { transition: transform .15s; }
   .side-row:hover .avatar { transform: scale(1.12); }
   .pc-admin-title { font-size:12px; color:#b3261e; margin:14px 0 8px; font-weight:600; }
+  .p-sig { text-align:center; color:var(--muted); font-size:13px; margin-top:8px; font-style:italic; }
+  .o-sig { display:block; font-size:11px; color:var(--muted); font-weight:400;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px; }
 </style>
 </head>
 <body>
@@ -647,6 +650,7 @@
     <div class="p-stat"><b id="pc-imgs">-</b><span>图片</span></div>
     <div class="p-stat"><b id="pc-songs-n">-</b><span>点歌</span></div>
   </div>
+  <div class="p-sig" id="pc-sig"></div>
   <div class="p-songs" id="pc-songs"></div>
   <div class="p-actions">
     <button type="button" id="pc-poke">戳一戳</button>
@@ -1221,6 +1225,23 @@
     $("pc-status").textContent = "加载中…";
     $("pc-msgs").textContent = "-"; $("pc-imgs").textContent = "-"; $("pc-songs-n").textContent = "-";
     $("pc-songs").textContent = "";
+    $("pc-sig").textContent = "";
+    let sigBtn = $("pc-sig-edit");
+    if (!sigBtn) {
+      sigBtn = document.createElement("button");
+      sigBtn.type = "button"; sigBtn.id = "pc-sig-edit"; sigBtn.className = "ghost";
+      sigBtn.textContent = "改签名";
+      sigBtn.onclick = () => {
+        const cur = localStorage.getItem("chat-sig") || "";
+        const sig = prompt("个性签名（40 字以内，清空则删除）", cur);
+        if (sig === null) return;
+        localStorage.setItem("chat-sig", sig.trim());
+        send({ type: "set_sig", sig: sig.trim() });
+        closeProfile();
+      };
+      document.querySelector("#profile-card .p-actions").append(sigBtn);
+    }
+    sigBtn.style.display = name === myName() ? "" : "none";
     $("pc-admin").style.display = (typeof isAdmin !== "undefined" && isAdmin && name !== myName()) ? "block" : "none";
     $("profile-card").classList.add("open");
     $("profile-mask").classList.add("open");
@@ -1529,7 +1550,9 @@
         if (!window.__chatVersion) window.__chatVersion = m.version;
         else if (window.__chatVersion !== m.version) $("update-bar").classList.add("open");
       }
-      if (m.type === "battle_cheer") {
+      if (m.type === "sig_ok") {
+        addSys(m.sig ? "签名已更新" : "签名已删除");
+      } else if (m.type === "battle_cheer") {
         floatCheer(m.emoji);
       } else if (m.type === "battle") {
         renderBattle(m.battle);
@@ -1618,6 +1641,11 @@
           const nm = document.createElement("div");
           nm.className = "o-name";
           nm.textContent = n;
+          if (m.sigs && m.sigs[n]) {
+            const sg = document.createElement("span");
+            sg.className = "o-sig"; sg.textContent = m.sigs[n];
+            nm.append(sg);
+          }
           row.append(av, nm);
           if (n === myName()) {
             const me = document.createElement("span");
