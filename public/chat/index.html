@@ -115,6 +115,18 @@
   .mini { border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px 4px; }
   .mini:hover { color: var(--blue-dark); }
   .sys { align-self: center; color: var(--muted); font-size: 12px; background: rgba(255,255,255,.65); padding: 3px 12px; border-radius: 999px; }
+  #mention-box {
+    display: none; margin: 0 12px; padding: 6px; background: var(--card);
+    border: 1px solid var(--line); border-bottom: 0; border-radius: 14px 14px 0 0;
+    max-height: 180px; overflow-y: auto;
+  }
+  #mention-box.open { display: block; }
+  #mention-box button {
+    display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none;
+    padding: 7px 9px; border-radius: 9px; cursor: pointer; font-size: 14px; color: var(--ink); text-align: left;
+  }
+  #mention-box button:hover { background: rgba(21,147,230,.1); }
+  #mention-box i { width: 24px; height: 24px; border-radius: 50%; color: #fff; font-style: normal; font-size: 12px; display: grid; place-items: center; }
   #reply-bar {
     display: none; margin: 0 12px; padding: 7px 12px; font-size: 13px; color: var(--muted);
     background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0;
@@ -211,6 +223,7 @@
 <div id="typing"></div>
 <div id="log"></div>
 <button id="to-bottom" type="button">↓ 回到底部</button>
+<div id="mention-box"></div>
 <div id="reply-bar"></div>
 <div id="emoji-panel"></div>
 <form id="form">
@@ -237,7 +250,7 @@
     localStorage.setItem("chat-name", gen);
   }
   nameInput.value = localStorage.getItem("chat-name");
-  let ws = null, retry = 0, replyTo = null, unread = 0, typingTimer = null, lastTypingSent = 0;
+  let ws = null, retry = 0, replyTo = null, unread = 0, typingTimer = null, lastTypingSent = 0, onlineNames = [];
   const rowsById = new Map();
   let historyCache = [];
   let lastRendered = null, lastDateLabel = "";
@@ -356,6 +369,13 @@
       toolbar.append(b);
     }
     const sep = document.createElement("span"); sep.className = "sep"; toolbar.append(sep);
+    if (m.kind !== "image") {
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button"; copyBtn.title = "复制";
+      copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+      copyBtn.onclick = () => { navigator.clipboard?.writeText(m.text); row.classList.remove("show"); };
+      toolbar.append(copyBtn);
+    }
     const replyBtn = document.createElement("button");
     replyBtn.type = "button"; replyBtn.title = "回复"; replyBtn.innerHTML = ICON_REPLY;
     replyBtn.onclick = () => {
@@ -389,6 +409,10 @@
       const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 220;
       if (nearBottom || m.name === myName()) log.scrollTop = log.scrollHeight;
       else $("to-bottom").classList.add("open");
+    }
+    if (m.name !== myName() && m.text && m.text.includes("@" + myName())) {
+      bubble.style.boxShadow = "0 0 0 2px #f7c948, 0 1px 5px rgba(20,49,74,.09)";
+      if (document.hidden) document.title = "有人@你 · 聊天室";
     }
     if (document.hidden && m.name !== myName()) {
       unread += 1;
@@ -473,6 +497,7 @@
         const rec = rowsById.get(m.msgId);
         if (rec) { rec.m.reactions = m.reactions; renderReactions(rec.row, rec.m); }
       } else if (m.type === "presence") {
+        onlineNames = m.names;
         const stack = m.names.slice(0, 6).map((n) =>
           '<i style="background:' + avatarColor(n) + '">' + ([...n][0] || "?").replace(/</g, "&lt;") + "</i>").join("");
         presence.innerHTML = '<span class="stack">' + stack + "</span><b>" + m.count + "</b> 人在线" +
@@ -504,6 +529,25 @@
   }
   textInput.addEventListener("input", () => {
     autoGrow();
+    const at = textInput.value.match(/@([^\s@]*)$/);
+    const box = $("mention-box");
+    if (at) {
+      const cand = onlineNames.filter((n) => n !== myName() && n.includes(at[1]));
+      box.innerHTML = "";
+      for (const n of cand) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.innerHTML = '<i style="background:' + avatarColor(n) + '">' + ([...n][0] || "?") + "</i>";
+        b.append(document.createTextNode(n));
+        b.onclick = () => {
+          textInput.value = textInput.value.replace(/@[^\s@]*$/, "@" + n + " ");
+          box.classList.remove("open");
+          textInput.focus(); autoGrow();
+        };
+        box.append(b);
+      }
+      box.classList.toggle("open", cand.length > 0);
+    } else box.classList.remove("open");
     const now = Date.now();
     if (now - lastTypingSent > 2000) { lastTypingSent = now; send({ type: "typing" }); }
   });
