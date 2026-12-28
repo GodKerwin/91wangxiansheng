@@ -1343,8 +1343,12 @@
     } else if (battleState) arenaHiddenFor = battleState.startedAt;
     $("arena").classList.remove("open"); clearInterval(battleTimer);
   };
-  document.querySelector("#arena .arena-head b").onclick = () => $("arena").classList.toggle("mini");
-  document.querySelector("#arena .arena-head b").style.cursor = "pointer";
+  const arenaToggle = () => $("arena").classList.toggle("mini");
+  document.querySelector("#arena .arena-head").onclick = (ev) => {
+    if (ev.target.id !== "arena-close") arenaToggle();
+  };
+  document.querySelector("#arena .arena-head").style.cursor = "pointer";
+  document.querySelector("#arena .arena-head").title = "点击展开/收起战报";
   const arenaSend = () => {
     const v = $("arena-input").value.trim();
     if (!v) return;
