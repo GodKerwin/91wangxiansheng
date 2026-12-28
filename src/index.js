@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.21";
+const VERSION = "2026-12-28.22";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -298,7 +298,11 @@ export class ChatRoom {
       if (m.current.by === att.name) { this.advanceMusic(); return; }
       const voter = att.clientId || att.name;
       m.skipVotes = m.skipVotes || [];
-      if (!m.skipVotes.includes(voter)) m.skipVotes.push(voter);
+      if (m.skipVotes.includes(voter)) {
+        ws.send(JSON.stringify({ type: "error", text: "你已经投过切歌票了" }));
+        return;
+      }
+      m.skipVotes.push(voter);
       const online = this.state.getWebSockets().filter((w) => w.readyState === 1).length;
       if (m.skipVotes.length > online / 2) {
         this.sysMessage("投票通过，切掉《" + m.current.title + "》");
