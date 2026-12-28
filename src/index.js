@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.112";
+const VERSION = "2026-12-28.113";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -698,6 +698,17 @@ export class ChatRoom {
         m.queue.splice(idx, 1);
         this.saveMusic(m);
       }
+      return;
+    }
+    if (msg.type === "gift") {
+      const target = clean(msg.target, MAX_NAME);
+      const gifts = { dorayaki: "铜锣烧", bell: "铃铛", door: "任意门", rocket: "火箭", flower: "鲜花", crown: "皇冠" };
+      const gift = gifts[msg.gift] ? msg.gift : null;
+      if (!target || target === att.name || !gift) return;
+      if (!this.rateOk(ws, att, "giftAt", 3, 10000)) { ws.send(JSON.stringify({ type: "error", text: "送太快了，歇几秒" })); ws.serializeAttachment(att); return; }
+      ws.serializeAttachment(att);
+      this.broadcast({ type: "gift", version: VERSION, from: att.name, to: target, gift });
+      this.sysMessage(att.name + " 送给 " + target + " 一个" + gifts[gift], "poke");
       return;
     }
     if (msg.type === "poke") {

@@ -895,6 +895,11 @@
 
   .row.mine .toolbar { left:auto !important; right:8px !important; }
   .toolbar { max-width:calc(100vw - 24px); }
+
+  #gift-picker { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  #gift-picker button { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:999px; padding:7px 13px; cursor:pointer; }
+  .gift-float { position:fixed; z-index:120; font-size:54px; pointer-events:none; animation:giftUp 2.6s ease-out forwards; }
+  @keyframes giftUp { 0%{transform:translateY(0) scale(.6);opacity:0} 15%{opacity:1;transform:translateY(-40px) scale(1.2)} 100%{transform:translateY(-46vh) scale(1) rotate(14deg);opacity:0} }
 </style>
 </head>
 <body>
@@ -1022,6 +1027,15 @@
   <div class="p-actions">
     <button type="button" id="pc-poke">戳一戳</button>
     <button type="button" class="ghost" id="pc-at">@ 他</button>
+    <button type="button" class="ghost" id="pc-gift">送礼物</button>
+  </div>
+  <div id="gift-picker" style="display:none">
+    <button type="button" data-gift="dorayaki">🥮 铜锣烧</button>
+    <button type="button" data-gift="bell">🔔 铃铛</button>
+    <button type="button" data-gift="door">🚪 任意门</button>
+    <button type="button" data-gift="rocket">🚀 火箭</button>
+    <button type="button" data-gift="flower">🌸 鲜花</button>
+    <button type="button" data-gift="crown">👑 皇冠</button>
   </div>
   <div id="pc-admin" style="display:none">
     <div class="pc-admin-title">管理员操作</div>
@@ -1661,6 +1675,12 @@
     if (sb.classList.contains("open") && !sb.contains(ev.target) && !presence.contains(ev.target)) {
       sb.classList.remove("open");
     }
+  });
+
+  $("pc-gift").onclick = () => { const gp = $("gift-picker"); gp.style.display = gp.style.display === "none" ? "flex" : "none"; };
+  document.querySelectorAll("#gift-picker button").forEach((b) => b.onclick = () => {
+    if (profileTarget && profileTarget !== myName()) send({ type: "gift", target: profileTarget, gift: b.dataset.gift });
+    closeProfile();
   });
   $("pc-poke").onclick = () => {
     if (profileTarget && profileTarget !== myName()) send({ type: "poke", target: profileTarget });
