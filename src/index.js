@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.115";
+const VERSION = "2026-12-28.116";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -702,7 +702,7 @@ export class ChatRoom {
     }
     if (msg.type === "gift") {
       const target = clean(msg.target, MAX_NAME);
-      const gifts = { dorayaki: "铜锣烧", bell: "铃铛", door: "任意门", rocket: "火箭", flower: "鲜花", crown: "皇冠" };
+      const gifts = { heart: "小心心", rose: "玫瑰", balloon: "热气球", car: "跑车", rocket: "火箭", carnival: "嘉年华" };
       const gift = gifts[msg.gift] ? msg.gift : null;
       if (!target || target === att.name || !gift) return;
       if (!this.rateOk(ws, att, "giftAt", 3, 10000)) { ws.send(JSON.stringify({ type: "error", text: "送太快了，歇几秒" })); ws.serializeAttachment(att); return; }

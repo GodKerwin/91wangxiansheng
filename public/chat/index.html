@@ -1033,12 +1033,12 @@
     <button type="button" class="ghost" id="pc-gift">送礼物</button>
   </div>
   <div id="gift-picker" style="display:none">
-    <button type="button" data-gift="dorayaki">🥮 铜锣烧</button>
-    <button type="button" data-gift="bell">🔔 铃铛</button>
-    <button type="button" data-gift="door">🚪 任意门</button>
+    <button type="button" data-gift="heart">❤️ 小心心</button>
+    <button type="button" data-gift="rose">🌹 玫瑰</button>
+    <button type="button" data-gift="balloon">🎈 热气球</button>
+    <button type="button" data-gift="car">🏎️ 跑车</button>
     <button type="button" data-gift="rocket">🚀 火箭</button>
-    <button type="button" data-gift="flower">🌸 鲜花</button>
-    <button type="button" data-gift="crown">👑 皇冠</button>
+    <button type="button" data-gift="carnival">🎡 嘉年华</button>
   </div>
   <div id="pc-admin" style="display:none">
     <div class="pc-admin-title">管理员操作</div>
@@ -2282,17 +2282,25 @@
     const m = giftQueue.shift();
     if (!m) { giftPlaying = false; return; }
     giftPlaying = true;
-    const icons = { dorayaki: "🥮", bell: "🔔", door: "🚪", rocket: "🚀", flower: "🌸", crown: "👑" };
-    const names = { dorayaki: "铜锣烧", bell: "铃铛", door: "任意门", rocket: "火箭", flower: "鲜花", crown: "皇冠" };
+    const icons = { heart: "❤️", rose: "🌹", balloon: "🎈", car: "🏎️", rocket: "🚀", carnival: "🎡" };
+    const names = { heart: "小心心", rose: "玫瑰", balloon: "热气球", car: "跑车", rocket: "火箭", carnival: "嘉年华" };
     const banner = document.createElement("div");
     banner.className = "gift-banner";
     banner.textContent = m.from + " 送给 " + m.to + " " + icons[m.gift] + " " + names[m.gift] + (m.combo > 1 ? " ×" + m.combo : "");
     document.body.append(banner);
     setTimeout(() => banner.remove(), 3200);
-    giftCanvas(icons[m.gift]);
+    giftCanvas(icons[m.gift], m.gift);
     setTimeout(nextGift, 1400);
   }
-  function giftCanvas(icon) {
+  function giftCanvas(icon, gift) {
+    const tier = { heart: 1, rose: 1, balloon: 2, car: 3, rocket: 4, carnival: 5 }[gift] || 1;
+    if (window.confetti) {
+      const colors = { heart: ["#ff4d6d","#ff8fa3"], rose: ["#e5484d","#ff7a72"], balloon: ["#f5b301","#ff8a3d"], car: ["#1593e6","#ffd34d"], rocket: ["#ff6b35","#ffd34d","#ffffff"], carnival: ["#ff4d6d","#ffd34d","#1593e6","#7c5cff","#2ecc71"] }[gift];
+      confetti({ particleCount: 40 * tier, spread: 55 + tier * 12, startVelocity: 32 + tier * 6, origin: { y: 0.75 }, colors, zIndex: 118, disableForReducedMotion: true });
+      if (tier >= 4) setTimeout(() => confetti({ particleCount: 90, angle: 60, spread: 70, origin: { x: 0, y: 0.7 }, colors, zIndex: 118 }), 250);
+      if (tier >= 4) setTimeout(() => confetti({ particleCount: 90, angle: 120, spread: 70, origin: { x: 1, y: 0.7 }, colors, zIndex: 118 }), 450);
+      if (tier >= 5) setTimeout(() => confetti({ particleCount: 160, spread: 110, startVelocity: 48, origin: { y: 0.6 }, colors, zIndex: 118 }), 700);
+    }
     const c = document.createElement("canvas");
     c.style.cssText = "position:fixed;inset:0;z-index:119;pointer-events:none";
     c.width = innerWidth; c.height = innerHeight;
@@ -2660,5 +2668,6 @@
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=93").then((r) => r.update()).catch(() => {});
 </script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 </body>
 </html>
