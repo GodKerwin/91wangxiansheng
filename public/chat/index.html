@@ -715,6 +715,27 @@
     #me-chip.rail-me #me-avatar { width:34px; height:34px; }
     #me-chip.rail-me #me-name { display:none; }
   }
+  /* v74 炫酷动效 */
+  #rail { background:linear-gradient(180deg, color-mix(in srgb,var(--blue) 26%,transparent), color-mix(in srgb,var(--blue) 8%,transparent)); }
+  .rail-ic { transition:transform .18s ease, border-radius .18s ease, background .18s ease; }
+  .rail-ic:hover { transform:translateY(-2px) scale(1.06); }
+  .rail-ic.on { box-shadow:0 6px 18px color-mix(in srgb,var(--blue) 55%,transparent); }
+  header { backdrop-filter:blur(10px); background:color-mix(in srgb,var(--card) 72%,transparent); }
+  .row { animation:rowIn .22s ease both; }
+  @keyframes rowIn { from { opacity:0; transform:translateY(6px); } }
+  .avatar { transition:transform .18s ease; }
+  .row:hover .avatar { transform:scale(1.07); }
+  #player { box-shadow:0 8px 28px rgba(20,49,74,.10); }
+  #music-progress-fill, .progress-fill { background:linear-gradient(90deg,var(--blue),#7cc4f5,var(--blue));
+    background-size:200% 100%; animation:shimmer 2.4s linear infinite; }
+  @keyframes shimmer { to { background-position:-200% 0; } }
+  #arena.open { box-shadow:0 10px 34px rgba(58,43,92,.35); }
+  .online-row { transition:background .15s ease, transform .15s ease; }
+  .online-row:hover { transform:translateX(2px); }
+  #form:focus-within { box-shadow:0 0 0 2px var(--blue), 0 10px 30px rgba(21,147,230,.18); }
+  button { transition:transform .12s ease; }
+  button:active { transform:scale(.96); }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
@@ -735,8 +756,7 @@
   </div>
   <span id="presence">连接中…</span>
   <button id="help-btn" type="button">功能导览</button>
-  <button id="theme-btn" type="button">主题</button>
-  <button id="feedback-btn" type="button">反馈</button>
+    <button id="feedback-btn" type="button">反馈</button>
 </header>
 <div id="player">
   <div class="main">
@@ -1735,7 +1755,7 @@
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
     if (localStorage.getItem("chat-theme") === "auto") applyTheme("auto");
   });
-  $("theme-btn").onclick = (ev) => {
+  const themeBtn = $("theme-btn"); if (themeBtn) themeBtn.onclick = (ev) => {
     ev.stopPropagation();
     const pop = $("theme-pop");
     pop.style.left = "auto"; pop.style.bottom = "auto";
