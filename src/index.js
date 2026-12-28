@@ -1,4 +1,5 @@
-const VERSION = "2026-12-28.5";
+const VERSION = "2026-12-28.6";
+const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
 const HISTORY_LIMIT = 200;
@@ -25,6 +26,7 @@ export class ChatRoom {
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS reactions (msg_id INTEGER NOT NULL, name TEXT NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY (msg_id, name, emoji))"
     );
+    this.sql.exec("CREATE TABLE IF NOT EXISTS announcement (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, ts INTEGER NOT NULL)");
     const cols = this.sql.exec("PRAGMA table_info(messages)").toArray().map((r) => r.name);
     if (!cols.includes("kind")) this.sql.exec("ALTER TABLE messages ADD COLUMN kind TEXT DEFAULT 'text'");
     if (!cols.includes("image_id")) this.sql.exec("ALTER TABLE messages ADD COLUMN image_id INTEGER");
@@ -75,8 +77,26 @@ export class ChatRoom {
     );
   }
 
+  announcement() {
+    const rows = this.sql.exec("SELECT text, ts FROM announcement WHERE id = 1").toArray();
+    return rows.length && rows[0].text ? { text: rows[0].text, ts: rows[0].ts } : null;
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname.endsWith("/announce") && request.method === "POST") {
+      let body;
+      try { body = await request.json(); } catch { return new Response("Bad request", { status: 400 }); }
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(body.token || "")));
+      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (hex !== ANNOUNCE_TOKEN_HASH) return new Response("Forbidden", { status: 403 });
+      const text = clean(body.text, 200);
+      const ts = Date.now();
+      if (text) this.sql.exec("INSERT OR REPLACE INTO announcement (id, text, ts) VALUES (1, ?, ?)", text, ts);
+      else this.sql.exec("DELETE FROM announcement WHERE id = 1");
+      this.broadcast({ type: "announcement", version: VERSION, announcement: text ? { text, ts } : null });
+      return Response.json({ ok: true });
+    }
     const imgMatch = url.pathname.match(/\/img\/(\d+)$/);
     if (imgMatch && request.method === "GET") {
       const rows = this.sql.exec("SELECT mime, data FROM images WHERE id = ?", Number(imgMatch[1])).toArray();
@@ -95,7 +115,7 @@ export class ChatRoom {
     const [client, server] = Object.values(pair);
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ name: "", sentAt: [], imgAt: [] });
-    server.send(JSON.stringify({ type: "history", version: VERSION, messages: this.history() }));
+    server.send(JSON.stringify({ type: "history", version: VERSION, announcement: this.announcement(), messages: this.history() }));
     this.broadcastPresence();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -262,8 +282,8 @@ export default {
     const url = new URL(request.url);
     const isChat = url.hostname.startsWith("chat.");
 
-    if ((isChat && (url.pathname === "/ws" || url.pathname.startsWith("/img/"))) ||
-        url.pathname === "/chat/ws" || url.pathname.startsWith("/chat/img/")) {
+    if ((isChat && (url.pathname === "/ws" || url.pathname === "/announce" || url.pathname.startsWith("/img/"))) ||
+        url.pathname === "/chat/ws" || url.pathname === "/chat/announce" || url.pathname.startsWith("/chat/img/")) {
       const id = env.CHAT_ROOM.idFromName("main");
       return env.CHAT_ROOM.get(id).fetch(request);
     }
