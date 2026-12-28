@@ -736,6 +736,12 @@
   button { transition:transform .12s ease; }
   button:active { transform:scale(.96); }
   @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+  /* 长昵称成熟方案：窄栏只显头像+悬停提示；各处昵称省略号截断 */
+  #me-chip.rail-me #me-name { display:none; }
+  #me-chip.rail-me { max-width:52px; overflow:hidden; }
+  .meta, .o-name, #me-name, .pc-name, header h1 {
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  .online-row .o-name { min-width:0; }
 </style>
 </head>
 <body>
@@ -1962,6 +1968,7 @@
   (() => {
     const chip = $("me-chip");
     chip.classList.add("rail-me");
+    chip.title = "我的资料（头像/昵称/签名）";
     $("rail").prepend(chip);
   })();
   let adminRetried = false;
