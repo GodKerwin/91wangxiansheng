@@ -1719,7 +1719,13 @@
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
     if (localStorage.getItem("chat-theme") === "auto") applyTheme("auto");
   });
-  $("theme-btn").onclick = (ev) => { ev.stopPropagation(); $("theme-pop").classList.toggle("open"); };
+  $("theme-btn").onclick = (ev) => {
+    ev.stopPropagation();
+    const pop = $("theme-pop");
+    pop.style.left = "auto"; pop.style.bottom = "auto";
+    pop.style.top = "64px"; pop.style.right = "16px";
+    pop.classList.toggle("open");
+  };
   document.addEventListener("click", (ev) => {
     if (!$("theme-pop").contains(ev.target)) $("theme-pop").classList.remove("open");
   });
@@ -1899,7 +1905,13 @@
     if (a.classList.contains("open")) a.scrollIntoView({ behavior: "smooth", block: "center" });
     else addSys("还没有对战，去在线列表邀战一位吧");
   };
-  $("rail-settings").onclick = () => $("theme-btn").click();
+  $("rail-settings").onclick = (ev) => {
+    ev.stopPropagation();
+    const pop = $("theme-pop");
+    pop.style.top = "auto"; pop.style.right = "auto";
+    pop.style.left = "72px"; pop.style.bottom = "16px";
+    pop.classList.toggle("open");
+  };
 
   // 播放器与擂台移到消息流下方、输入框上方
   (() => {
