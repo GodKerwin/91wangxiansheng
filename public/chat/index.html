@@ -1700,7 +1700,6 @@
   });
 
   $("pc-gift").onclick = () => { const gp = $("gift-picker"); gp.style.display = gp.style.display === "none" ? "flex" : "none"; };
-  document.querySelectorAll("#gift-picker button").forEach((b) => { b.innerHTML = GIFT_SVG[b.dataset.gift] + b.textContent.replace(/^\S+\s/, ""); });
   document.querySelectorAll("#gift-picker button").forEach((b) => b.onclick = () => {
     if (profileTarget && profileTarget !== myName()) send({ type: "gift", target: profileTarget, gift: b.dataset.gift });
     closeProfile();
@@ -2298,6 +2297,7 @@
     rocket: '<svg viewBox="0 0 100 110"><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dfe9f5"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#b9c9dc"/></linearGradient></defs><path d="M50 4c16 16 22 36 20 58H30C28 40 34 20 50 4z" fill="url(#gr)"/><circle cx="50" cy="38" r="11" fill="#1593e6" stroke="#ffd34d" stroke-width="4"/><path d="M30 52c-10 8-14 20-13 32l14-8zM70 52c10 8 14 20 13 32l-14-8z" fill="#e5484d"/><path d="M38 62h24l-4 16H42z" fill="#ff8a3d"/><path d="M50 108c-8-10-8-20 0-30 8 10 8 20 0 30z" fill="#ffd34d"/><path d="M50 98c-4-6-4-12 0-18 4 6 4 12 0 18z" fill="#ff6b35"/></svg>',
     carnival: '<svg viewBox="0 0 110 100"><circle cx="55" cy="42" r="34" fill="none" stroke="#7c5cff" stroke-width="6"/><g fill="#ffd34d"><circle cx="55" cy="8" r="7"/><circle cx="89" cy="42" r="7"/><circle cx="55" cy="76" r="7"/><circle cx="21" cy="42" r="7"/><circle cx="79" cy="18" r="6"/><circle cx="79" cy="66" r="6"/><circle cx="31" cy="66" r="6"/><circle cx="31" cy="18" r="6"/></g><path d="M55 42L21 42M55 42l34 0M55 42V8M55 42v34M55 42L31 18M55 42l24 24M55 42l24-24M55 42L31 66" stroke="#ff4d6d" stroke-width="3"/><circle cx="55" cy="42" r="8" fill="#ff4d6d"/><path d="M55 50L38 96M55 50l17 46" stroke="#4a3a8a" stroke-width="6" stroke-linecap="round"/></svg>',
   };
+  document.querySelectorAll("#gift-picker button").forEach((b) => { b.innerHTML = GIFT_SVG[b.dataset.gift] + b.textContent.replace(/^\S+\s/, ""); });
   const giftQueue = [];
   let giftPlaying = false;
   function playGift(m) {
