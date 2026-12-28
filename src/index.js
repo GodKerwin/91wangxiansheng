@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.42";
+const VERSION = "2026-12-28.43";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -6,6 +6,8 @@ const HISTORY_LIMIT = 200;
 const KEEP_MESSAGES = 500;
 const MAX_IMAGE_B64 = 600000;
 const IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const VIDEO_MIMES = new Set(["video/mp4", "video/webm", "video/quicktime"]);
+const MAX_VIDEO_B64 = 7000000;
 const REACTIONS = new Set(["👍", "❤️", "😂", "🎉", "😮", "🙏"]);
 
 function clean(value, max) {
@@ -447,7 +449,7 @@ export class ChatRoom {
       return;
     }
 
-    if (["msg", "image", "music_add", "poke"].includes(msg.type) && !att.admin) {
+    if (["msg", "image", "video", "music_add", "poke"].includes(msg.type) && !att.admin) {
       const mute = this.sql.exec("SELECT until FROM mutes WHERE name = ?", att.name).toArray()[0];
       if (mute && mute.until > Date.now()) {
         ws.send(JSON.stringify({ type: "error", text: "你被禁言中，约 " + Math.ceil((mute.until - Date.now()) / 60000) + " 分钟后恢复" }));
@@ -698,15 +700,17 @@ export class ChatRoom {
       return;
     }
 
-    if (msg.type === "image") {
+    if (msg.type === "image" || msg.type === "video") {
+      const isVideo = msg.type === "video";
       const mime = String(msg.mime || "");
       const data = String(msg.data || "");
-      if (!IMAGE_MIMES.has(mime) || !data || data.length > MAX_IMAGE_B64) {
-        ws.send(JSON.stringify({ type: "error", text: "图片太大了，换一张小一点的" }));
+      if (!(isVideo ? VIDEO_MIMES : IMAGE_MIMES).has(mime) || !data ||
+          data.length > (isVideo ? MAX_VIDEO_B64 : MAX_IMAGE_B64)) {
+        ws.send(JSON.stringify({ type: "error", text: isVideo ? "视频太大了，限 5MB 以内" : "图片太大了，换一张小一点的" }));
         return;
       }
-      if (!this.rateOk(ws, att, "imgAt", 3, 30000)) {
-        ws.send(JSON.stringify({ type: "error", text: "图片发太快了，歇一会儿" }));
+      if (!this.rateOk(ws, att, isVideo ? "vidAt" : "imgAt", isVideo ? 2 : 3, isVideo ? 60000 : 30000)) {
+        ws.send(JSON.stringify({ type: "error", text: (isVideo ? "视频" : "图片") + "发太快了，歇一会儿" }));
         ws.serializeAttachment(att);
         return;
       }
@@ -723,13 +727,13 @@ export class ChatRoom {
       const replyName = msg.reply ? clean(msg.reply.name, MAX_NAME) : null;
       const replyText = msg.reply ? clean(msg.reply.text, 80) : null;
       this.sql.exec(
-        "INSERT INTO messages (name, text, ts, kind, image_id, reply_name, reply_text) VALUES (?, '', ?, 'image', ?, ?, ?)",
-        att.name, now, imageId, replyName, replyText
+        "INSERT INTO messages (name, text, ts, kind, image_id, reply_name, reply_text) VALUES (?, '', ?, ?, ?, ?, ?)",
+        att.name, now, isVideo ? "video" : "image", imageId, replyName, replyText
       );
       const id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
       this.prune();
       this.broadcast({
-        type: "msg", version: VERSION, id, name: att.name, text: "", ts: now, kind: "image", imageId,
+        type: "msg", version: VERSION, id, name: att.name, text: "", ts: now, kind: isVideo ? "video" : "image", imageId,
         reply: replyName ? { name: replyName, text: replyText } : null, reactions: {},
       });
       return;
