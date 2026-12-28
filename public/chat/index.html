@@ -922,6 +922,9 @@
   #text:focus { outline:none !important; }
 
   #arena.open .vs, #arena.open .arena-vs { animation:none !important; transform:none !important; }
+
+  .gift-ring { opacity:.55; z-index:118; }
+  .gift-hero { z-index:121; }
 </style>
 </head>
 <body>
@@ -2333,37 +2336,6 @@
       if (tier >= 4) setTimeout(() => confetti({ particleCount: 90, angle: 120, spread: 70, origin: { x: 1, y: 0.7 }, colors, zIndex: 118 }), 450);
       if (tier >= 5) setTimeout(() => confetti({ particleCount: 160, spread: 110, startVelocity: 48, origin: { y: 0.6 }, colors, zIndex: 118 }), 700);
     }
-    const c = document.createElement("canvas");
-    c.style.cssText = "position:fixed;inset:0;z-index:119;pointer-events:none";
-    c.width = innerWidth; c.height = innerHeight;
-    document.body.append(c);
-    const ctx = c.getContext("2d");
-    const parts = [];
-    for (let i = 0; i < 46; i++) parts.push({
-      x: innerWidth * (0.15 + Math.random() * 0.7), y: innerHeight + 40,
-      vy: -(3.2 + Math.random() * 4.5), vx: (Math.random() - 0.5) * 1.6,
-      size: 26 + Math.random() * 38, rot: (Math.random() - 0.5) * 0.6, vr: (Math.random() - 0.5) * 0.04,
-      delay: Math.random() * 500, spark: Math.random() < 0.35,
-    });
-    const t0 = performance.now();
-    (function frame(now) {
-      const t = now - t0;
-      ctx.clearRect(0, 0, c.width, c.height);
-      let alive = false;
-      for (const p of parts) {
-        if (t < p.delay) { alive = true; continue; }
-        p.y += p.vy; p.x += p.vx + Math.sin((t + p.delay) / 280) * 0.9; p.rot += p.vr; p.vy *= 0.995;
-        const alpha = Math.max(0, Math.min(1, p.y / (innerHeight * 0.55)));
-        if (p.y > -80) alive = true;
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.translate(p.x, p.y); if (!p.spark) ctx.rotate(p.rot * 0.35);
-        ctx.font = p.size + "px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(p.spark ? "✨" : icon, 0, 0);
-        ctx.restore();
-      }
-      if (alive && t < 4200) requestAnimationFrame(frame); else c.remove();
-    })(t0);
   }
   let adminRetried = false;
   function adminLogin() {
