@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.32";
+const VERSION = "2026-12-28.33";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -29,6 +29,7 @@ export class ChatRoom {
     this.sql.exec("CREATE TABLE IF NOT EXISTS mutes (name TEXT PRIMARY KEY, until INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bans (client_id TEXT PRIMARY KEY, name TEXT, until INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS song_log (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, title TEXT NOT NULL, ts INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS battle_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS music_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS announcement (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, ts INTEGER NOT NULL)");
     const cols = this.sql.exec("PRAGMA table_info(messages)").toArray().map((r) => r.name);
@@ -96,6 +97,90 @@ export class ChatRoom {
     this.broadcast({ type: "music", version: VERSION, music: m });
   }
 
+
+  battle() {
+    const row = this.sql.exec("SELECT data FROM battle_state WHERE id = 1").toArray()[0];
+    return row ? JSON.parse(row.data) : null;
+  }
+  saveBattle(b) {
+    if (b) this.sql.exec("INSERT OR REPLACE INTO battle_state (id, data) VALUES (1, ?)", JSON.stringify(b));
+    else this.sql.exec("DELETE FROM battle_state WHERE id = 1");
+    this.broadcast({ type: "battle", version: VERSION, battle: b });
+  }
+  simulateBattle(a, b) {
+    const TEMPLATES = [
+      [["重拳连打","hit",10,16,1],["破甲一击","hit",13,19,2],["残血收割","exec",12,18,2],["崩山绝技","ult",24,32,0]],
+      [["疾风三连","hit",10,15,1],["回春掌","drain",11,16,2],["铁壁架势","guard",0,0,3],["天崩地裂","ult",23,31,0]],
+      [["试探直拳","hit",10,14,1],["蓄力重炮","hit",15,20,3],["饮血刃","drain",12,17,2],["绝命一击","ult",25,33,0]],
+      [["扫堂腿","hit",10,15,1],["金钟罩","guard",0,0,3],["断筋手","exec",11,17,2],["雷霆万钧","ult",23,30,0]],
+      [["连环掌","hit",11,16,1],["穿心指","hit",13,18,2],["嗜血狂攻","drain",10,15,1],["万剑归宗","ult",24,33,0]],
+      [["崩拳","hit",12,17,2],["回旋踢","hit",10,15,1],["绝杀令","exec",13,19,3],["开天辟地","ult",26,33,0]],
+      [["绵掌","hit",10,14,1],["护体罡气","guard",0,0,2],["吸星大法","drain",11,16,2],["降龙十八掌","ult",24,32,0]],
+      [["虎爪","hit",11,16,1],["夺命剪","exec",12,18,2],["蓄势待发","hit",14,20,3],["虎啸山林","ult",23,31,0]],
+    ];
+    const pick = () => TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)];
+    const mk = (name) => ({ name, hp: 100, en: 20, shield: false, rage: false,
+      skills: pick().map(([n,t,lo,hi,cd]) => ({ n, t, lo, hi, cd, left: 0 })) });
+    const A = mk(a), B = mk(b);
+    const events = [];
+    let turn = Math.random() < 0.5 ? 0 : 1;
+    const fighters = [A, B];
+    events.push({ kind: "intro", text: a + " VS " + b + "，" + fighters[turn].name + " 先手！" });
+    for (let round = 1; round <= 60; round++) {
+      const atk = fighters[turn], def = fighters[1 - turn];
+      if (atk.hp <= 30 && !atk.rage) { atk.rage = true; events.push({ kind: "status", text: atk.name + " 血量告急，进入狂怒！" }); }
+      let skill;
+      const ult = atk.skills.find((x) => x.t === "ult");
+      if (atk.en >= 100) skill = ult;
+      else {
+        let pool = atk.skills.filter((x) => x.t !== "ult" && x.left <= 0 && !(x.t === "guard" && atk.shield));
+        pool = pool.filter((x) => !(x.t === "exec" && def.hp > 30 && Math.random() < 0.65));
+        pool = pool.filter((x) => !(x.t === "drain" && atk.hp > 55 && Math.random() < 0.6));
+        skill = pool.length && Math.random() < 0.82
+          ? pool[Math.floor(Math.random() * pool.length)]
+          : { n: "重拳", t: "hit", lo: 7, hi: 11, cd: 0, left: 0 };
+      }
+      if (skill.t === "guard") {
+        atk.shield = true; atk.en = Math.min(100, atk.en + 14);
+        events.push({ kind: "guard", atk: atk.name, skill: skill.n, a: snap(A), b: snap(B),
+          text: atk.name + " 使出「" + skill.n + "」，架起护盾" });
+      } else {
+        let dmg = Math.round(skill.lo + Math.random() * (skill.hi - skill.lo));
+        dmg = Math.round(dmg * (0.88 + Math.random() * 0.24));
+        const crit = Math.random() < 0.12;
+        if (crit) dmg = Math.round(dmg * 1.8);
+        if (skill.t === "exec" && def.hp <= 30) dmg = Math.round(dmg * 1.4);
+        if (atk.rage) dmg = Math.round(dmg * 1.15);
+        let blocked = false;
+        if (def.shield) { dmg = Math.max(1, Math.round(dmg * 0.45)); def.shield = false; blocked = true; }
+        def.hp = Math.max(0, def.hp - dmg);
+        let heal = 0;
+        if (skill.t === "drain" && atk.hp <= 55 && def.hp > 0) {
+          heal = Math.min(100 - atk.hp, Math.round(dmg * 0.45)); atk.hp += heal;
+        }
+        if (skill.t === "ult") atk.en = 0;
+        else { atk.en = Math.min(100, atk.en + 16 + Math.floor(Math.random() * 9)); def.en = Math.min(100, def.en + 10); }
+        events.push({ kind: "hit", atk: atk.name, skill: skill.n, dmg, crit, ult: skill.t === "ult",
+          blocked, heal, a: snap(A), b: snap(B),
+          text: atk.name + "「" + skill.n + "」" + (crit ? "暴击！" : "") + "打掉 " + def.name + " " + dmg + " 血" +
+            (blocked ? "（护盾减伤）" : "") + (heal ? "，吸回 " + heal + " 血" : "") });
+      }
+      if (skill.cd) skill.left = skill.cd + 1;
+      for (const f of fighters) for (const x of f.skills) if (x.left > 0) x.left -= 1;
+      if (def.hp <= 0) {
+        events.push({ kind: "ko", winner: atk.name, a: snap(A), b: snap(B),
+          text: def.name + " 倒下了！" + atk.name + " 获胜（剩余 " + atk.hp + " 血）" });
+        return { a: pub(A), b: pub(B), events, winner: atk.name };
+      }
+      turn = 1 - turn;
+    }
+    const winner = A.hp === B.hp ? (Math.random() < 0.5 ? A : B) : (A.hp > B.hp ? A : B);
+    events.push({ kind: "ko", winner: winner.name, a: snap(A), b: snap(B),
+      text: "60 回合打满，" + winner.name + " 凭血量优势获胜！" });
+    function snap(f) { return { hp: f.hp, en: f.en, shield: f.shield, rage: f.rage }; }
+    function pub(f) { return { name: f.name, skills: f.skills.map((x) => x.n) }; }
+    return { a: pub(A), b: pub(B), events, winner: winner.name };
+  }
   sysMessage(text, kind = "text") {
     const now = Date.now();
     this.sql.exec(
@@ -189,7 +274,7 @@ export class ChatRoom {
     const [client, server] = Object.values(pair);
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ name: "", sentAt: [], imgAt: [] });
-    server.send(JSON.stringify({ type: "history", version: VERSION, announcement: this.announcement(), music: this.music(), messages: this.history() }));
+    server.send(JSON.stringify({ type: "history", version: VERSION, announcement: this.announcement(), music: this.music(), battle: this.battle(), messages: this.history() }));
     this.broadcastPresence();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -475,6 +560,58 @@ export class ChatRoom {
       return;
     }
 
+
+    if (msg.type === "battle_invite") {
+      const target = clean(msg.target, MAX_NAME);
+      const err = (t) => ws.send(JSON.stringify({ type: "error", text: t }));
+      if (!target || target === att.name) return;
+      const cur = this.battle();
+      if (cur && cur.phase === "fighting" && Date.now() < cur.endsAt) { err("擂台正打着，等这场结束再邀"); return; }
+      if (cur && cur.phase === "invited" && cur.expires > Date.now()) { err("已经有一场邀战在等回应了"); return; }
+      const online = this.state.getWebSockets().some((w) => w.readyState === 1 && w.deserializeAttachment()?.name === target);
+      if (!online) { err(target + " 不在线"); return; }
+      const b = { phase: "invited", from: att.name, to: target, expires: Date.now() + 60000, talk: [] };
+      this.saveBattle(b);
+      this.sysMessage(att.name + " 向 " + target + " 发起邀战！");
+      return;
+    }
+    if (msg.type === "battle_respond") {
+      const cur = this.battle();
+      if (!cur || cur.phase !== "invited" || cur.to !== att.name || cur.expires < Date.now()) return;
+      if (!msg.accept) {
+        this.saveBattle(null);
+        this.sysMessage(att.name + " 拒绝了 " + cur.from + " 的邀战");
+        return;
+      }
+      const sim = this.simulateBattle(cur.from, cur.to);
+      const startedAt = Date.now() + 1500;
+      const stepMs = 1100;
+      const b = { phase: "fighting", from: cur.from, to: cur.to, a: sim.a, b: sim.b,
+        events: sim.events, winner: sim.winner, startedAt, stepMs,
+        endsAt: startedAt + sim.events.length * stepMs + 30000, talk: [] };
+      this.saveBattle(b);
+      this.sysMessage("擂台开打：" + cur.from + " VS " + cur.to + "，大家来观战！");
+      return;
+    }
+    if (msg.type === "battle_talk") {
+      const cur = this.battle();
+      if (!cur || cur.phase !== "fighting") return;
+      if (att.name !== cur.from && att.name !== cur.to) return;
+      const text = clean(msg.text, 200);
+      if (!text) return;
+      cur.talk = [...(cur.talk || []), { name: att.name, text, ts: Date.now() }].slice(-50);
+      this.saveBattle(cur);
+      return;
+    }
+    if (msg.type === "battle_close") {
+      const cur = this.battle();
+      if (!cur) return;
+      if (att.admin || att.name === cur.from || att.name === cur.to) {
+        if (cur.phase === "fighting" && Date.now() < cur.startedAt + cur.events.length * cur.stepMs && !att.admin) return;
+        this.saveBattle(null);
+      }
+      return;
+    }
     if (msg.type === "poke") {
       const target = clean(msg.target, MAX_NAME);
       if (!target || target === att.name) return;

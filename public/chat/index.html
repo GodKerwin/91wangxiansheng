@@ -405,6 +405,46 @@
     #admin-bar, #announce-bar, #update-bar { margin: 8px 10px 0; }
     #log { padding: 8px 12px 16px; }
   }
+  #arena { display: none; margin: 12px 14px 0; padding: 14px 16px; border-radius: 16px;
+    background: linear-gradient(135deg, #2b2118, #3a2a1c); color: #f5e9d5; box-shadow: 0 4px 18px rgba(0,0,0,.25); }
+  #arena.open { display: block; }
+  #arena .vs { display: flex; align-items: center; gap: 12px; }
+  #arena .fighter { flex: 1; min-width: 0; }
+  #arena .fighter .fname { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #arena .fighter.right { text-align: right; }
+  #arena .bar { height: 12px; border-radius: 6px; background: rgba(255,255,255,.15); overflow: hidden; margin-top: 6px; }
+  #arena .bar i { display: block; height: 100%; transition: width .5s; }
+  #arena .hp i { background: linear-gradient(90deg,#e5484d,#ff7a72); }
+  #arena .en { height: 7px; } #arena .en i { background: linear-gradient(90deg,#f5b301,#ffd34d); }
+  #arena .fmeta { font-size: 12px; opacity: .85; margin-top: 4px; }
+  #arena .vs-badge { font-size: 20px; font-weight: 900; color: #ffd34d; flex: none; }
+  #arena-log { margin-top: 10px; max-height: 132px; overflow-y: auto; font-size: 13.5px; line-height: 1.65; }
+  #arena-log .crit { color: #ffd34d; font-weight: 700; }
+  #arena-log .ko { color: #ff9d94; font-weight: 800; font-size: 15px; }
+  #arena-talk { margin-top: 8px; font-size: 13px; }
+  #arena-talk div { margin-top: 3px; }
+  #arena-talk b { color: #ffd34d; }
+  #arena .talk-row { display: flex; gap: 8px; margin-top: 10px; }
+  #arena .talk-row input { flex: 1; border-radius: 999px; border: 1px solid rgba(255,255,255,.3);
+    background: rgba(255,255,255,.1); color: inherit; padding: 8px 14px; font-size: 14px; outline: none; }
+  #arena .talk-row button, #arena .arena-btn { border: 0; border-radius: 999px; padding: 8px 16px;
+    background: #f5b301; color: #2b2118; font-weight: 700; cursor: pointer; }
+  #arena .arena-head { display: flex; align-items: center; margin-bottom: 10px; }
+  #arena .arena-head b { color: #ffd34d; }
+  #arena .arena-head button { margin-left: auto; border: 0; background: none; color: inherit; cursor: pointer; opacity: .8; }
+  .o-duel { border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; flex: none; }
+  .o-duel:hover { border-color: #f5b301; color: #b57f00; }
+  #invite-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none;
+    align-items: center; justify-content: center; z-index: 60; }
+  #invite-modal.open { display: flex; }
+  #invite-card { background: var(--surface); color: var(--text); border-radius: 18px; padding: 24px;
+    width: min(340px, 88vw); text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+  #invite-card h3 { margin: 0 0 8px; }
+  #invite-card .row { display: flex; gap: 10px; margin-top: 16px; }
+  #invite-card button { flex: 1; border-radius: 999px; padding: 11px; border: 0; cursor: pointer; font-size: 15px; }
+  #invite-accept { background: #f5b301; color: #2b2118; font-weight: 800; }
+  #invite-decline { background: var(--surface-muted); color: var(--text); }
 </style>
 </head>
 <body>
@@ -468,6 +508,25 @@
   <span style="color:#8a6d1a">在线列表可禁言/踢人，消息悬停可删除</span>
 </div>
 <div id="update-bar">版本已更新，刷新后使用新版<button type="button" onclick="location.reload()">刷新</button></div>
+<div id="arena">
+  <div class="arena-head"><b>擂台</b><span id="arena-sub" style="margin-left:8px;opacity:.85;font-size:13px"></span><button id="arena-close" type="button">关闭</button></div>
+  <div class="vs">
+    <div class="fighter"><div class="fname" id="fa-name"></div><div class="bar hp"><i id="fa-hp" style="width:100%"></i></div><div class="bar en"><i id="fa-en" style="width:20%"></i></div><div class="fmeta" id="fa-meta"></div></div>
+    <div class="vs-badge">VS</div>
+    <div class="fighter right"><div class="fname" id="fb-name"></div><div class="bar hp"><i id="fb-hp" style="width:100%"></i></div><div class="bar en"><i id="fb-en" style="width:20%"></i></div><div class="fmeta" id="fb-meta"></div></div>
+  </div>
+  <div id="arena-log"></div>
+  <div id="arena-talk"></div>
+  <div class="talk-row" id="arena-talk-row" style="display:none">
+    <input id="arena-input" placeholder="跟对手说句话…" maxlength="200">
+    <button id="arena-send" type="button">发送</button>
+  </div>
+</div>
+<div id="invite-modal"><div id="invite-card">
+  <h3>有人向你邀战</h3>
+  <div id="invite-text"></div>
+  <div class="row"><button id="invite-decline" type="button">拒绝</button><button id="invite-accept" type="button">接受挑战</button></div>
+</div></div>
 <div id="announce-bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span id="announce-text"></span><button class="x" type="button" title="关闭">✕</button></div>
 <div id="typing"></div>
 <div id="log"></div>
@@ -951,6 +1010,69 @@
   // ---- 管理员模式 ?admin=true ----
   let isAdmin = false;
   const adminMode = new URLSearchParams(location.search).get("admin") === "true";
+
+  let battleState = null, battleTimer = null, battleShown = 0;
+  function renderBattle(b) {
+    battleState = b;
+    const arena = $("arena"), modal = $("invite-modal");
+    if (!b) { arena.classList.remove("open"); modal.classList.remove("open"); clearInterval(battleTimer); return; }
+    if (b.phase === "invited") {
+      arena.classList.remove("open");
+      if (b.to === myName() && b.expires > Date.now()) {
+        $("invite-text").textContent = b.from + " 向你发起文字对战邀战，接受吗？（60 秒内有效）";
+        modal.classList.add("open");
+      } else modal.classList.remove("open");
+      return;
+    }
+    modal.classList.remove("open");
+    arena.classList.add("open");
+    $("fa-name").textContent = b.a.name;
+    $("fb-name").textContent = b.b.name;
+    const me = myName();
+    $("arena-sub").textContent = (me === b.from || me === b.to) ? "你正在对战" : "观战中";
+    $("arena-talk-row").style.display = (me === b.from || me === b.to) ? "flex" : "none";
+    const talk = $("arena-talk"); talk.innerHTML = "";
+    for (const t of b.talk || []) {
+      const d = document.createElement("div");
+      const bold = document.createElement("b"); bold.textContent = t.name + "：";
+      d.append(bold, document.createTextNode(t.text)); talk.append(d);
+    }
+    const tick = () => {
+      const idx = Math.min(b.events.length, Math.max(0, Math.floor((Date.now() - b.startedAt) / b.stepMs) + 1));
+      if (idx === battleShown && idx > 0) return;
+      battleShown = idx;
+      const log = $("arena-log"); log.innerHTML = "";
+      let last = null;
+      for (let i = 0; i < idx; i++) {
+        const ev = b.events[i]; last = ev;
+        const d = document.createElement("div");
+        if (ev.crit) d.className = "crit";
+        if (ev.kind === "ko") d.className = "ko";
+        d.textContent = ev.text; log.append(d);
+      }
+      log.scrollTop = log.scrollHeight;
+      const sa = last?.a || { hp: 100, en: 20 }, sb = last?.b || { hp: 100, en: 20 };
+      $("fa-hp").style.width = sa.hp + "%"; $("fa-en").style.width = sa.en + "%";
+      $("fb-hp").style.width = sb.hp + "%"; $("fb-en").style.width = sb.en + "%";
+      $("fa-meta").textContent = "血 " + sa.hp + " · 怒 " + sa.en + (sa.shield ? " · 护盾" : "") + (sa.rage ? " · 狂怒" : "") + " · " + b.a.skills.join("/");
+      $("fb-meta").textContent = "血 " + sb.hp + " · 怒 " + sb.en + (sb.shield ? " · 护盾" : "") + (sb.rage ? " · 狂怒" : "") + " · " + b.b.skills.join("/");
+      if (idx >= b.events.length) clearInterval(battleTimer);
+    };
+    battleShown = 0; tick();
+    clearInterval(battleTimer);
+    battleTimer = setInterval(tick, 300);
+  }
+  $("invite-accept").onclick = () => { send({ type: "battle_respond", accept: true }); $("invite-modal").classList.remove("open"); };
+  $("invite-decline").onclick = () => { send({ type: "battle_respond", accept: false }); $("invite-modal").classList.remove("open"); };
+  $("arena-close").onclick = () => { send({ type: "battle_close" }); $("arena").classList.remove("open"); };
+  const arenaSend = () => {
+    const v = $("arena-input").value.trim();
+    if (!v) return;
+    send({ type: "battle_talk", text: v });
+    $("arena-input").value = "";
+  };
+  $("arena-send").onclick = arenaSend;
+  $("arena-input").onkeydown = (e) => { if (e.key === "Enter") arenaSend(); };
   let adminRetried = false;
   function adminLogin() {
     if (!adminMode) return;
@@ -987,7 +1109,10 @@
         if (!window.__chatVersion) window.__chatVersion = m.version;
         else if (window.__chatVersion !== m.version) $("update-bar").classList.add("open");
       }
-      if (m.type === "admin_ok") {
+      if (m.type === "battle") {
+        renderBattle(m.battle);
+      } else if (m.type === "admin_ok") {
+
         isAdmin = true;
         document.body.classList.add("admin");
         $("admin-bar").classList.add("open");
@@ -1031,7 +1156,7 @@
         }
       } else if (m.type === "history") {
         showAnnouncement(m.announcement);
-        if (m.music) { musicState = m.music; renderMusic(); }
+        if (m.music) { musicState = m.music; renderMusic(); } renderBattle(m.battle || null);
         historyCache = m.messages;
         log.innerHTML = ""; rowsById.clear(); lastRendered = null; lastDateLabel = "";
         if (!m.messages.length) addSys("还没有人说话，来发第一条吧");
@@ -1075,6 +1200,12 @@
             const me = document.createElement("span");
             me.className = "o-me"; me.textContent = "我";
             row.append(me);
+          }
+          if (n !== myName()) {
+            const duel = document.createElement("button");
+            duel.type = "button"; duel.className = "o-duel"; duel.textContent = "邀战";
+            duel.onclick = (ev) => { ev.stopPropagation(); send({ type: "battle_invite", target: n }); addSys("已向 " + n + " 发起邀战，等对方同意…"); };
+            row.append(duel);
           }
           const adm = document.createElement("span");
           adm.className = "o-admin";
