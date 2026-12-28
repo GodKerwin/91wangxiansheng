@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.58";
+const VERSION = "2026-12-28.59";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -351,6 +351,11 @@ export class ChatRoom {
 
     if (msg.type === "join") {
       let wanted = clean(msg.name, MAX_NAME);
+      const BAD_NAME_WORDS = ["涉黄", "色情", "裸聊", "约炮", "嫖娼", "卖淫", "赌博", "博彩", "毒品", "吸毒", "诈骗", "刷单", "兼职赚钱", "加微信", "加QQ", "代购", "发票"];
+      if (wanted && (textBlocked(wanted) || BAD_NAME_WORDS.some((w) => wanted.includes(w)))) {
+        ws.send(JSON.stringify({ type: "error", text: "昵称含违规词，已为你随机生成" }));
+        wanted = "";
+      }
       if (!wanted || wanted === "访客") {
         const adj = ["蓝色", "快乐", "勇敢", "安静", "闪亮", "温柔", "机智", "自由"];
         const noun = ["猫咪", "星星", "云朵", "铃铛", "竹蜻蜓", "任意门", "铜锣烧", "时光机"];
