@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.12";
+const VERSION = "2026-12-28.14";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -26,6 +26,7 @@ export class ChatRoom {
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS reactions (msg_id INTEGER NOT NULL, name TEXT NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY (msg_id, name, emoji))"
     );
+    this.sql.exec("CREATE TABLE IF NOT EXISTS music_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS announcement (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, ts INTEGER NOT NULL)");
     const cols = this.sql.exec("PRAGMA table_info(messages)").toArray().map((r) => r.name);
     if (!cols.includes("kind")) this.sql.exec("ALTER TABLE messages ADD COLUMN kind TEXT DEFAULT 'text'");
@@ -77,6 +78,38 @@ export class ChatRoom {
     );
   }
 
+  music() {
+    const rows = this.sql.exec("SELECT data FROM music_state WHERE id = 1").toArray();
+    if (!rows.length) return { current: null, queue: [], startedAt: 0, pausedAt: 0, playing: false };
+    return JSON.parse(rows[0].data);
+  }
+
+  saveMusic(m) {
+    this.sql.exec("INSERT OR REPLACE INTO music_state (id, data) VALUES (1, ?)", JSON.stringify(m));
+    if (m.current && m.playing) {
+      const endAt = m.startedAt + (m.current.duration || 0) * 1000;
+      if (endAt > Date.now()) this.state.storage.setAlarm(endAt);
+    }
+    this.broadcast({ type: "music", version: VERSION, music: m });
+  }
+
+  advanceMusic() {
+    const m = this.music();
+    m.current = m.queue.shift() || null;
+    m.startedAt = Date.now();
+    m.pausedAt = 0;
+    m.playing = !!m.current;
+    this.saveMusic(m);
+    return m;
+  }
+
+  async alarm() {
+    const m = this.music();
+    if (m.current && m.playing && Date.now() >= m.startedAt + (m.current.duration || 0) * 1000 - 500) {
+      this.advanceMusic();
+    }
+  }
+
   announcement() {
     const rows = this.sql.exec("SELECT text, ts FROM announcement WHERE id = 1").toArray();
     return rows.length && rows[0].text ? { text: rows[0].text, ts: rows[0].ts } : null;
@@ -115,7 +148,7 @@ export class ChatRoom {
     const [client, server] = Object.values(pair);
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ name: "", sentAt: [], imgAt: [] });
-    server.send(JSON.stringify({ type: "history", version: VERSION, announcement: this.announcement(), messages: this.history() }));
+    server.send(JSON.stringify({ type: "history", version: VERSION, announcement: this.announcement(), music: this.music(), messages: this.history() }));
     this.broadcastPresence();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -166,11 +199,14 @@ export class ChatRoom {
         wanted = adj[Math.floor(Math.random() * adj.length)] + noun[Math.floor(Math.random() * noun.length)] +
           Math.floor(10 + Math.random() * 90);
       }
+      const myClient = clean(msg.clientId, 40);
+      att.clientId = myClient;
       const taken = new Set(
         this.state.getWebSockets()
-          .filter((other) => other !== ws)
-          .map((other) => other.deserializeAttachment()?.name)
-          .filter(Boolean)
+          .filter((other) => other !== ws && other.readyState === 1)
+          .map((other) => other.deserializeAttachment())
+          .filter((a) => a && a.name && !(myClient && a.clientId === myClient))
+          .map((a) => a.name)
       );
       let name = wanted;
       while (taken.has(name)) {
@@ -196,6 +232,55 @@ export class ChatRoom {
       this.sql.exec("UPDATE messages SET recalled = 1, text = '', recalled_image_id = image_id, image_id = NULL, reply_name = NULL, reply_text = NULL WHERE id = ?", msgId);
       this.sql.exec("DELETE FROM reactions WHERE msg_id = ?", msgId);
       this.broadcast({ type: "recalled", msgId, name: att.name });
+      return;
+    }
+
+    if (msg.type === "music_add" && msg.song && msg.song.id) {
+      const song = {
+        id: String(msg.song.id).slice(0, 120),
+        title: clean(msg.song.title, 80) || "未知歌曲",
+        artist: clean(msg.song.artist, 80),
+        album: clean(msg.song.album, 80),
+        duration: Math.min(Math.max(Number(msg.song.duration) || 0, 0), 3600),
+        coverArt: String(msg.song.coverArt || "").slice(0, 140),
+        by: att.name,
+      };
+      const m = this.music();
+      if (!m.current) {
+        m.current = song; m.startedAt = Date.now(); m.pausedAt = 0; m.playing = true;
+      } else if (m.queue.length < 30) {
+        m.queue.push(song);
+      } else {
+        ws.send(JSON.stringify({ type: "error", text: "队列满了，等会儿再点" }));
+        return;
+      }
+      this.saveMusic(m);
+      return;
+    }
+
+    if (msg.type === "music_skip") { this.advanceMusic(); return; }
+
+    if (msg.type === "music_pause") {
+      const m = this.music();
+      if (m.current && m.playing) { m.playing = false; m.pausedAt = Date.now(); this.saveMusic(m); }
+      return;
+    }
+
+    if (msg.type === "music_resume") {
+      const m = this.music();
+      if (m.current && !m.playing) {
+        m.startedAt += Date.now() - (m.pausedAt || Date.now());
+        m.playing = true; m.pausedAt = 0; this.saveMusic(m);
+      }
+      return;
+    }
+
+    if (msg.type === "music_ended") {
+      const m = this.music();
+      if (m.current && msg.songId === m.current.id &&
+          Date.now() >= m.startedAt + (m.current.duration || 0) * 1000 - 3000) {
+        this.advanceMusic();
+      }
       return;
     }
 
@@ -295,10 +380,44 @@ export class ChatRoom {
   }
 }
 
+const MUSIC_USER = "大飞哥爱唱歌";
+async function musicProxy(request, env, url) {
+  if (!env.MUSIC_TOKEN) {
+    return Response.json({ error: "music token not configured" }, { status: 503 });
+  }
+  const kind = url.pathname.split("/").pop();
+  const endpoint = { search: "search3", stream: "stream", cover: "getCoverArt" }[kind];
+  if (!endpoint) return new Response("Not found", { status: 404 });
+  const q = new URLSearchParams({ u: MUSIC_USER, p: env.MUSIC_TOKEN, v: "1.16.1", c: "chatroom", f: "json" });
+  if (kind === "search") {
+    q.set("query", (url.searchParams.get("q") || "").slice(0, 60));
+    q.set("songCount", "12"); q.set("albumCount", "0"); q.set("artistCount", "0");
+  } else {
+    q.set("id", (url.searchParams.get("id") || "").slice(0, 140));
+    if (kind === "cover") q.set("size", "160");
+  }
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+    "Referer": "https://dl.74520.xyz/",
+  };
+  const range = request.headers.get("Range");
+  if (range) headers["Range"] = range;
+  const upstream = await fetch("https://dl.74520.xyz/rest/" + endpoint + "?" + q, { headers });
+  const out = new Headers();
+  for (const h of ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Cache-Control"]) {
+    const v = upstream.headers.get(h);
+    if (v) out.set(h, v);
+  }
+  return new Response(upstream.body, { status: upstream.status, headers: out });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const isChat = url.hostname.startsWith("chat.");
+    if ((isChat && url.pathname.startsWith("/music/")) || url.pathname.startsWith("/chat/music/")) {
+      return musicProxy(request, env, url);
+    }
 
     if ((isChat && (url.pathname === "/ws" || url.pathname === "/announce" || url.pathname.startsWith("/img/"))) ||
         url.pathname === "/chat/ws" || url.pathname === "/chat/announce" || url.pathname.startsWith("/chat/img/")) {

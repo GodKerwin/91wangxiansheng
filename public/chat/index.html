@@ -207,6 +207,44 @@
     #emoji-panel button:hover, .toolbar button:hover { background: #1d4a70; }
     #to-bottom { background: #173a58; color: #bfe6ff; }
   }
+  #player {
+    margin: 8px 12px 0; padding: 10px 12px; border-radius: 16px;
+    background: var(--card); border: 1px solid var(--line); backdrop-filter: blur(8px);
+  }
+  #player .main { display: flex; align-items: center; gap: 10px; }
+  #player img.cover { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: rgba(21,147,230,.15); flex: none; }
+  #player .info { flex: 1; min-width: 0; }
+  #player .title { font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #player .artist { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #player .pbtn {
+    flex: none; width: 38px; height: 38px; border: 0; border-radius: 50%; cursor: pointer;
+    background: linear-gradient(135deg, #37a9f2, var(--blue-dark)); color: #fff; display: grid; place-items: center;
+  }
+  #player .pbtn.ghost { background: transparent; color: var(--muted); width: 34px; height: 34px; }
+  #player .pbtn svg { width: 18px; height: 18px; }
+  #progress-wrap { height: 4px; border-radius: 2px; background: rgba(21,147,230,.15); margin-top: 9px; overflow: hidden; }
+  #progress { height: 100%; width: 0; background: linear-gradient(90deg, #37a9f2, var(--blue-dark)); border-radius: 2px; }
+  #player .tools { display: flex; gap: 7px; margin-top: 9px; }
+  #music-q {
+    flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: 8px 13px;
+    font-size: 13.5px; background: rgba(255,255,255,.7); color: var(--ink);
+  }
+  #player .tool-btn {
+    flex: none; border: 1px solid var(--line); background: rgba(255,255,255,.7); color: var(--ink);
+    border-radius: 999px; padding: 8px 13px; font-size: 13px; cursor: pointer;
+  }
+  #music-results, #music-queue { display: none; margin-top: 8px; max-height: 220px; overflow-y: auto; }
+  #music-results.open, #music-queue.open { display: block; }
+  .song-row { display: flex; align-items: center; gap: 9px; padding: 7px 6px; border-radius: 10px; font-size: 13.5px; }
+  .song-row:hover { background: rgba(21,147,230,.08); }
+  .song-row img { width: 34px; height: 34px; border-radius: 7px; object-fit: cover; background: rgba(21,147,230,.15); }
+  .song-row .s-info { flex: 1; min-width: 0; }
+  .song-row .s-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .song-row .s-artist { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .song-row button { flex: none; border: 0; border-radius: 999px; padding: 5px 12px; cursor: pointer; background: rgba(21,147,230,.12); color: var(--blue-dark); font-size: 12.5px; }
+  @media (prefers-color-scheme: dark) {
+    #music-q, #player .tool-btn { background: rgba(18,49,78,.8); }
+  }
 </style>
 </head>
 <body>
@@ -218,6 +256,27 @@
   </div>
   <span id="presence">连接中…</span>
 </header>
+<div id="player">
+  <div class="main">
+    <img class="cover" id="p-cover" alt="">
+    <div class="info">
+      <div class="title" id="p-title">一起听歌</div>
+      <div class="artist" id="p-artist">点一首歌，大家同步听</div>
+    </div>
+    <button class="pbtn ghost" id="p-mute" type="button" title="静音/取消静音"></button>
+    <button class="pbtn" id="p-toggle" type="button" title="播放/暂停"></button>
+    <button class="pbtn ghost" id="p-next" type="button" title="下一首"></button>
+  </div>
+  <div id="progress-wrap"><div id="progress"></div></div>
+  <div class="tools">
+    <input id="music-q" placeholder="搜歌名 / 歌手，点歌一起听" autocomplete="off">
+    <button class="tool-btn" id="music-search" type="button">搜索</button>
+    <button class="tool-btn" id="music-queue-btn" type="button">队列 <span id="queue-n">0</span></button>
+  </div>
+  <div id="music-results"></div>
+  <div id="music-queue"></div>
+</div>
+<audio id="audio" preload="auto"></audio>
 <div id="update-bar">版本已更新，刷新后使用新版<button type="button" onclick="location.reload()">刷新</button></div>
 <div id="announce-bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span id="announce-text"></span><button class="x" type="button" title="关闭">✕</button></div>
 <div id="typing"></div>
@@ -250,6 +309,10 @@
     localStorage.setItem("chat-name", gen);
   }
   nameInput.value = localStorage.getItem("chat-name");
+  if (!localStorage.getItem("chat-client-id")) {
+    localStorage.setItem("chat-client-id", Math.random().toString(36).slice(2) + Date.now().toString(36));
+  }
+  const CLIENT_ID = localStorage.getItem("chat-client-id");
   let ws = null, retry = 0, replyTo = null, unread = 0, typingTimer = null, lastTypingSent = 0, onlineNames = [];
   const rowsById = new Map();
   let historyCache = [];
@@ -450,8 +513,147 @@
       bar.classList.remove("open");
     };
   }
+
+  // ---- 一起听歌 ----
+  const audio = $("audio");
+  const musicBase = location.hostname.startsWith("chat.") ? "/music/" : "/chat/music/";
+  let musicState = { current: null, queue: [], startedAt: 0, pausedAt: 0, playing: false };
+  let joinedMusic = false, loadedSongId = null;
+  const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
+  const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="4.5" height="16" rx="1"/><rect x="14.5" y="4" width="4.5" height="16" rx="1"/></svg>';
+  const ICON_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 16 12 6 20 6 4" fill="currentColor" stroke="none"/><line x1="19" x2="19" y1="5" y2="19"/></svg>';
+  const ICON_VOL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
+  const ICON_MUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>';
+  $("p-next").innerHTML = ICON_NEXT;
+  $("p-mute").innerHTML = ICON_VOL;
+  $("p-toggle").innerHTML = ICON_PLAY;
+
+  function musicOffset() {
+    if (!musicState.current) return 0;
+    const end = musicState.playing ? Date.now() : (musicState.pausedAt || Date.now());
+    return Math.max(0, (end - musicState.startedAt) / 1000);
+  }
+  function renderMusic() {
+    const cur = musicState.current;
+    $("p-title").textContent = cur ? cur.title : "一起听歌";
+    $("p-artist").textContent = cur
+      ? cur.artist + (cur.by ? " · " + cur.by + " 点的" : "")
+      : "点一首歌，大家同步听";
+    $("p-cover").src = cur && cur.coverArt ? musicBase + "cover?id=" + encodeURIComponent(cur.coverArt) : "";
+    $("p-toggle").innerHTML = musicState.playing ? ICON_PAUSE : ICON_PLAY;
+    $("queue-n").textContent = musicState.queue.length;
+    const q = $("music-queue");
+    q.innerHTML = "";
+    if (!musicState.queue.length) {
+      q.innerHTML = '<div class="song-row"><div class="s-info"><div class="s-artist">队列是空的，搜一首点上吧</div></div></div>';
+    }
+    musicState.queue.forEach((song, i) => {
+      const row = document.createElement("div");
+      row.className = "song-row";
+      row.innerHTML = '<div class="s-info"><div class="s-title"></div><div class="s-artist"></div></div>';
+      row.querySelector(".s-title").textContent = (i + 1) + ". " + song.title;
+      row.querySelector(".s-artist").textContent = song.artist + (song.by ? " · " + song.by + " 点的" : "");
+      q.append(row);
+    });
+    syncAudio();
+  }
+  function syncAudio() {
+    const cur = musicState.current;
+    if (!cur) { audio.pause(); loadedSongId = null; return; }
+    if (loadedSongId !== cur.id) {
+      loadedSongId = cur.id;
+      audio.src = musicBase + "stream?id=" + encodeURIComponent(cur.id);
+      audio.addEventListener("loadedmetadata", function seekOnce() {
+        audio.removeEventListener("loadedmetadata", seekOnce);
+        try { audio.currentTime = musicOffset(); } catch {}
+      });
+    }
+    if (joinedMusic && musicState.playing && audio.paused) audio.play().catch(() => {});
+    if (!musicState.playing && !audio.paused) audio.pause();
+  }
+  setInterval(() => {
+    const cur = musicState.current;
+    if (!cur || !cur.duration) { $("progress").style.width = "0"; return; }
+    const off = musicOffset();
+    $("progress").style.width = Math.min(100, off / cur.duration * 100) + "%";
+    if (joinedMusic && musicState.playing && loadedSongId === cur.id && !audio.paused &&
+        Math.abs(audio.currentTime - off) > 2.5 && audio.readyState >= 2) {
+      try { audio.currentTime = off; } catch {}
+    }
+  }, 1000);
+  audio.addEventListener("ended", () => {
+    if (musicState.current) send({ type: "music_ended", songId: musicState.current.id });
+  });
+  audio.addEventListener("error", () => {
+    if (loadedSongId) addSys("这首歌加载失败（可能是格式不支持），可以点下一首");
+  });
+  $("p-toggle").onclick = () => {
+    if (!joinedMusic) {
+      joinedMusic = true;
+      syncAudio();
+      if (musicState.current && musicState.playing) { try { audio.currentTime = musicOffset(); } catch {} audio.play().catch(() => {}); }
+      return;
+    }
+    send({ type: musicState.playing ? "music_pause" : "music_resume" });
+  };
+  $("p-next").onclick = () => { joinedMusic = true; send({ type: "music_skip" }); };
+  $("p-mute").onclick = () => {
+    audio.muted = !audio.muted;
+    $("p-mute").innerHTML = audio.muted ? ICON_MUTE : ICON_VOL;
+  };
+  $("music-queue-btn").onclick = () => {
+    $("music-queue").classList.toggle("open");
+    $("music-results").classList.remove("open");
+  };
+  async function searchMusic() {
+    const q = $("music-q").value.trim();
+    if (!q) return;
+    const box = $("music-results");
+    box.classList.add("open");
+    box.innerHTML = '<div class="song-row"><div class="s-info"><div class="s-artist">搜索中…</div></div></div>';
+    try {
+      const resp = await fetch(musicBase + "search?q=" + encodeURIComponent(q));
+      if (resp.status === 503) {
+        box.innerHTML = '<div class="song-row"><div class="s-info"><div class="s-artist">音乐服务还没配置好，等房主设置</div></div></div>';
+        return;
+      }
+      const data = await resp.json();
+      const songs = data?.["subsonic-response"]?.searchResult3?.song || [];
+      box.innerHTML = "";
+      if (!songs.length) {
+        box.innerHTML = '<div class="song-row"><div class="s-info"><div class="s-artist">没搜到，换个关键词试试</div></div></div>';
+        return;
+      }
+      for (const song of songs) {
+        const row = document.createElement("div");
+        row.className = "song-row";
+        const img = document.createElement("img");
+        img.alt = "";
+        if (song.coverArt) img.src = musicBase + "cover?id=" + encodeURIComponent(song.coverArt);
+        const info = document.createElement("div");
+        info.className = "s-info";
+        info.innerHTML = '<div class="s-title"></div><div class="s-artist"></div>';
+        info.querySelector(".s-title").textContent = song.title;
+        info.querySelector(".s-artist").textContent = song.artist + " · " + song.album;
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.textContent = "点歌";
+        btn.onclick = () => {
+          joinedMusic = true;
+          send({ type: "music_add", song: { id: song.id, title: song.title, artist: song.artist, album: song.album, duration: song.duration, coverArt: song.coverArt } });
+          box.classList.remove("open");
+        };
+        row.append(img, info, btn);
+        box.append(row);
+      }
+    } catch {
+      box.innerHTML = '<div class="song-row"><div class="s-info"><div class="s-artist">搜索失败，稍后再试</div></div></div>';
+    }
+  }
+  $("music-search").onclick = searchMusic;
+  $("music-q").addEventListener("keydown", (ev) => { if (ev.key === "Enter") searchMusic(); });
+
   function send(obj) {
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ name: myName(), ...obj }));
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ name: myName(), clientId: CLIENT_ID, ...obj }));
   }
   function connect() {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -476,6 +678,7 @@
         }
       } else if (m.type === "history") {
         showAnnouncement(m.announcement);
+        if (m.music) { musicState = m.music; renderMusic(); }
         historyCache = m.messages;
         log.innerHTML = ""; rowsById.clear(); lastRendered = null; lastDateLabel = "";
         if (!m.messages.length) addSys("还没有人说话，来发第一条吧");
