@@ -909,6 +909,11 @@
   @keyframes giftHero { 0%{transform:translate(-50%,-50%) scale(0) rotate(-18deg);opacity:0} 22%{transform:translate(-50%,-50%) scale(1.18) rotate(4deg);opacity:1} 38%{transform:translate(-50%,-54%) scale(1)} 62%{transform:translate(-50%,-48%) scale(1.06)} 100%{transform:translate(-50%,-78%) scale(.92);opacity:0} }
   .gift-ring { position:fixed; left:50%; top:42%; width:180px; height:180px; margin:-90px 0 0 -90px; border-radius:50%; z-index:119; pointer-events:none; background:radial-gradient(circle,rgba(255,211,77,.55),rgba(255,77,109,.22) 55%,transparent 70%); animation:giftRing 2.2s ease-out forwards; }
   @keyframes giftRing { 0%{transform:scale(.4);opacity:0} 25%{opacity:1} 100%{transform:scale(3.4);opacity:0} }
+
+  .gift-hero.rocket { animation:giftRocket 2.2s cubic-bezier(.3,.7,.4,1) forwards; }
+  @keyframes giftRocket { 0%{transform:translate(-50%,60vh) scale(.7);opacity:0} 12%{opacity:1} 55%{transform:translate(-50%,-50%) scale(1.25)} 78%{transform:translate(-50%,-62%) scale(1.15)} 100%{transform:translate(-50%,-130vh) scale(1);opacity:0} }
+  .gift-hero.car { animation:giftCar 2.4s cubic-bezier(.2,.8,.3,1) forwards; }
+  @keyframes giftCar { 0%{transform:translate(-130vw,-50%) scale(1.1);opacity:0} 18%{opacity:1} 45%{transform:translate(-50%,-50%) scale(1.25)} 70%{transform:translate(-42%,-50%) scale(1.2)} 100%{transform:translate(130vw,-50%) scale(1.1);opacity:0} }
 </style>
 </head>
 <body>
@@ -2296,7 +2301,7 @@
     document.body.append(banner);
     setTimeout(() => banner.remove(), 3200);
     giftCanvas(icons[m.gift], m.gift);
-    const hero = document.createElement("div"); hero.className = "gift-hero"; hero.textContent = icons[m.gift];
+    const hero = document.createElement("div"); hero.className = "gift-hero" + (m.gift === "rocket" ? " rocket" : m.gift === "car" ? " car" : ""); hero.textContent = icons[m.gift];
     const ring = document.createElement("div"); ring.className = "gift-ring";
     document.body.append(ring, hero);
     setTimeout(() => { hero.remove(); ring.remove(); }, 2600);
@@ -2335,7 +2340,7 @@
         if (p.y > -80) alive = true;
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.translate(p.x, p.y); if (!p.spark) ctx.rotate(p.rot * 0.35);
         ctx.font = p.size + "px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(p.spark ? "✨" : icon, 0, 0);
         ctx.restore();
