@@ -90,7 +90,7 @@
     box-shadow: 0 6px 20px rgba(20,49,74,.18);
   }
   .row.mine .toolbar { left: auto; right: 0; }
-  .row:hover .toolbar, .row.show .toolbar { display: flex; }
+  .row.show .toolbar { display: flex; }
   @media (prefers-color-scheme: dark) { .toolbar { background: #173a58; } }
   .toolbar button {
     border: 0; background: none; cursor: pointer; font-size: 14px; line-height: 1;
@@ -399,6 +399,9 @@
     if (!document.hidden) { unread = 0; document.title = "聊天室 · 91wangjian"; }
   });
   lightbox.onclick = () => lightbox.classList.remove("open");
+  document.addEventListener("click", (ev) => {
+    if (!ev.target.closest(".row")) document.querySelectorAll(".row.show").forEach((r) => r.classList.remove("show"));
+  });
   $("to-bottom").onclick = () => { log.scrollTop = log.scrollHeight; $("to-bottom").classList.remove("open"); };
   log.addEventListener("scroll", () => {
     if (log.scrollHeight - log.scrollTop - log.clientHeight < 120) $("to-bottom").classList.remove("open");
