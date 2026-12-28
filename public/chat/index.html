@@ -927,6 +927,12 @@
   .gift-hero { z-index:121; }
 
   .gift-hero { filter:drop-shadow(0 16px 30px rgba(20,49,74,.35)); }
+
+  .gift-hero svg { width:min(340px,72vw); height:min(340px,72vw); }
+  .gift-scene { position:fixed; inset:0; z-index:117; pointer-events:none; background:radial-gradient(circle at 50% 42%,rgba(255,211,77,.28),rgba(21,147,230,.10) 42%,transparent 68%); animation:giftScene 2.6s ease-out forwards; }
+  @keyframes giftScene { 0%{opacity:0} 18%{opacity:1} 78%{opacity:1} 100%{opacity:0} }
+  .gift-star { position:fixed; z-index:118; pointer-events:none; color:#ffd34d; text-shadow:0 0 12px #ffb703; animation:giftStar 2.2s ease-out forwards; }
+  @keyframes giftStar { 0%{transform:translateY(30px) scale(.4) rotate(0);opacity:0} 25%{opacity:1} 100%{transform:translateY(-150px) scale(1.25) rotate(160deg);opacity:0} }
 </style>
 </head>
 <body>
@@ -2325,7 +2331,10 @@
     giftCanvas(icons[m.gift], m.gift);
     const hero = document.createElement("div"); hero.className = "gift-hero" + (m.gift === "rocket" ? " rocket" : m.gift === "car" ? " car" : ""); hero.innerHTML = GIFT_SVG[m.gift];
     const ring = document.createElement("div"); ring.className = "gift-ring";
-    document.body.append(hero);
+    const scene = document.createElement("div"); scene.className = "gift-scene";
+    document.body.append(scene, hero);
+    for (let i = 0; i < 26; i++) { const st = document.createElement("div"); st.className = "gift-star"; st.textContent = "✦"; st.style.left = (8 + Math.random() * 84) + "vw"; st.style.top = (18 + Math.random() * 62) + "vh"; st.style.fontSize = (12 + Math.random() * 22) + "px"; st.style.animationDelay = (Math.random() * .5) + "s"; document.body.append(st); setTimeout(() => st.remove(), 2900); }
+    setTimeout(() => scene.remove(), 2700);
     setTimeout(() => { hero.remove(); ring.remove(); }, 2600);
     setTimeout(nextGift, 1400);
   }
