@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.110";
+const VERSION = "2026-12-28.111";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -449,6 +449,13 @@ export class ChatRoom {
           this.sql.exec("UPDATE messages SET recalled = 1, deleted_by = '管理员', text = '', recalled_image_id = image_id, image_id = NULL, reply_name = NULL, reply_text = NULL WHERE id = ?", msgId);
           this.sql.exec("DELETE FROM reactions WHERE msg_id = ?", msgId);
           this.broadcast({ type: "recalled", msgId, name: "管理员", deleted: true });
+        }
+      } else if (msg.action === "hard_delete") {
+        const ids = (msg.ids || []).map(Number).filter(Number.isInteger);
+        for (const mid of ids) {
+          this.sql.exec("DELETE FROM messages WHERE id = ?", mid);
+          this.sql.exec("DELETE FROM reactions WHERE msg_id = ?", mid);
+          this.broadcast({ type: "recalled", msgId: mid, name: "管理员", deleted: true, hard: true });
         }
       } else if (msg.action === "clear_music") {
         this.saveMusic({ current: null, queue: [], startedAt: 0, pausedAt: 0, playing: false, skipVotes: [] });
