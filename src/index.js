@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.81";
+const VERSION = "2026-12-28.82";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -48,11 +48,13 @@ export class ChatRoom {
     if (!cols.includes("deleted_by")) this.sql.exec("ALTER TABLE messages ADD COLUMN deleted_by TEXT");
   }
 
-  history() {
+  history(limit = 20, beforeId = 0) {
     const rows = this.sql
       .exec(
-        "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by FROM messages ORDER BY id DESC LIMIT ?",
-        HISTORY_LIMIT
+        beforeId
+          ? "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by FROM messages WHERE id < ? ORDER BY id DESC LIMIT ?"
+          : "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by FROM messages ORDER BY id DESC LIMIT ?",
+        ...(beforeId ? [beforeId, limit] : [limit])
       )
       .toArray()
       .reverse();
@@ -790,6 +792,12 @@ export class ChatRoom {
       ws.send(JSON.stringify({ type: "feedback_list", rows }));
       return;
     }
+    if (msg.type === "history_more") {
+      const before = Number(msg.before) || 0;
+      const messages = this.history(30, before);
+      ws.send(JSON.stringify({ type: "history_more", messages, done: messages.length < 30 }));
+      return;
+    }
     if (msg.type === "battle_list") {
       const rows = this.sql.exec("SELECT id, a, b, winner, ts FROM battles ORDER BY id DESC LIMIT 30").toArray();
       ws.send(JSON.stringify({ type: "battle_list", rows }));
@@ -980,6 +988,10 @@ export default {
         url.pathname === "/chat/ws" || (url.pathname === "/chat/announce" || url.pathname === "/chat/cleanup") || url.pathname.startsWith("/chat/img/")) {
       const id = env.CHAT_ROOM.idFromName("main");
       return env.CHAT_ROOM.get(id).fetch(request);
+    }
+    if (isChat && url.pathname === "/sw.js") {
+      url.pathname = "/chat/sw.js";
+      return env.ASSETS.fetch(new Request(url, request));
     }
     if (isChat && (url.pathname === "/" || url.pathname === "/index.html")) {
       url.pathname = "/chat/";

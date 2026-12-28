@@ -2125,6 +2125,33 @@
       list.append(row);
     }
   }
+
+  let oldestId = 0, historyDone = false, loadingMore = false;
+  log.addEventListener("scroll", () => {
+    if (log.scrollTop < 80 && !historyDone && !loadingMore && oldestId) {
+      loadingMore = true;
+      send({ type: "history_more", before: oldestId });
+    }
+  });
+  function prependHistory(messages) {
+    loadingMore = false;
+    if (!messages.length) { historyDone = true; return; }
+    const prevH = log.scrollHeight, prevTop = log.scrollTop;
+    const frag = document.createDocumentFragment();
+    const keep = log.firstChild;
+    // 临时渲染到片段：借 addMsg 逻辑逐条构建后前插
+    const tmp = document.createElement("div");
+    const realLog = log;
+    messages.forEach((x) => {
+      addMsg(x, false);
+      const el = rowsById.get(x.id) || log.lastElementChild;
+      if (el) tmp.append(el);
+    });
+    while (tmp.firstChild) frag.append(tmp.firstChild);
+    log.insertBefore(frag, keep);
+    oldestId = messages[0].id;
+    log.scrollTop = prevTop + (log.scrollHeight - prevH);
+  }
   let adminRetried = false;
   function adminLogin() {
     if (!adminMode) return;
@@ -2161,7 +2188,10 @@
         if (!window.__chatVersion) window.__chatVersion = m.version;
         else if (window.__chatVersion !== m.version) $("update-bar").classList.add("open");
       }
-      if (m.type === "battle_list") {
+      if (m.type === "history_more") {
+        historyDone = !!m.done;
+        prependHistory(m.messages || []);
+      } else if (m.type === "battle_list") {
         renderBattleHistory(m.rows || []);
       } else if (m.type === "feedback_ok") {
         addSys("反馈已提交，谢谢！房主会看的");
@@ -2225,7 +2255,10 @@
         log.innerHTML = ""; rowsById.clear(); lastRendered = null; lastDateLabel = "";
         if (!m.messages.length) addSys("还没有人说话，来发第一条吧");
         m.messages.forEach((x) => addMsg(x, false));
-        log.scrollTop = log.scrollHeight;
+        oldestId = m.messages.length ? m.messages[0].id : 0;
+        historyDone = m.messages.length < 20;
+        requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
+        setTimeout(() => { log.scrollTop = log.scrollHeight; }, 120);
       } else if (m.type === "msg") {
         historyCache.push(m);
         addMsg(m);
@@ -2443,6 +2476,9 @@
     ev.preventDefault(); document.body.classList.remove("dragging");
     confirmImage(ev.dataTransfer.files[0]);
   });
+</script>
+<script>
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 </script>
 </body>
 </html>
