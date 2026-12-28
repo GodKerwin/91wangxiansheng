@@ -357,7 +357,7 @@
       <div class="title" id="p-title">一起听歌</div>
       <div class="artist" id="p-artist">点一首歌，大家同步听</div>
     </div>
-    <button class="pbtn ghost" id="p-mute" type="button" title="静音/取消静音"></button>
+    <button class="tool-btn" id="p-mute" type="button" title="只关你自己的声音，不影响别人"></button>
     <button class="pbtn" id="p-toggle" type="button" title="播放/暂停"></button>
     <button class="pbtn ghost" id="p-next" type="button" title="下一首"></button>
   </div>
@@ -666,7 +666,10 @@
   const ICON_VOL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
   const ICON_MUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>';
   $("p-next").innerHTML = ICON_NEXT;
-  $("p-mute").innerHTML = ICON_VOL;
+  $("p-mute").innerHTML = ICON_VOL + "<span>静音</span>";
+  $("p-mute").style.display = "inline-flex";
+  $("p-mute").style.alignItems = "center";
+  $("p-mute").style.gap = "4px";
   $("p-toggle").innerHTML = ICON_PLAY;
 
   function musicOffset() {
@@ -740,7 +743,7 @@
   $("p-next").onclick = () => { joinedMusic = true; send({ type: "music_skip" }); };
   $("p-mute").onclick = () => {
     audio.muted = !audio.muted;
-    $("p-mute").innerHTML = audio.muted ? ICON_MUTE : ICON_VOL;
+    $("p-mute").innerHTML = (audio.muted ? ICON_MUTE : ICON_VOL) + "<span>" + (audio.muted ? "已静音" : "静音") + "</span>";
   };
   $("music-queue-btn").onclick = () => {
     $("music-queue").classList.toggle("open");
