@@ -85,10 +85,13 @@
   .actions { display: flex; gap: 4px; margin-top: 4px; align-items: center; flex-wrap: wrap; }
   .actions:empty { display: none; margin: 0; }
   .toolbar {
-    display: none; gap: 1px; align-items: center; margin-top: 3px; padding: 0 2px;
+    display: none; gap: 1px; align-items: center; position: absolute; top: -30px; left: 0; z-index: 6;
+    background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px 7px;
+    box-shadow: 0 6px 20px rgba(20,49,74,.18);
   }
+  .row.mine .toolbar { left: auto; right: 0; }
   .row:hover .toolbar, .row.show .toolbar { display: flex; }
-  .row.mine .toolbar { flex-direction: row-reverse; }
+  @media (prefers-color-scheme: dark) { .toolbar { background: #173a58; } }
   .toolbar button {
     border: 0; background: none; cursor: pointer; font-size: 14px; line-height: 1;
     padding: 3px 3px; border-radius: 999px; color: var(--muted); display: grid; place-items: center;
