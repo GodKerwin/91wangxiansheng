@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.36";
+const VERSION = "2026-12-28.37";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -39,12 +39,13 @@ export class ChatRoom {
     if (!cols.includes("reply_text")) this.sql.exec("ALTER TABLE messages ADD COLUMN reply_text TEXT");
     if (!cols.includes("recalled")) this.sql.exec("ALTER TABLE messages ADD COLUMN recalled INTEGER DEFAULT 0");
     if (!cols.includes("recalled_image_id")) this.sql.exec("ALTER TABLE messages ADD COLUMN recalled_image_id INTEGER");
+    if (!cols.includes("deleted_by")) this.sql.exec("ALTER TABLE messages ADD COLUMN deleted_by TEXT");
   }
 
   history() {
     const rows = this.sql
       .exec(
-        "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled FROM messages ORDER BY id DESC LIMIT ?",
+        "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by FROM messages ORDER BY id DESC LIMIT ?",
         HISTORY_LIMIT
       )
       .toArray()
@@ -61,7 +62,7 @@ export class ChatRoom {
       name: r.name,
       text: r.text,
       ts: r.ts,
-      kind: r.recalled ? "recalled" : (r.kind || "text"),
+      kind: r.deleted_by ? "deleted" : (r.recalled ? "recalled" : (r.kind || "text")),
       imageId: r.image_id || null,
       reply: r.reply_name ? { name: r.reply_name, text: r.reply_text } : null,
       reactions: byMsg[r.id] || {},
@@ -419,9 +420,9 @@ export class ChatRoom {
       } else if (msg.action === "delete_msg") {
         const msgId = Number(msg.msgId);
         if (Number.isInteger(msgId)) {
-          this.sql.exec("UPDATE messages SET recalled = 1, text = '', image_id = NULL, reply_name = NULL, reply_text = NULL WHERE id = ?", msgId);
+          this.sql.exec("UPDATE messages SET recalled = 1, deleted_by = '管理员', text = '', recalled_image_id = image_id, image_id = NULL, reply_name = NULL, reply_text = NULL WHERE id = ?", msgId);
           this.sql.exec("DELETE FROM reactions WHERE msg_id = ?", msgId);
-          this.broadcast({ type: "recalled", msgId, name: "系统" });
+          this.broadcast({ type: "recalled", msgId, name: "管理员", deleted: true });
         }
       } else if (msg.action === "clear_music") {
         this.saveMusic({ current: null, queue: [], startedAt: 0, pausedAt: 0, playing: false, skipVotes: [] });

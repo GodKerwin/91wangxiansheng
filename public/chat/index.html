@@ -672,10 +672,11 @@
       if (scroll) log.scrollTop = log.scrollHeight;
       return;
     }
-    if (m.kind === "recalled") {
+    if (m.kind === "recalled" || m.kind === "deleted") {
       const el = document.createElement("div");
       el.className = "sys";
-      el.textContent = (m.name === myName() ? "你" : m.name) + " 撤回了一条消息";
+      el.textContent = m.kind === "deleted" ? "管理员删除了一条消息"
+        : (m.name === myName() ? "你" : m.name) + " 撤回了一条消息";
       log.append(el);
       if (m.id) rowsById.set(m.id, { row: el, m });
       if (scroll) log.scrollTop = log.scrollHeight;
@@ -1262,9 +1263,10 @@
         if (rec) {
           const el = document.createElement("div");
           el.className = "sys";
-          el.textContent = (m.name === myName() ? "你" : m.name) + " 撤回了一条消息";
+          el.textContent = m.deleted ? "管理员删除了一条消息"
+            : (m.name === myName() ? "你" : m.name) + " 撤回了一条消息";
           rec.row.replaceWith(el);
-          rowsById.set(m.msgId, { row: el, m: { ...rec.m, kind: "recalled" } });
+          rowsById.set(m.msgId, { row: el, m: { ...rec.m, kind: m.deleted ? "deleted" : "recalled" } });
         }
       } else if (m.type === "reactions") {
         const rec = rowsById.get(m.msgId);
