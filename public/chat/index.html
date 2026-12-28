@@ -587,6 +587,7 @@
   #composer:focus-within { box-shadow:0 0 0 2px var(--blue); }
   .side-row .avatar { transition: transform .15s; }
   .side-row:hover .avatar { transform: scale(1.12); }
+  .pc-admin-title { font-size:12px; color:#b3261e; margin:14px 0 8px; font-weight:600; }
 </style>
 </head>
 <body>
@@ -651,6 +652,14 @@
     <button type="button" id="pc-poke">戳一戳</button>
     <button type="button" class="ghost" id="pc-at">@ 他</button>
   </div>
+  <div id="pc-admin" style="display:none">
+    <div class="pc-admin-title">管理员操作</div>
+    <div class="p-actions">
+      <button type="button" id="pc-mute">禁言</button>
+      <button type="button" class="ghost" id="pc-unmute">解禁</button>
+      <button type="button" id="pc-kick" style="background:#d33;color:#fff">踢出</button>
+    </div>
+  </div>
 </div>
 <div id="admin-bar">
   <b>管理员</b>
@@ -658,7 +667,7 @@
   <button type="button" id="adm-skip">切歌</button>
   <button type="button" id="adm-pause">暂停/继续</button>
   <button type="button" id="adm-announce">发公告</button>
-  <span style="color:#8a6d1a">在线列表可禁言/踢人，消息悬停可删除</span>
+  <span style="color:#8a6d1a">点用户头像打开资料卡可禁言/踢人，消息悬停可删除</span>
 </div>
 <div id="update-bar">版本已更新，刷新后使用新版<button type="button" onclick="location.reload()">刷新</button></div>
 <div id="arena">
@@ -1212,6 +1221,7 @@
     $("pc-status").textContent = "加载中…";
     $("pc-msgs").textContent = "-"; $("pc-imgs").textContent = "-"; $("pc-songs-n").textContent = "-";
     $("pc-songs").textContent = "";
+    $("pc-admin").style.display = (typeof isAdmin !== "undefined" && isAdmin && name !== myName()) ? "block" : "none";
     $("profile-card").classList.add("open");
     $("profile-mask").classList.add("open");
     send({ type: "profile", target: name });
@@ -1230,6 +1240,17 @@
   });
   $("pc-poke").onclick = () => {
     if (profileTarget && profileTarget !== myName()) send({ type: "poke", target: profileTarget });
+    closeProfile();
+  };
+  $("pc-mute").onclick = () => {
+    if (!profileTarget) return;
+    const mins = prompt("禁言 " + profileTarget + " 多少分钟？", "10");
+    if (mins) adminAction("mute", { target: profileTarget, minutes: Number(mins) });
+    closeProfile();
+  };
+  $("pc-unmute").onclick = () => { if (profileTarget) adminAction("unmute", { target: profileTarget }); closeProfile(); };
+  $("pc-kick").onclick = () => {
+    if (profileTarget && confirm("把 " + profileTarget + " 移出聊天室？")) adminAction("kick", { target: profileTarget });
     closeProfile();
   };
   $("pc-at").onclick = () => {
@@ -1603,26 +1624,6 @@
             duel.onclick = (ev) => { ev.stopPropagation(); send({ type: "battle_invite", target: n }); addSys("已向 " + n + " 发起邀战，等对方同意…"); };
             row.append(duel);
           }
-          const adm = document.createElement("span");
-          adm.className = "o-admin";
-          const muteBtn = document.createElement("button");
-          muteBtn.type = "button"; muteBtn.textContent = "禁言";
-          muteBtn.onclick = (ev) => {
-            ev.stopPropagation();
-            const mins = prompt("禁言 " + n + " 多少分钟？", "10");
-            if (mins) adminAction("mute", { target: n, minutes: Number(mins) });
-          };
-          const unmuteBtn = document.createElement("button");
-          unmuteBtn.type = "button"; unmuteBtn.textContent = "解禁";
-          unmuteBtn.onclick = (ev) => { ev.stopPropagation(); adminAction("unmute", { target: n }); };
-          const kickBtn = document.createElement("button");
-          kickBtn.type = "button"; kickBtn.textContent = "踢";
-          kickBtn.onclick = (ev) => {
-            ev.stopPropagation();
-            if (confirm("把 " + n + " 移出聊天室？")) adminAction("kick", { target: n });
-          };
-          adm.append(muteBtn, unmuteBtn, kickBtn);
-          row.append(adm);
           row.onclick = () => { openProfile(n); $("sidebar").classList.remove("open"); };
           row.ondblclick = () => { if (n !== myName()) send({ type: "poke", target: n }); };
           list.append(row);
