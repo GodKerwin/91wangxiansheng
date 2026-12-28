@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.6";
+const VERSION = "2026-12-28.7";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -159,8 +159,26 @@ export class ChatRoom {
     if (!att.name) att.name = clean(msg.name, MAX_NAME) || "访客";
 
     if (msg.type === "join") {
-      att.name = clean(msg.name, MAX_NAME) || "访客";
+      let wanted = clean(msg.name, MAX_NAME);
+      if (!wanted || wanted === "访客") {
+        const adj = ["蓝色", "快乐", "勇敢", "安静", "闪亮", "温柔", "机智", "自由"];
+        const noun = ["猫咪", "星星", "云朵", "铃铛", "竹蜻蜓", "任意门", "铜锣烧", "时光机"];
+        wanted = adj[Math.floor(Math.random() * adj.length)] + noun[Math.floor(Math.random() * noun.length)] +
+          Math.floor(10 + Math.random() * 90);
+      }
+      const taken = new Set(
+        this.state.getWebSockets()
+          .filter((other) => other !== ws)
+          .map((other) => other.deserializeAttachment()?.name)
+          .filter(Boolean)
+      );
+      let name = wanted;
+      while (taken.has(name)) {
+        name = wanted.slice(0, MAX_NAME - 3) + Math.floor(10 + Math.random() * 90);
+      }
+      att.name = name;
       ws.serializeAttachment(att);
+      ws.send(JSON.stringify({ type: "you", name }));
       this.broadcastPresence();
       return;
     }

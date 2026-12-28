@@ -189,9 +189,17 @@
   const emojiPanel = $("emoji-panel"), replyBar = $("reply-bar"), lightbox = $("lightbox");
   const imgBase = location.hostname.startsWith("chat.") ? "/img/" : "/chat/img/";
 
-  nameInput.value = localStorage.getItem("chat-name") || "";
+  if (!localStorage.getItem("chat-name")) {
+    const adj = ["蓝色", "快乐", "勇敢", "安静", "闪亮", "温柔", "机智", "自由"];
+    const noun = ["猫咪", "星星", "云朵", "铃铛", "竹蜻蜓", "任意门", "铜锣烧", "时光机"];
+    const gen = adj[Math.floor(Math.random() * adj.length)] + noun[Math.floor(Math.random() * noun.length)] +
+      Math.floor(10 + Math.random() * 90);
+    localStorage.setItem("chat-name", gen);
+  }
+  nameInput.value = localStorage.getItem("chat-name");
   let ws = null, retry = 0, replyTo = null, unread = 0, typingTimer = null, lastTypingSent = 0;
   const rowsById = new Map();
+  let historyCache = [];
 
   const myName = () => nameInput.value.trim() || "访客";
   const EMOJIS = "😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😴 😭 😡 👍 👎 👏 🙏 💪 🔥 🎉 ❤️ 💙 ⭐ 🌈 🍰 🍜 🍺 ☕ 🐱 🐶 🐼 🚀 💡 ✅ ❌ ❓ 💯 👀 🤝 🫡 🥳 😴 🤯 🫠".split(" ");
@@ -366,13 +374,23 @@
       }
       if (m.type === "announcement") {
         showAnnouncement(m.announcement);
+      } else if (m.type === "you") {
+        if (m.name !== nameInput.value.trim()) {
+          nameInput.value = m.name;
+          localStorage.setItem("chat-name", m.name);
+          log.innerHTML = ""; rowsById.clear();
+          historyCache.forEach((x) => addMsg(x, false));
+          log.scrollTop = log.scrollHeight;
+        }
       } else if (m.type === "history") {
         showAnnouncement(m.announcement);
+        historyCache = m.messages;
         log.innerHTML = ""; rowsById.clear();
         if (!m.messages.length) addSys("还没有人说话，来发第一条吧");
         m.messages.forEach((x) => addMsg(x, false));
         log.scrollTop = log.scrollHeight;
       } else if (m.type === "msg") {
+        historyCache.push(m);
         addMsg(m);
       } else if (m.type === "recalled") {
         const rec = rowsById.get(m.msgId);
