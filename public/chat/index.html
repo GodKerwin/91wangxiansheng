@@ -768,7 +768,35 @@
         if (!window.__chatVersion) window.__chatVersion = m.version;
         else if (window.__chatVersion !== m.version) $("update-bar").classList.add("open");
       }
-      if (m.type === "announcement") {
+      if (m.type === "music") {
+        musicState = m.music;
+        renderMusic();
+      } else if (m.type === "poke") {
+        if (m.to === myName()) {
+          document.body.classList.remove("shaking");
+          void document.body.offsetWidth;
+          document.body.classList.add("shaking");
+          addSys(m.from + " 戳了你一下");
+          if (document.hidden) document.title = "有人戳你 · 聊天室";
+        } else if (m.from === myName()) {
+          addSys("你戳了 " + m.to + " 一下");
+        } else {
+          addSys(m.from + " 戳了 " + m.to + " 一下");
+        }
+      } else if (m.type === "profile") {
+        if (m.name === profileTarget) {
+          $("pc-status").innerHTML = m.online
+            ? '<span class="on">● 在线</span>'
+            : "离线" + (m.lastSeen ? " · 上次发言 " + new Date(m.lastSeen).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+          $("pc-msgs").textContent = m.msgCount;
+          $("pc-imgs").textContent = m.imageCount;
+          $("pc-songs-n").textContent = m.songs.length ? m.songs.length + "+" : "0";
+          $("pc-songs").textContent = m.songs.length
+            ? "最近点过：" + m.songs.map((t) => "《" + t + "》").join(" ")
+            : "还没点过歌";
+          if (m.firstSeen) $("pc-songs").textContent += " · 首次发言 " + new Date(m.firstSeen).toLocaleDateString("zh-CN");
+        }
+      } else if (m.type === "announcement") {
         showAnnouncement(m.announcement);
       } else if (m.type === "you") {
         if (m.name !== nameInput.value.trim()) {
