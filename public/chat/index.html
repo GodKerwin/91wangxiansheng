@@ -520,6 +520,15 @@
     15% { opacity: 1; }
     100% { transform: translateY(-150px) scale(1.25) rotate(12deg); opacity: 0; }
   }
+  #sidebar { position: relative; }
+  #side-arrow { position: absolute; left: -14px; top: 50%; transform: translateY(-50%);
+    width: 26px; height: 56px; border-radius: 8px 0 0 8px; border: 1px solid var(--line);
+    border-right: 0; background: #ffffff; color: var(--muted); cursor: pointer;
+    font-size: 18px; z-index: 5; box-shadow: -2px 0 8px rgba(0,0,0,.08); }
+  #side-arrow:hover { color: var(--blue-dark); }
+  body.side-collapsed #side-arrow { left: auto; right: 0; border-radius: 8px 0 0 8px; }
+  @media (max-width: 820px) { #side-arrow { display: none; } }
+  @media (prefers-color-scheme: dark) { #side-arrow { background: #16304a; } }
 </style>
 </head>
 <body>
@@ -533,7 +542,6 @@
   </div>
   <span id="presence">连接中…</span>
   <button id="help-btn" type="button">功能导览</button>
-  <button id="side-toggle" type="button" title="收起/展开在线用户">在线</button>
 </header>
 <div id="player">
   <div class="main">
@@ -632,6 +640,7 @@
 </form>
 </div>
 <aside id="sidebar">
+  <button id="side-arrow" type="button" title="收起在线用户">›</button>
   <h2>在线用户</h2>
   <div class="side-sub" id="side-count">连接中…</div>
   <div id="online-list"></div>
@@ -681,7 +690,29 @@
     b.onclick = () => { textInput.value += e; textInput.focus(); autoGrow(); };
     emojiPanel.append(b);
   }
-  $("emoji-btn").onclick = () => emojiPanel.classList.toggle("open");
+  $("emoji-btn").onclick = (ev) => { ev.stopPropagation(); emojiPanel.classList.toggle("open"); };
+  document.addEventListener("click", (ev) => {
+    if (emojiPanel.classList.contains("open") && !emojiPanel.contains(ev.target)) {
+      emojiPanel.classList.remove("open");
+    }
+    const results = $("music-results"), queue = $("music-queue");
+    if (results?.classList.contains("open") && !results.contains(ev.target) &&
+        ev.target.id !== "music-search" && ev.target.id !== "music-q") {
+      results.classList.remove("open");
+    }
+    if (queue?.classList.contains("open") && !queue.contains(ev.target) &&
+        ev.target.id !== "music-queue-btn" && !ev.target.closest?.("#music-queue-btn")) {
+      queue.classList.remove("open");
+    }
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      emojiPanel.classList.remove("open");
+      $("music-results")?.classList.remove("open");
+      $("music-queue")?.classList.remove("open");
+      $("help-modal").classList.remove("open");
+    }
+  });
 
   function avatarColor(name) {
     let h = 0;
@@ -1283,10 +1314,17 @@
   const applySide = () => {
     const collapsed = localStorage.getItem("chat-side-collapsed") === "1";
     document.body.classList.toggle("side-collapsed", collapsed);
-    $("side-toggle").textContent = collapsed ? "展开在线" : "收起在线";
+    const arrow = $("side-arrow");
+    arrow.textContent = collapsed ? "‹" : "›";
+    arrow.title = collapsed ? "展开在线用户" : "收起在线用户";
+    // 收起时把箭头钉在屏幕右边缘，方便再展开
+    if (collapsed) {
+      arrow.style.position = "fixed"; arrow.style.right = "0"; arrow.style.left = "auto";
+    } else {
+      arrow.style.position = "absolute"; arrow.style.right = ""; arrow.style.left = "-14px";
+    }
   };
-  $("side-toggle").onclick = () => {
-    if (window.innerWidth <= 820) { $("sidebar").classList.toggle("open"); return; }
+  $("side-arrow").onclick = () => {
     localStorage.setItem("chat-side-collapsed",
       localStorage.getItem("chat-side-collapsed") === "1" ? "0" : "1");
     applySide();
