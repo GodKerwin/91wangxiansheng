@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.15";
+const VERSION = "2026-12-28.16";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -93,12 +93,34 @@ export class ChatRoom {
     this.broadcast({ type: "music", version: VERSION, music: m });
   }
 
+  sysMessage(text) {
+    const now = Date.now();
+    this.sql.exec(
+      "INSERT INTO messages (name, text, ts, kind) VALUES ('系统', ?, ?, 'text')", text, now);
+    const id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
+    this.prune();
+    this.broadcast({ type: "msg", version: VERSION, id, name: "系统", text, ts: now, kind: "text", imageId: null, reply: null, reactions: {} });
+  }
+
+  fairQueue(queue) {
+    const seen = {};
+    return queue
+      .map((song, i) => {
+        const round = seen[song.by] || 0;
+        seen[song.by] = round + 1;
+        return { song, round, i };
+      })
+      .sort((a, b) => a.round - b.round || a.i - b.i)
+      .map((x) => x.song);
+  }
+
   advanceMusic() {
     const m = this.music();
     m.current = m.queue.shift() || null;
     m.startedAt = Date.now();
     m.pausedAt = 0;
     m.playing = !!m.current;
+    m.skipVotes = [];
     this.saveMusic(m);
     return m;
   }
@@ -246,29 +268,64 @@ export class ChatRoom {
         by: att.name,
       };
       const m = this.music();
+      const err = (t) => ws.send(JSON.stringify({ type: "error", text: t }));
+      if ((m.current && m.current.id === song.id) || m.queue.some((x) => x.id === song.id)) {
+        err("这首已经在播/在队列里了");
+        return;
+      }
+      if (m.queue.filter((x) => x.by === att.name).length >= 3) {
+        err("你队列里已经有 3 首了，播完再点");
+        return;
+      }
       if (!m.current) {
-        m.current = song; m.startedAt = Date.now(); m.pausedAt = 0; m.playing = true;
+        m.current = song; m.startedAt = Date.now(); m.pausedAt = 0; m.playing = true; m.skipVotes = [];
       } else if (m.queue.length < 30) {
         m.queue.push(song);
+        m.queue = this.fairQueue(m.queue);
       } else {
-        ws.send(JSON.stringify({ type: "error", text: "队列满了，等会儿再点" }));
+        err("队列满了，等会儿再点");
         return;
       }
       this.saveMusic(m);
+      this.sysMessage(att.name + " 点了《" + song.title + "》");
       return;
     }
 
-    if (msg.type === "music_skip") { this.advanceMusic(); return; }
+    if (msg.type === "music_skip") {
+      const m = this.music();
+      if (!m.current) return;
+      if (m.current.by === att.name) { this.advanceMusic(); return; }
+      const voter = att.clientId || att.name;
+      m.skipVotes = m.skipVotes || [];
+      if (!m.skipVotes.includes(voter)) m.skipVotes.push(voter);
+      const online = this.state.getWebSockets().filter((w) => w.readyState === 1).length;
+      if (m.skipVotes.length > online / 2) {
+        this.sysMessage("投票通过，切掉《" + m.current.title + "》");
+        this.advanceMusic();
+      } else {
+        this.saveMusic(m);
+        this.sysMessage(att.name + " 想切歌（" + m.skipVotes.length + "/" + (Math.floor(online / 2) + 1) + " 票）");
+      }
+      return;
+    }
 
     if (msg.type === "music_pause") {
       const m = this.music();
+      if (m.current && m.current.by !== att.name) {
+        ws.send(JSON.stringify({ type: "error", text: "只有点歌人能暂停，你可以先静音" }));
+        return;
+      }
       if (m.current && m.playing) { m.playing = false; m.pausedAt = Date.now(); this.saveMusic(m); }
       return;
     }
 
     if (msg.type === "music_resume") {
       const m = this.music();
-      if (m.current && !m.playing) {
+      if (m.current && m.current.by !== att.name && !m.autoPaused) {
+        ws.send(JSON.stringify({ type: "error", text: "只有点歌人能继续播放" }));
+        return;
+      }
+      if (m.current && !m.playing) { m.autoPaused = false;
         m.startedAt += Date.now() - (m.pausedAt || Date.now());
         m.playing = true; m.pausedAt = 0; this.saveMusic(m);
       }
@@ -373,6 +430,14 @@ export class ChatRoom {
 
   async webSocketClose() {
     this.broadcastPresence();
+    const online = this.state.getWebSockets().filter((w) => w.readyState === 1).length;
+    if (online === 0) {
+      const m = this.music();
+      if (m.current && m.playing) {
+        m.playing = false; m.pausedAt = Date.now(); m.autoPaused = true;
+        this.saveMusic(m);
+      }
+    }
   }
 
   async webSocketError() {
