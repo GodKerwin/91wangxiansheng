@@ -366,6 +366,23 @@
     background: linear-gradient(135deg, #37a9f2, var(--blue-dark)); color: #fff;
   }
   #img-confirm .ic-actions button.ghost { background: rgba(21,147,230,.12); color: var(--blue-dark); }
+  #admin-bar {
+    display: none; margin: 8px 12px 0; padding: 9px 12px; border-radius: 14px;
+    background: rgba(255, 243, 214, .95); border: 1px solid #e8c96a;
+    align-items: center; gap: 7px; flex-wrap: wrap; font-size: 13px;
+  }
+  #admin-bar.open { display: flex; }
+  #admin-bar b { color: #8a6d1a; }
+  #admin-bar button {
+    border: 1px solid #e8c96a; background: #fff; color: #8a6d1a;
+    border-radius: 999px; padding: 5px 12px; cursor: pointer; font-size: 12.5px;
+  }
+  .online-row .o-admin { display: none; gap: 4px; flex: none; }
+  body.admin .online-row .o-admin { display: inline-flex; }
+  .online-row .o-admin button {
+    border: 1px solid var(--line); background: rgba(255,255,255,.8);
+    border-radius: 999px; padding: 2px 8px; font-size: 11px; cursor: pointer; color: var(--muted);
+  }
 </style>
 </head>
 <body>
@@ -419,6 +436,14 @@
     <button type="button" id="pc-poke">戳一戳</button>
     <button type="button" class="ghost" id="pc-at">@ 他</button>
   </div>
+</div>
+<div id="admin-bar">
+  <b>管理员</b>
+  <button type="button" id="adm-clear-music">清空歌单</button>
+  <button type="button" id="adm-skip">切歌</button>
+  <button type="button" id="adm-pause">暂停/继续</button>
+  <button type="button" id="adm-announce">发公告</button>
+  <span style="color:#8a6d1a">在线列表可禁言/踢人，消息悬停可删除</span>
 </div>
 <div id="update-bar">版本已更新，刷新后使用新版<button type="button" onclick="location.reload()">刷新</button></div>
 <div id="announce-bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span id="announce-text"></span><button class="x" type="button" title="关闭">✕</button></div>
@@ -640,6 +665,13 @@
       row.classList.remove("show");
     };
     toolbar.append(replyBtn);
+    if (adminMode) {
+      const delBtn = document.createElement("button");
+      delBtn.type = "button"; delBtn.title = "管理员删除";
+      delBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#d33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+      delBtn.onclick = () => { if (confirm("删除这条消息？")) adminAction("delete_msg", { msgId: m.id }); };
+      toolbar.append(delBtn);
+    }
     if (m.name === myName()) {
       const recallBtn = document.createElement("button");
       recallBtn.type = "button"; recallBtn.title = "撤回"; recallBtn.innerHTML = ICON_RECALL;
@@ -741,6 +773,12 @@
       row.innerHTML = '<div class="s-info"><div class="s-title"></div><div class="s-artist"></div></div>';
       row.querySelector(".s-title").textContent = (i + 1) + ". " + song.title;
       row.querySelector(".s-artist").textContent = song.artist + (song.by ? " · " + song.by + " 点的" : "");
+      if (adminMode) {
+        const rm = document.createElement("button");
+        rm.type = "button"; rm.textContent = "移除";
+        rm.onclick = () => adminAction("remove_queue", { index: i });
+        row.append(rm);
+      }
       q.append(row);
     });
     syncAudio();
@@ -881,6 +919,31 @@
     closeProfile();
   };
 
+
+  // ---- 管理员模式 ?admin=true ----
+  let isAdmin = false;
+  const adminMode = new URLSearchParams(location.search).get("admin") === "true";
+  function adminLogin() {
+    if (!adminMode) return;
+    let token = sessionStorage.getItem("chat-admin-token");
+    if (!token) {
+      token = prompt("输入管理员口令");
+      if (!token) return;
+      sessionStorage.setItem("chat-admin-token", token);
+    }
+    send({ type: "admin_login", token });
+  }
+  function adminAction(action, extra = {}) {
+    send({ type: "admin", action, ...extra });
+  }
+  $("adm-clear-music").onclick = () => { if (confirm("清空当前歌单？")) adminAction("clear_music"); };
+  $("adm-skip").onclick = () => adminAction("skip");
+  $("adm-pause").onclick = () => adminAction(musicState.playing ? "pause" : "resume");
+  $("adm-announce").onclick = () => {
+    const text = prompt("公告内容（留空清除公告）");
+    if (text !== null) adminAction("announce", { text });
+  };
+
   function send(obj) {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ name: myName(), clientId: CLIENT_ID, ...obj }));
   }
@@ -888,7 +951,7 @@
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const wsPath = location.hostname.startsWith("chat.") ? "/ws" : "/chat/ws";
     ws = new WebSocket(proto + "//" + location.host + wsPath);
-    ws.onopen = () => { retry = 0; sendBtn.disabled = false; send({ type: "join" }); };
+    ws.onopen = () => { retry = 0; sendBtn.disabled = false; send({ type: "join" }); adminLogin(); };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if (m.version) {
@@ -975,6 +1038,26 @@
             me.className = "o-me"; me.textContent = "我";
             row.append(me);
           }
+          const adm = document.createElement("span");
+          adm.className = "o-admin";
+          const muteBtn = document.createElement("button");
+          muteBtn.type = "button"; muteBtn.textContent = "禁言";
+          muteBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            const mins = prompt("禁言 " + n + " 多少分钟？", "10");
+            if (mins) adminAction("mute", { target: n, minutes: Number(mins) });
+          };
+          const unmuteBtn = document.createElement("button");
+          unmuteBtn.type = "button"; unmuteBtn.textContent = "解禁";
+          unmuteBtn.onclick = (ev) => { ev.stopPropagation(); adminAction("unmute", { target: n }); };
+          const kickBtn = document.createElement("button");
+          kickBtn.type = "button"; kickBtn.textContent = "踢";
+          kickBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            if (confirm("把 " + n + " 移出聊天室？")) adminAction("kick", { target: n });
+          };
+          adm.append(muteBtn, unmuteBtn, kickBtn);
+          row.append(adm);
           row.onclick = () => { openProfile(n); $("sidebar").classList.remove("open"); };
           row.ondblclick = () => { if (n !== myName()) send({ type: "poke", target: n }); };
           list.append(row);

@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.27";
+const VERSION = "2026-12-28.28";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -26,6 +26,7 @@ export class ChatRoom {
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS reactions (msg_id INTEGER NOT NULL, name TEXT NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY (msg_id, name, emoji))"
     );
+    this.sql.exec("CREATE TABLE IF NOT EXISTS mutes (name TEXT PRIMARY KEY, until INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bans (client_id TEXT PRIMARY KEY, name TEXT, until INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS song_log (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, title TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS music_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
@@ -160,6 +161,10 @@ export class ChatRoom {
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(body.token || "")));
       const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
       if (hex !== ANNOUNCE_TOKEN_HASH) return new Response("Forbidden", { status: 403 });
+      if (body.action === "clear_music") {
+        this.saveMusic({ current: null, queue: [], startedAt: 0, pausedAt: 0, playing: false, skipVotes: [] });
+        return Response.json({ ok: true, cleared: true });
+      }
       const before = this.sql.exec("SELECT COUNT(*) AS n FROM messages").one().n;
       this.sql.exec(`DELETE FROM messages WHERE name = '系统' AND id NOT IN
         (SELECT MIN(id) FROM messages WHERE name = '系统' GROUP BY text)`);
@@ -283,6 +288,81 @@ export class ChatRoom {
       ws.send(JSON.stringify({ type: "you", name }));
       this.broadcastPresence();
       return;
+    }
+
+    if (msg.type === "admin_login") {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(msg.token || "")));
+      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (hex === ANNOUNCE_TOKEN_HASH) {
+        att.admin = true;
+        ws.serializeAttachment(att);
+        ws.send(JSON.stringify({ type: "admin_ok" }));
+      } else {
+        ws.send(JSON.stringify({ type: "error", text: "管理员口令不对" }));
+      }
+      return;
+    }
+
+    if (msg.type === "admin") {
+      if (!att.admin) {
+        ws.send(JSON.stringify({ type: "error", text: "没有管理员权限" }));
+        return;
+      }
+      const target = clean(msg.target, MAX_NAME);
+      const now = Date.now();
+      if (msg.action === "mute" && target) {
+        const mins = Math.min(Math.max(Number(msg.minutes) || 10, 1), 1440);
+        this.sql.exec("INSERT OR REPLACE INTO mutes (name, until) VALUES (?, ?)", target, now + mins * 60000);
+        this.sysMessage(target + " 被管理员禁言 " + mins + " 分钟");
+      } else if (msg.action === "unmute" && target) {
+        this.sql.exec("DELETE FROM mutes WHERE name = ?", target);
+        this.sysMessage(target + " 已被解除禁言");
+      } else if (msg.action === "kick" && target) {
+        for (const w of this.state.getWebSockets()) {
+          const a = w.deserializeAttachment();
+          if (a && a.name === target && w !== ws) {
+            if (a.clientId) this.sql.exec("INSERT OR REPLACE INTO bans (client_id, name, until) VALUES (?, ?, ?)", a.clientId, target, now + 10 * 60000);
+            w.send(JSON.stringify({ type: "kicked", text: "你被管理员移出聊天室，10 分钟后再来" }));
+            try { w.close(4001, "admin kick"); } catch {}
+          }
+        }
+        this.sysMessage(target + " 被管理员移出聊天室");
+        this.broadcastPresence();
+      } else if (msg.action === "delete_msg") {
+        const msgId = Number(msg.msgId);
+        if (Number.isInteger(msgId)) {
+          this.sql.exec("UPDATE messages SET recalled = 1, text = '', image_id = NULL, reply_name = NULL, reply_text = NULL WHERE id = ?", msgId);
+          this.sql.exec("DELETE FROM reactions WHERE msg_id = ?", msgId);
+          this.broadcast({ type: "recalled", msgId, name: "系统" });
+        }
+      } else if (msg.action === "clear_music") {
+        this.saveMusic({ current: null, queue: [], startedAt: 0, pausedAt: 0, playing: false, skipVotes: [] });
+        this.sysMessage("管理员清空了歌单");
+      } else if (msg.action === "skip") {
+        this.advanceMusic();
+      } else if (msg.action === "pause" || msg.action === "resume") {
+        const m = this.music();
+        if (m.current && msg.action === "pause" && m.playing) { m.playing = false; m.pausedAt = now; this.saveMusic(m); }
+        if (m.current && msg.action === "resume" && !m.playing) { m.startedAt += now - (m.pausedAt || now); m.playing = true; m.pausedAt = 0; m.autoPaused = false; this.saveMusic(m); }
+      } else if (msg.action === "remove_queue") {
+        const m = this.music();
+        const idx = Number(msg.index);
+        if (Number.isInteger(idx) && m.queue[idx]) { m.queue.splice(idx, 1); this.saveMusic(m); }
+      } else if (msg.action === "announce") {
+        const text = clean(msg.text, 200);
+        if (text) this.sql.exec("INSERT OR REPLACE INTO announcement (id, text, ts) VALUES (1, ?, ?)", text, now);
+        else this.sql.exec("DELETE FROM announcement WHERE id = 1");
+        this.broadcast({ type: "announcement", version: VERSION, announcement: text ? { text, ts: now } : null });
+      }
+      return;
+    }
+
+    if (["msg", "image", "music_add", "poke"].includes(msg.type) && !att.admin) {
+      const mute = this.sql.exec("SELECT until FROM mutes WHERE name = ?", att.name).toArray()[0];
+      if (mute && mute.until > Date.now()) {
+        ws.send(JSON.stringify({ type: "error", text: "你被禁言中，约 " + Math.ceil((mute.until - Date.now()) / 60000) + " 分钟后恢复" }));
+        return;
+      }
     }
 
     if (msg.type === "recall") {
