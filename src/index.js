@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.56";
+const VERSION = "2026-12-28.57";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -708,6 +708,8 @@ export class ChatRoom {
         online, songs,
         sig: this.sql.exec("SELECT sig FROM signatures WHERE name = ?", target).toArray()[0]?.sig || "",
         avatarId: this.sql.exec("SELECT image_id FROM avatars WHERE name = ?", target).toArray()[0]?.image_id || null,
+        wins: this.sql.exec("SELECT COUNT(*) AS n FROM battles WHERE winner = ?", target).one().n || 0,
+        losses: this.sql.exec("SELECT COUNT(*) AS n FROM battles WHERE (a = ? OR b = ?) AND winner != ?", target, target, target).one().n || 0,
       }));
       return;
     }
@@ -740,6 +742,15 @@ export class ChatRoom {
       }
       this.broadcastPresence();
       ws.send(JSON.stringify({ type: "avatar_ok" }));
+      return;
+    }
+    if (msg.type === "rename_migrate") {
+      const from = clean(msg.from, MAX_NAME);
+      if (from && from !== att.name) {
+        this.sql.exec("INSERT OR IGNORE INTO signatures (name, sig, ts) SELECT ?, sig, ts FROM signatures WHERE name = ?", att.name, from);
+        this.sql.exec("INSERT OR IGNORE INTO avatars (name, image_id, ts) SELECT ?, image_id, ts FROM avatars WHERE name = ?", att.name, from);
+        this.broadcastPresence();
+      }
       return;
     }
     if (msg.type === "typing") {

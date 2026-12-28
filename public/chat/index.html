@@ -1409,12 +1409,24 @@
       $("fa-meta").textContent = "血 " + sa.hp + " · 怒 " + sa.en + (sa.shield ? " · 护盾" : "") + (sa.rage ? " · 狂怒" : "") + " · " + b.a.skills.join("/");
       $("fb-meta").textContent = "血 " + sb.hp + " · 怒 " + sb.en + (sb.shield ? " · 护盾" : "") + (sb.rage ? " · 狂怒" : "") + " · " + b.b.skills.join("/");
       if (idx >= b.events.length) { clearInterval(battleTimer); $("arena").classList.add("mini"); $("arena-sub").textContent = "已结束 · " + b.winner + " 获胜（点擂台展开战报）";
-        if (!b.replay && !b.announced) send({ type: "battle_finish" }); }
+        if (!b.replay && !b.announced) send({ type: "battle_finish" });
+        const rb = $("arena-rematch");
+        if (rb) rb.style.display = (!b.replay && (myName() === b.from || myName() === b.to)) ? "" : "none"; }
     };
     battleShown = 0; tick();
     clearInterval(battleTimer);
     battleTimer = setInterval(tick, 300);
   }
+  const rematchBtn = document.createElement("button");
+  rematchBtn.type = "button"; rematchBtn.id = "arena-rematch"; rematchBtn.textContent = "再来一局";
+  rematchBtn.style.display = "none"; rematchBtn.style.fontSize = "13px"; rematchBtn.style.color = "#ffd34d";
+  rematchBtn.onclick = () => {
+    if (!battleState) return;
+    const opp = myName() === battleState.from ? battleState.to : battleState.from;
+    send({ type: "battle_invite", target: opp });
+    addSys("已向 " + opp + " 发起再战邀约，等对方同意…");
+  };
+  $("arena-cheer").append(rematchBtn);
   for (const e of ["👍", "🔥", "🎉", "👏", "💪"]) {
     const b = document.createElement("button");
     b.type = "button"; b.textContent = e; b.title = "助威";
@@ -1641,9 +1653,11 @@
     const newName = $("me-edit-name").value.trim().slice(0, 20);
     const sig = $("me-edit-sig").value.trim().slice(0, 40);
     if (newName && newName !== myName()) {
+      const oldName = myName();
       nameInput.value = newName;
       localStorage.setItem("chat-name", newName);
       send({ type: "join" });
+      send({ type: "rename_migrate", from: oldName });
     }
     if (sig !== (localStorage.getItem("chat-sig") || "")) {
       localStorage.setItem("chat-sig", sig);
