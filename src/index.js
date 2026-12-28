@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.55";
+const VERSION = "2026-12-28.56";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -30,6 +30,7 @@ export class ChatRoom {
     );
     this.sql.exec("CREATE TABLE IF NOT EXISTS mutes (name TEXT PRIMARY KEY, until INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bans (client_id TEXT PRIMARY KEY, name TEXT, until INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS avatars (name TEXT PRIMARY KEY, image_id INTEGER NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS signatures (name TEXT PRIMARY KEY, sig TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS song_log (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, title TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS battles (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, ts INTEGER NOT NULL)");
@@ -706,6 +707,7 @@ export class ChatRoom {
         firstSeen: agg.first_ts || null, lastSeen: agg.last_ts || null,
         online, songs,
         sig: this.sql.exec("SELECT sig FROM signatures WHERE name = ?", target).toArray()[0]?.sig || "",
+        avatarId: this.sql.exec("SELECT image_id FROM avatars WHERE name = ?", target).toArray()[0]?.image_id || null,
       }));
       return;
     }
@@ -720,6 +722,24 @@ export class ChatRoom {
       else this.sql.exec("DELETE FROM signatures WHERE name = ?", att.name);
       this.broadcastPresence();
       ws.send(JSON.stringify({ type: "sig_ok", sig }));
+      return;
+    }
+    if (msg.type === "set_avatar") {
+      if (msg.remove) {
+        this.sql.exec("DELETE FROM avatars WHERE name = ?", att.name);
+      } else {
+        const mime = String(msg.mime || ""), data = String(msg.data || "");
+        if (!IMAGE_MIMES.has(mime) || !data || data.length > 90000) {
+          ws.send(JSON.stringify({ type: "error", text: "头像太大了，换一张" }));
+          return;
+        }
+        const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+        this.sql.exec("INSERT INTO images (mime, data, ts) VALUES (?, ?, ?)", mime, bytes, Date.now());
+        const imageId = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
+        this.sql.exec("INSERT OR REPLACE INTO avatars (name, image_id, ts) VALUES (?, ?, ?)", att.name, imageId, Date.now());
+      }
+      this.broadcastPresence();
+      ws.send(JSON.stringify({ type: "avatar_ok" }));
       return;
     }
     if (msg.type === "typing") {
