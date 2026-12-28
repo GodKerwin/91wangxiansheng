@@ -30,6 +30,7 @@ export class ChatRoom {
     if (!cols.includes("reply_name")) this.sql.exec("ALTER TABLE messages ADD COLUMN reply_name TEXT");
     if (!cols.includes("reply_text")) this.sql.exec("ALTER TABLE messages ADD COLUMN reply_text TEXT");
     if (!cols.includes("recalled")) this.sql.exec("ALTER TABLE messages ADD COLUMN recalled INTEGER DEFAULT 0");
+    if (!cols.includes("recalled_image_id")) this.sql.exec("ALTER TABLE messages ADD COLUMN recalled_image_id INTEGER");
   }
 
   history() {
@@ -65,8 +66,7 @@ export class ChatRoom {
       KEEP_MESSAGES
     );
     this.sql.exec(
-      "DELETE FROM images WHERE id NOT IN (SELECT image_id FROM messages WHERE image_id IS NOT NULL ORDER BY id DESC LIMIT ?)",
-      KEEP_MESSAGES
+      "DELETE FROM images WHERE id NOT IN (SELECT image_id FROM messages WHERE image_id IS NOT NULL) AND id NOT IN (SELECT recalled_image_id FROM messages WHERE recalled_image_id IS NOT NULL)"
     );
     this.sql.exec(
       "DELETE FROM messages WHERE id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)",
@@ -154,13 +154,8 @@ export class ChatRoom {
         ws.send(JSON.stringify({ type: "error", text: "只能撤回自己发的消息" }));
         return;
       }
-      if (Date.now() - row.ts > 2 * 60 * 1000) {
-        ws.send(JSON.stringify({ type: "error", text: "超过 2 分钟，不能撤回了" }));
-        return;
-      }
-      this.sql.exec("UPDATE messages SET recalled = 1, text = '', image_id = NULL, reply_name = NULL, reply_text = NULL WHERE id = ?", msgId);
+      this.sql.exec("UPDATE messages SET recalled = 1, text = '', recalled_image_id = image_id, image_id = NULL, reply_name = NULL, reply_text = NULL WHERE id = ?", msgId);
       this.sql.exec("DELETE FROM reactions WHERE msg_id = ?", msgId);
-      if (row.image_id) this.sql.exec("DELETE FROM images WHERE id = ?", row.image_id);
       this.broadcast({ type: "recalled", msgId, name: att.name });
       return;
     }

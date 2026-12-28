@@ -65,17 +65,16 @@
   .actions { display: flex; gap: 4px; margin-top: 4px; align-items: center; flex-wrap: wrap; }
   .actions:empty { display: none; margin: 0; }
   .toolbar {
-    position: absolute; top: -16px; right: -6px; z-index: 4; display: none; gap: 1px;
-    background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px 6px;
-    box-shadow: 0 4px 16px rgba(20,49,74,.16); align-items: center;
+    display: flex; gap: 1px; align-items: center; margin-top: 3px; padding: 0 2px;
+    opacity: .5; transition: opacity .15s;
   }
-  .row.mine .toolbar { right: auto; left: -6px; }
-  .row:hover .toolbar, .row.show .toolbar { display: flex; }
+  .row:hover .toolbar, .row.show .toolbar { opacity: 1; }
+  .row.mine .toolbar { flex-direction: row-reverse; }
   .toolbar button {
-    border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1;
-    padding: 4px 3px; border-radius: 999px; color: var(--muted); display: grid; place-items: center;
+    border: 0; background: none; cursor: pointer; font-size: 14px; line-height: 1;
+    padding: 3px 3px; border-radius: 999px; color: var(--muted); display: grid; place-items: center;
   }
-  .toolbar button:hover { background: #e3f4ff; transform: scale(1.15); }
+  .toolbar button:hover { background: rgba(255,255,255,.9); transform: scale(1.2); }
   .toolbar .sep { width: 1px; height: 16px; background: var(--line); margin: 0 3px; }
   .toolbar svg, .icon-btn svg { width: 18px; height: 18px; }
   .bell svg { width: 20px; height: 20px; color: #8a5a00; }
@@ -285,12 +284,11 @@
       row.classList.remove("show");
     };
     toolbar.append(replyBtn);
-    if (m.name === myName() && Date.now() - m.ts < 2 * 60 * 1000) {
+    if (m.name === myName()) {
       const recallBtn = document.createElement("button");
       recallBtn.type = "button"; recallBtn.title = "撤回"; recallBtn.innerHTML = ICON_RECALL;
       recallBtn.onclick = () => send({ type: "recall", msgId: m.id });
       toolbar.append(recallBtn);
-      setTimeout(() => recallBtn.remove(), 2 * 60 * 1000 - (Date.now() - m.ts));
     }
     bubble.addEventListener("click", (ev) => {
       if (ev.target.closest("a,img")) return;
