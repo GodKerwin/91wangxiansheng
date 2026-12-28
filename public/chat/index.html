@@ -348,6 +348,24 @@
   #p-mute svg { width: 16px; height: 16px; flex: none; }
   #p-mute.muted { background: rgba(21,147,230,.14); color: var(--blue-dark); border-color: rgba(21,147,230,.4); }
   @media (prefers-color-scheme: dark) { #p-mute { background: rgba(18,49,78,.8); } }
+  #img-confirm-mask { position: fixed; inset: 0; z-index: 70; background: rgba(8,40,70,.35); display: none; }
+  #img-confirm-mask.open { display: block; }
+  #img-confirm {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%) scale(.96);
+    z-index: 71; width: min(360px, 90vw); padding: 16px; border-radius: 20px;
+    background: var(--card); border: 1px solid var(--line); backdrop-filter: blur(14px);
+    box-shadow: 0 18px 50px rgba(10,60,110,.3); opacity: 0; pointer-events: none;
+    transition: opacity .16s ease, transform .16s ease;
+  }
+  #img-confirm.open { opacity: 1; pointer-events: auto; transform: translate(-50%,-50%) scale(1); }
+  #img-confirm h3 { font-size: 15px; margin-bottom: 12px; }
+  #img-confirm img { width: 100%; max-height: 46dvh; object-fit: contain; border-radius: 14px; background: rgba(21,147,230,.06); }
+  #img-confirm .ic-actions { display: flex; gap: 8px; margin-top: 14px; }
+  #img-confirm .ic-actions button {
+    flex: 1; border: 0; border-radius: 999px; padding: 11px; cursor: pointer; font-size: 14.5px;
+    background: linear-gradient(135deg, #37a9f2, var(--blue-dark)); color: #fff;
+  }
+  #img-confirm .ic-actions button.ghost { background: rgba(21,147,230,.12); color: var(--blue-dark); }
 </style>
 </head>
 <body>
@@ -426,6 +444,15 @@
 </aside>
 </div>
 <div id="lightbox"><img alt=""></div>
+<div id="img-confirm-mask"></div>
+<div id="img-confirm">
+  <h3>发送这张图片？</h3>
+  <img id="ic-preview" alt="待发送图片">
+  <div class="ic-actions">
+    <button type="button" class="ghost" id="ic-cancel">取消</button>
+    <button type="button" id="ic-send">发送</button>
+  </div>
+</div>
 <script>
   const $ = (id) => document.getElementById(id);
   const log = $("log"), form = $("form"), nameInput = $("name"), textInput = $("text");
@@ -1045,17 +1072,46 @@
     send({ type: "image", mime, data: btoa(bin), reply: replyTo });
     clearReply();
   }
+  let pendingImage = null, pendingImageUrl = null;
+  function confirmImage(file) {
+    if (!file || !file.type.startsWith("image/")) return;
+    pendingImage = file;
+    if (pendingImageUrl) URL.revokeObjectURL(pendingImageUrl);
+    pendingImageUrl = URL.createObjectURL(file);
+    $("ic-preview").src = pendingImageUrl;
+    $("img-confirm").classList.add("open");
+    $("img-confirm-mask").classList.add("open");
+  }
+  function closeImgConfirm() {
+    $("img-confirm").classList.remove("open");
+    $("img-confirm-mask").classList.remove("open");
+    pendingImage = null;
+  }
+  $("ic-cancel").onclick = closeImgConfirm;
+  $("img-confirm-mask").onclick = closeImgConfirm;
+  $("ic-send").onclick = () => {
+    const file = pendingImage;
+    closeImgConfirm();
+    if (file) sendImage(file);
+  };
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") closeImgConfirm();
+    if (ev.key === "Enter" && pendingImage && $("img-confirm").classList.contains("open")) {
+      ev.preventDefault();
+      $("ic-send").click();
+    }
+  });
   $("img-btn").onclick = () => $("file").click();
-  $("file").addEventListener("change", (ev) => { sendImage(ev.target.files[0]); ev.target.value = ""; });
+  $("file").addEventListener("change", (ev) => { confirmImage(ev.target.files[0]); ev.target.value = ""; });
   document.addEventListener("paste", (ev) => {
     const item = [...(ev.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
-    if (item) { ev.preventDefault(); sendImage(item.getAsFile()); }
+    if (item) { ev.preventDefault(); confirmImage(item.getAsFile()); }
   });
   document.addEventListener("dragover", (ev) => { ev.preventDefault(); document.body.classList.add("dragging"); });
   document.addEventListener("dragleave", () => document.body.classList.remove("dragging"));
   document.addEventListener("drop", (ev) => {
     ev.preventDefault(); document.body.classList.remove("dragging");
-    sendImage(ev.dataTransfer.files[0]);
+    confirmImage(ev.dataTransfer.files[0]);
   });
 </script>
 </body>
