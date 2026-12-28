@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.109";
+const VERSION = "2026-12-28.110";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -317,7 +317,8 @@ export class ChatRoom {
       .filter((ws) => ws.readyState === 1)
       .map((ws) => ws.deserializeAttachment()?.name)
       .filter(Boolean))];
-    const sigs = {}, avatars = {};
+    if (!names.includes("哆啦A梦")) names.unshift("哆啦A梦");
+    const sigs = { "哆啦A梦": "机器人 · @我聊天" }, avatars = {};
     for (const r of this.sql.exec("SELECT name, sig FROM signatures").toArray()) sigs[r.name] = r.sig;
     for (const r of this.sql.exec("SELECT name, image_id FROM avatars").toArray()) avatars[r.name] = r.image_id;
     this.broadcast({ type: "presence", version: VERSION, count: names.length, names, sigs, avatars });
