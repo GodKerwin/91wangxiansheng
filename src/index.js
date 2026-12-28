@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.34";
+const VERSION = "2026-12-28.35";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -118,10 +118,12 @@ export class ChatRoom {
       [["绵掌","hit",10,14,1],["护体罡气","guard",0,0,2],["吸星大法","drain",11,16,2],["降龙十八掌","ult",24,32,0]],
       [["虎爪","hit",11,16,1],["夺命剪","exec",12,18,2],["蓄势待发","hit",14,20,3],["虎啸山林","ult",23,31,0]],
     ];
-    const pick = () => TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)];
-    const mk = (name) => ({ name, hp: 100, en: 20, shield: false, rage: false,
-      skills: pick().map(([n,t,lo,hi,cd]) => ({ n, t, lo, hi, cd, left: 0 })) });
-    const A = mk(a), B = mk(b);
+    const i1 = Math.floor(Math.random() * TEMPLATES.length);
+    let i2 = Math.floor(Math.random() * TEMPLATES.length);
+    if (i2 === i1) i2 = (i2 + 1) % TEMPLATES.length;
+    const mk = (name, tpl) => ({ name, hp: 100, en: 20, shield: false, rage: false,
+      skills: tpl.map(([n,t,lo,hi,cd]) => ({ n, t, lo, hi, cd, left: 0 })) });
+    const A = mk(a, TEMPLATES[i1]), B = mk(b, TEMPLATES[i2]);
     const events = [];
     let turn = Math.random() < 0.5 ? 0 : 1;
     const fighters = [A, B];
