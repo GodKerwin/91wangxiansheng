@@ -626,6 +626,8 @@
   .crop-tools { display:flex; align-items:center; gap:10px; justify-content:center; font-size:13px; color:var(--muted); }
   .crop-tools input { flex:1; }
   .crop-tools button { border:0; border-radius:999px; padding:7px 16px; background:var(--blue); color:#fff; cursor:pointer; }
+  .toolbar:hover { opacity:1 !important; visibility:visible !important; pointer-events:auto !important; transform:none !important; }
+  .toolbar::after { content:""; position:absolute; left:0; right:0; top:100%; height:14px; }
 </style>
 </head>
 <body>
@@ -1089,7 +1091,7 @@
       left = Math.max(logR.left + 6, Math.min(left, logR.right - tw - 6));
       toolbar.style.left = left + "px";
       // 固定在气泡上方；上方空间不够（贴近顶部）时翻到气泡下方
-      toolbar.style.top = (r.top - logR.top < 52 ? r.bottom + 6 : r.top - 42) + "px";
+      toolbar.style.top = (r.top - logR.top < 52 ? r.bottom + 2 : r.top - 36) + "px";
     };
     row.addEventListener("mouseenter", placeToolbar);
     bubble.addEventListener("click", (ev) => {
