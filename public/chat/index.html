@@ -745,6 +745,34 @@
   .row { content-visibility:visible; }
   .toolbar { top:-18px !important; }
   #log { overflow-x:visible; }
+
+  /* v77 三套新主题 + 动效 */
+  html[data-theme="linear"] { --blue:#111; --blue-dark:#000; --ink:#111; --muted:#888; --line:#e8e8e8; --card:#fff; }
+  html[data-theme="linear"] body { background:#fafafa; }
+  html[data-theme="linear"] #rail { background:#fff; }
+  html[data-theme="linear"] .rail-ic.on { background:#111; box-shadow:none; }
+  html[data-theme="cyber"] { --blue:#00c8d8; --blue-dark:#00f0ff; --ink:#e8f6ff; --muted:#7dd7e8; --line:#1e2a3a; --card:#0d1220; }
+  html[data-theme="cyber"] body { background:#07070c; }
+  html[data-theme="cyber"] #rail { background:#0a0a12; }
+  html[data-theme="cyber"] .rail-ic.on { background:#fcee0a; color:#000; box-shadow:0 0 18px rgba(252,238,10,.55); }
+  html[data-theme="cyber"] .row { border-left:2px solid transparent; border-radius:0; }
+  html[data-theme="cyber"] .row:hover { border-left-color:#00f0ff; background:rgba(0,240,255,.05); }
+  html[data-theme="cyber"] header h1 { color:#fcee0a; letter-spacing:2px; }
+  html[data-theme="paper"] { --blue:#c96f2e; --blue-dark:#a85a20; --ink:#2b2118; --muted:#a08b6d; --line:#e8ddcb; --card:#fffdf8; }
+  html[data-theme="paper"] body { background:#faf6ef; }
+  html[data-theme="paper"] .bubble { font-family:Georgia,"Songti SC",serif; }
+  html[data-theme="paper"] #rail { background:#f3ead9; }
+  /* 动效增强（全主题） */
+  .row { animation:rowIn .28s cubic-bezier(.2,.9,.3,1.2) both; }
+  .rail-ic { transition:transform .2s cubic-bezier(.2,.9,.3,1.4), border-radius .2s ease, background .2s ease; }
+  .online-row:hover .o-avatar { transform:scale(1.1) rotate(-3deg); }
+  .o-avatar { transition:transform .2s ease; }
+  #player .cover, #player img { animation:coverPulse 2.2s ease-in-out infinite; }
+  @keyframes coverPulse { 50% { transform:scale(1.05); } }
+  .toolbar { animation:tbIn .16s ease both; }
+  @keyframes tbIn { from { opacity:0; transform:translateY(4px) scale(.96); } }
+  #arena.open { animation:arenaIn .35s cubic-bezier(.2,.9,.3,1.15) both; }
+  @keyframes arenaIn { from { opacity:0; transform:translateY(14px) scale(.98); } }
 </style>
 </head>
 <body>
@@ -1743,6 +1771,9 @@
     ["pink", "樱花粉", "linear-gradient(135deg,#f78fb8,#ec5f9e)"],
     ["green", "森林绿", "linear-gradient(135deg,#35c48d,#137a57)"],
     ["orange", "暖阳橙", "linear-gradient(135deg,#f7a63f,#e07b12)"],
+    ["linear", "线性极简", "linear-gradient(135deg,#ffffff 50%,#111111 50%)"],
+    ["cyber", "赛博霓虹", "linear-gradient(135deg,#fcee0a 50%,#00f0ff 50%)"],
+    ["paper", "暖纸编辑", "linear-gradient(135deg,#faf6ef 50%,#c96f2e 50%)"],
     ["auto", "跟随系统", "linear-gradient(135deg,#e3f4ff 50%,#16233a 50%)"],
   ];
   function applyTheme(name) {
