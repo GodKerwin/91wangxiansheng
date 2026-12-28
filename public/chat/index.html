@@ -258,7 +258,7 @@
 </header>
 <div id="player">
   <div class="main">
-    <img class="cover" id="p-cover" alt="">
+    <img class="cover" id="p-cover" alt="" src="/favicon.svg" onerror="this.src='/favicon.svg'">
     <div class="info">
       <div class="title" id="p-title">一起听歌</div>
       <div class="artist" id="p-artist">点一首歌，大家同步听</div>
@@ -539,7 +539,7 @@
     $("p-artist").textContent = cur
       ? cur.artist + (cur.by ? " · " + cur.by + " 点的" : "")
       : "点一首歌，大家同步听";
-    $("p-cover").src = cur && cur.coverArt ? musicBase + "cover?id=" + encodeURIComponent(cur.coverArt) : "";
+    $("p-cover").src = cur && cur.coverArt ? musicBase + "cover?id=" + encodeURIComponent(cur.coverArt) : "/favicon.svg";
     $("p-toggle").innerHTML = musicState.playing ? ICON_PAUSE : ICON_PLAY;
     $("queue-n").textContent = musicState.queue.length;
     const q = $("music-queue");
@@ -629,7 +629,8 @@
         row.className = "song-row";
         const img = document.createElement("img");
         img.alt = "";
-        if (song.coverArt) img.src = musicBase + "cover?id=" + encodeURIComponent(song.coverArt);
+        img.src = song.coverArt ? musicBase + "cover?id=" + encodeURIComponent(song.coverArt) : "/favicon.svg";
+        img.onerror = () => { img.src = "/favicon.svg"; };
         const info = document.createElement("div");
         info.className = "s-info";
         info.innerHTML = '<div class="s-title"></div><div class="s-artist"></div>';
