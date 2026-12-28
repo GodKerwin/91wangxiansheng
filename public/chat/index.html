@@ -961,7 +961,7 @@
 <div id="battle-history">
   <h3>历史战报</h3>
   <p style="color:var(--muted);font-size:13px;margin:6px 0 14px">点任意一场观看回放；想打新局去在线列表邀战</p>
-  <div id="bh-list"></div>
+  <div id="bh-list"></div><button type="button" id="bh-more" style="display:none;width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);cursor:pointer">加载更多战报</button>
 </div>
 <div id="profile-mask"></div>
 <div id="profile-card">
@@ -2110,8 +2110,13 @@
     $("battle-history").classList.remove("open");
     $("battle-history-mask").classList.remove("open");
   };
-  function renderBattleHistory(rows) {
-    const list = $("bh-list"); list.innerHTML = "";
+  let bhOffset = 0;
+  $("bh-more").onclick = () => send({ type: "battle_list", offset: bhOffset });
+  function renderBattleHistory(rows, offset, done) {
+    const list = $("bh-list");
+    if (!offset) list.innerHTML = "";
+    bhOffset = (offset || 0) + rows.length;
+    $("bh-more").style.display = done ? "none" : "block";
     if (!rows.length) { list.textContent = "还没有对战记录，去在线列表邀战一位吧"; return; }
     for (const r of rows) {
       const row = document.createElement("div"); row.className = "bh-row";
@@ -2196,7 +2201,7 @@
         historyDone = !!m.done;
         prependHistory(m.messages || []);
       } else if (m.type === "battle_list") {
-        renderBattleHistory(m.rows || []);
+        renderBattleHistory(m.rows || [], m.offset || 0, m.done);
       } else if (m.type === "feedback_ok") {
         addSys("反馈已提交，谢谢！房主会看的");
       } else if (m.type === "feedback_list") {

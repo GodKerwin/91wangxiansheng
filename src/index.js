@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.84";
+const VERSION = "2026-12-28.85";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -799,11 +799,12 @@ export class ChatRoom {
       return;
     }
     if (msg.type === "battle_list") {
-      const rows = this.sql.exec("SELECT id, data, ts FROM battles ORDER BY id DESC LIMIT 30").toArray()
+      const offset = Math.max(0, Number(msg.offset) || 0);
+      const rows = this.sql.exec("SELECT id, data, ts FROM battles ORDER BY id DESC LIMIT 15 OFFSET ?", offset).toArray()
         .map((r) => { try { const b = JSON.parse(r.data);
           return { id: r.id, a: b.a?.name || "?", b: b.b?.name || "?", winner: b.winner || "?", ts: r.ts };
         } catch { return null; } }).filter(Boolean);
-      ws.send(JSON.stringify({ type: "battle_list", rows }));
+      ws.send(JSON.stringify({ type: "battle_list", rows, offset, done: rows.length < 15 }));
       return;
     }
     if (msg.type === "typing") {
