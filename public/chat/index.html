@@ -2261,8 +2261,13 @@
         m.messages.forEach((x) => addMsg(x, false));
         oldestId = m.messages.length ? m.messages[0].id : 0;
         historyDone = m.messages.length < 20;
-        requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
-        setTimeout(() => { log.scrollTop = log.scrollHeight; }, 120);
+        const toBottom = () => { log.scrollTop = log.scrollHeight; };
+        requestAnimationFrame(toBottom);
+        [80, 250, 600, 1200].forEach((t) => setTimeout(toBottom, t));
+        log.querySelectorAll("img,video").forEach((el) => {
+          el.addEventListener("load", toBottom, { once: true });
+          el.addEventListener("loadedmetadata", toBottom, { once: true });
+        });
       } else if (m.type === "msg") {
         historyCache.push(m);
         addMsg(m);
