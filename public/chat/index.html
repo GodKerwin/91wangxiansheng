@@ -5,131 +5,309 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>聊天室 · 91wangjian</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   :root {
-    --blue: #1b8fe0; --sky: #d9f1ff; --ink: #16324a; --muted: #6b8aa3;
-    --bubble: #ffffff; --mine: #bfe7ff;
+    --blue: #1593e6; --blue-dark: #0b6fb4; --ink: #14314a; --muted: #7290a8;
+    --line: rgba(21,147,230,.16); --card: rgba(255,255,255,.82);
   }
   html, body { height: 100%; }
   body {
     font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-    background: linear-gradient(180deg, var(--sky), #f4fbff 40%);
-    color: var(--ink); display: flex; flex-direction: column;
-    height: 100dvh; max-width: 760px; margin: 0 auto;
+    color: var(--ink); display: flex; flex-direction: column; height: 100dvh;
+    max-width: 780px; margin: 0 auto; position: relative;
+    background:
+      radial-gradient(560px 300px at 85% -60px, rgba(255,255,255,.95), transparent 70%),
+      radial-gradient(480px 260px at -80px 12%, rgba(255,255,255,.75), transparent 70%),
+      linear-gradient(180deg, #bfe6ff 0%, #e3f4ff 34%, #f6fcff 100%);
   }
   header {
-    padding: 14px 18px 10px; display: flex; align-items: baseline; gap: 12px;
-    border-bottom: 1px solid rgba(27,143,224,.18);
+    padding: 14px 18px 10px; display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid var(--line); backdrop-filter: blur(8px);
+    background: rgba(255,255,255,.35); z-index: 3;
   }
-  header h1 { font-size: 20px; }
-  header .sub { color: var(--muted); font-size: 13px; }
-  #presence { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
-  #presence b { color: var(--blue); }
-  #log { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; }
-  .row { display: flex; flex-direction: column; max-width: 82%; }
-  .row.mine { align-self: flex-end; align-items: flex-end; }
+  .bell {
+    width: 38px; height: 38px; flex: none; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe98a, #f7c948 65%, #e0a81c);
+    box-shadow: inset 0 -3px 6px rgba(0,0,0,.15), 0 2px 8px rgba(224,168,28,.4);
+    display: grid; place-items: center; font-size: 18px;
+  }
+  header h1 { font-size: 19px; letter-spacing: .5px; }
+  header .sub { color: var(--muted); font-size: 12px; margin-top: 1px; }
+  #presence { margin-left: auto; text-align: right; color: var(--muted); font-size: 12px; line-height: 1.5; max-width: 46%; }
+  #presence b { color: var(--blue-dark); font-size: 13px; }
+  #presence .names { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #typing { height: 20px; padding: 2px 18px 0; color: var(--muted); font-size: 12px; }
+  #log { flex: 1; overflow-y: auto; padding: 8px 14px 16px; display: flex; flex-direction: column; gap: 12px; scroll-behavior: smooth; }
+  .row { display: flex; gap: 8px; max-width: 86%; align-items: flex-start; animation: pop .18s ease; }
+  @keyframes pop { from { opacity: 0; transform: translateY(4px); } }
+  .row.mine { align-self: flex-end; flex-direction: row-reverse; }
+  .avatar {
+    width: 34px; height: 34px; flex: none; border-radius: 50%; color: #fff;
+    display: grid; place-items: center; font-size: 14px; font-weight: 600;
+    box-shadow: 0 2px 6px rgba(20,49,74,.18); user-select: none;
+  }
+  .body { display: flex; flex-direction: column; min-width: 0; }
+  .row.mine .body { align-items: flex-end; }
   .meta { font-size: 12px; color: var(--muted); margin: 0 4px 3px; }
   .bubble {
-    background: var(--bubble); border-radius: 16px; padding: 9px 13px;
+    background: #fff; border-radius: 4px 16px 16px 16px; padding: 9px 13px;
     font-size: 15px; line-height: 1.55; word-break: break-word; white-space: pre-wrap;
-    box-shadow: 0 1px 4px rgba(22,50,74,.08);
+    box-shadow: 0 1px 5px rgba(20,49,74,.09); position: relative;
   }
-  .row.mine .bubble { background: var(--mine); }
-  .sys { align-self: center; color: var(--muted); font-size: 12px; padding: 2px 10px; }
+  .row.mine .bubble { background: linear-gradient(135deg, #37a9f2, var(--blue)); color: #fff; border-radius: 16px 4px 16px 16px; }
+  .bubble a { color: var(--blue-dark); }
+  .row.mine .bubble a { color: #dff3ff; }
+  .quote {
+    font-size: 12.5px; opacity: .75; border-left: 3px solid currentColor;
+    padding: 2px 8px; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px;
+  }
+  .bubble img.chat-img { display: block; max-width: min(300px, 62vw); max-height: 340px; border-radius: 10px; cursor: zoom-in; }
+  .actions { display: flex; gap: 4px; margin-top: 4px; align-items: center; flex-wrap: wrap; }
+  .row.mine .actions { flex-direction: row-reverse; }
+  .chip {
+    border: 1px solid var(--line); background: rgba(255,255,255,.85); border-radius: 999px;
+    padding: 2px 8px; font-size: 12.5px; cursor: pointer; color: var(--ink); line-height: 1.5;
+  }
+  .chip:hover { border-color: var(--blue); }
+  .chip .n { color: var(--muted); font-size: 11.5px; margin-left: 2px; }
+  .mini { border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px 4px; }
+  .mini:hover { color: var(--blue-dark); }
+  .react-bar { display: none; gap: 2px; }
+  .row:hover .react-bar, .row:focus-within .react-bar { display: flex; }
+  @media (hover: none) { .react-bar { display: flex; } .react-bar .chip { padding: 2px 6px; } }
+  .sys { align-self: center; color: var(--muted); font-size: 12px; background: rgba(255,255,255,.65); padding: 3px 12px; border-radius: 999px; }
+  #reply-bar {
+    display: none; margin: 0 12px; padding: 7px 12px; font-size: 13px; color: var(--muted);
+    background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #reply-bar button { float: right; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 14px; }
+  #emoji-panel {
+    display: none; margin: 0 12px; padding: 10px; background: var(--card);
+    border: 1px solid var(--line); border-bottom: 0; border-radius: 14px 14px 0 0;
+    grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 2px;
+  }
+  #emoji-panel.open { display: grid; }
+  #emoji-panel button { border: 0; background: none; font-size: 21px; padding: 5px 0; cursor: pointer; border-radius: 8px; }
+  #emoji-panel button:hover { background: #e3f4ff; }
   form {
-    display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-    border-top: 1px solid rgba(27,143,224,.18); background: rgba(255,255,255,.7);
+    display: flex; gap: 7px; align-items: flex-end;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line); background: rgba(255,255,255,.72); backdrop-filter: blur(8px);
   }
   #name {
-    width: 92px; flex: none; border: 1px solid #bcdcf5; border-radius: 12px;
-    padding: 10px; font-size: 14px; background: #fff; color: var(--ink);
+    width: 86px; flex: none; border: 1px solid #bcdcf5; border-radius: 14px;
+    padding: 11px 10px; font-size: 14px; background: #fff; color: var(--ink);
   }
   #text {
-    flex: 1; border: 1px solid #bcdcf5; border-radius: 12px; padding: 10px 12px;
-    font-size: 15px; background: #fff; color: var(--ink); min-width: 0;
+    flex: 1; border: 1px solid #bcdcf5; border-radius: 14px; padding: 11px 12px;
+    font-size: 15px; background: #fff; color: var(--ink); min-width: 0; resize: none;
+    font-family: inherit; line-height: 1.4; max-height: 110px;
   }
-  button {
-    flex: none; border: 0; border-radius: 12px; padding: 0 20px; font-size: 15px;
-    background: var(--blue); color: #fff; cursor: pointer;
+  .icon-btn {
+    flex: none; width: 42px; height: 42px; border: 1px solid #bcdcf5; border-radius: 14px;
+    background: #fff; font-size: 19px; cursor: pointer; display: grid; place-items: center;
   }
-  button:disabled { opacity: .45; cursor: default; }
-  input:focus { outline: 2px solid rgba(27,143,224,.45); border-color: transparent; }
+  .icon-btn:hover { border-color: var(--blue); }
+  #send {
+    flex: none; height: 42px; border: 0; border-radius: 14px; padding: 0 18px; font-size: 15px;
+    background: linear-gradient(135deg, #37a9f2, var(--blue-dark)); color: #fff; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(21,147,230,.35);
+  }
+  #send:disabled { opacity: .45; cursor: default; box-shadow: none; }
+  input:focus, textarea:focus { outline: 2px solid rgba(21,147,230,.45); border-color: transparent; }
+  #lightbox {
+    display: none; position: fixed; inset: 0; z-index: 9; background: rgba(10,30,48,.88);
+    place-items: center; cursor: zoom-out; padding: 18px;
+  }
+  #lightbox.open { display: grid; }
+  #lightbox img { max-width: 100%; max-height: 100%; border-radius: 12px; }
+  body.dragging::after {
+    content: "松手发送图片"; position: fixed; inset: 10px; z-index: 8; display: grid; place-items: center;
+    border: 2.5px dashed var(--blue); border-radius: 20px; background: rgba(227,244,255,.88);
+    font-size: 20px; color: var(--blue-dark); pointer-events: none;
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>聊天室</h1>
-  <span class="sub">chat.91wangjian.com</span>
+  <div class="bell">🔔</div>
+  <div>
+    <h1>聊天室</h1>
+    <div class="sub">chat.91wangjian.com</div>
+  </div>
   <span id="presence">连接中…</span>
 </header>
+<div id="typing"></div>
 <div id="log"></div>
+<div id="reply-bar"></div>
+<div id="emoji-panel"></div>
 <form id="form">
   <input id="name" maxlength="20" placeholder="昵称" autocomplete="nickname">
-  <input id="text" maxlength="500" placeholder="说点什么…" autocomplete="off" enterkeyhint="send">
+  <button class="icon-btn" id="emoji-btn" type="button" title="表情">😀</button>
+  <button class="icon-btn" id="img-btn" type="button" title="发图片">🖼️</button>
+  <input id="file" type="file" accept="image/*" hidden>
+  <textarea id="text" rows="1" maxlength="500" placeholder="说点什么…（Enter 发送）" autocomplete="off" enterkeyhint="send"></textarea>
   <button id="send" type="submit" disabled>发送</button>
 </form>
+<div id="lightbox"><img alt=""></div>
 <script>
-  const log = document.getElementById("log");
-  const form = document.getElementById("form");
-  const nameInput = document.getElementById("name");
-  const textInput = document.getElementById("text");
-  const sendBtn = document.getElementById("send");
-  const presence = document.getElementById("presence");
+  const $ = (id) => document.getElementById(id);
+  const log = $("log"), form = $("form"), nameInput = $("name"), textInput = $("text");
+  const sendBtn = $("send"), presence = $("presence"), typingEl = $("typing");
+  const emojiPanel = $("emoji-panel"), replyBar = $("reply-bar"), lightbox = $("lightbox");
+  const imgBase = location.hostname.startsWith("chat.") ? "/img/" : "/chat/img/";
 
   nameInput.value = localStorage.getItem("chat-name") || "";
-  let ws = null;
-  let retry = 0;
+  let ws = null, retry = 0, replyTo = null, unread = 0, typingTimer = null, lastTypingSent = 0;
+  const rowsById = new Map();
 
-  function myName() {
-    return nameInput.value.trim() || "访客";
+  const myName = () => nameInput.value.trim() || "访客";
+  const EMOJIS = "😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😴 😭 😡 👍 👎 👏 🙏 💪 🔥 🎉 ❤️ 💙 ⭐ 🌈 🍰 🍜 🍺 ☕ 🐱 🐶 🐼 🚀 💡 ✅ ❌ ❓ 💯 👀 🤝 🫡 🥳 😴 🤯 🫠".split(" ");
+  const REACTS = ["👍", "❤️", "😂", "🎉", "😮", "🙏"];
+  for (const e of EMOJIS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = e;
+    b.onclick = () => { textInput.value += e; textInput.focus(); autoGrow(); };
+    emojiPanel.append(b);
+  }
+  $("emoji-btn").onclick = () => emojiPanel.classList.toggle("open");
+
+  function avatarColor(name) {
+    let h = 0;
+    for (const c of name) h = (h * 31 + c.codePointAt(0)) % 360;
+    return `hsl(${h} 68% 52%)`;
   }
   function fmtTime(ts) {
     const d = new Date(ts);
-    const today = new Date().toDateString() === d.toDateString();
-    return today
+    return new Date().toDateString() === d.toDateString()
       ? d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
       : d.toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
   }
-  function addMsg(m) {
+  function linkify(el, text) {
+    const parts = text.split(/(https?:\/\/[^\s]+)/g);
+    for (const p of parts) {
+      if (/^https?:\/\//.test(p)) {
+        const a = document.createElement("a");
+        a.href = p; a.textContent = p; a.target = "_blank"; a.rel = "noopener noreferrer";
+        el.append(a);
+      } else el.append(document.createTextNode(p));
+    }
+  }
+  function renderReactions(row, m) {
+    const bar = row.querySelector(".reacts");
+    bar.innerHTML = "";
+    for (const [emoji, n] of Object.entries(m.reactions || {})) {
+      if (!n) continue;
+      const chip = document.createElement("button");
+      chip.className = "chip"; chip.type = "button";
+      chip.innerHTML = emoji + '<span class="n">' + n + "</span>";
+      chip.onclick = () => send({ type: "react", msgId: m.id, emoji });
+      bar.append(chip);
+    }
+  }
+  function addMsg(m, scroll = true) {
     const row = document.createElement("div");
     row.className = "row" + (m.name === myName() ? " mine" : "");
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.style.background = avatarColor(m.name);
+    avatar.textContent = [...m.name][0] || "?";
+    const body = document.createElement("div");
+    body.className = "body";
     const meta = document.createElement("div");
     meta.className = "meta";
     meta.textContent = m.name + " · " + fmtTime(m.ts);
     const bubble = document.createElement("div");
     bubble.className = "bubble";
-    bubble.textContent = m.text;
-    row.append(meta, bubble);
+    if (m.reply) {
+      const q = document.createElement("div");
+      q.className = "quote";
+      q.textContent = m.reply.name + "：" + m.reply.text;
+      bubble.append(q);
+    }
+    if (m.kind === "image" && m.imageId) {
+      const img = document.createElement("img");
+      img.className = "chat-img"; img.src = imgBase + m.imageId; img.alt = "图片"; img.loading = "lazy";
+      img.onclick = () => { lightbox.querySelector("img").src = img.src; lightbox.classList.add("open"); };
+      img.onload = () => { if (scroll) log.scrollTop = log.scrollHeight; };
+      bubble.append(img);
+    } else {
+      linkify(bubble, m.text);
+    }
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const reacts = document.createElement("span");
+    reacts.className = "reacts"; reacts.style.display = "contents";
+    const reactBar = document.createElement("span");
+    reactBar.className = "react-bar";
+    for (const e of REACTS) {
+      const chip = document.createElement("button");
+      chip.className = "chip"; chip.type = "button"; chip.textContent = e;
+      chip.onclick = () => send({ type: "react", msgId: m.id, emoji: e });
+      reactBar.append(chip);
+    }
+    const replyBtn = document.createElement("button");
+    replyBtn.className = "mini"; replyBtn.type = "button"; replyBtn.textContent = "回复";
+    replyBtn.onclick = () => {
+      replyTo = { name: m.name, text: m.kind === "image" ? "[图片]" : m.text.slice(0, 80) };
+      replyBar.style.display = "block";
+      replyBar.textContent = "回复 " + replyTo.name + "：" + replyTo.text;
+      const x = document.createElement("button");
+      x.textContent = "✕"; x.onclick = clearReply;
+      replyBar.append(x);
+      textInput.focus();
+    };
+    actions.append(reacts, reactBar, replyBtn);
+    body.append(meta, bubble, actions);
+    row.append(avatar, body);
     log.append(row);
-    log.scrollTop = log.scrollHeight;
+    if (m.id) rowsById.set(m.id, { row, m });
+    renderReactions(row, m);
+    if (scroll) log.scrollTop = log.scrollHeight;
+    if (document.hidden && m.name !== myName()) {
+      unread += 1;
+      document.title = "(" + unread + ") 聊天室 · 91wangjian";
+    }
   }
+  function clearReply() { replyTo = null; replyBar.style.display = "none"; replyBar.innerHTML = ""; }
   function addSys(text) {
     const el = document.createElement("div");
-    el.className = "sys";
-    el.textContent = text;
-    log.append(el);
-    log.scrollTop = log.scrollHeight;
+    el.className = "sys"; el.textContent = text;
+    log.append(el); log.scrollTop = log.scrollHeight;
   }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) { unread = 0; document.title = "聊天室 · 91wangjian"; }
+  });
+  lightbox.onclick = () => lightbox.classList.remove("open");
 
+  function send(obj) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ name: myName(), ...obj }));
+  }
   function connect() {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const wsPath = location.hostname.startsWith("chat.") ? "/ws" : "/chat/ws";
     ws = new WebSocket(proto + "//" + location.host + wsPath);
-    ws.onopen = () => {
-      retry = 0;
-      sendBtn.disabled = false;
-      ws.send(JSON.stringify({ type: "join", name: myName() }));
-    };
+    ws.onopen = () => { retry = 0; sendBtn.disabled = false; send({ type: "join" }); };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if (m.type === "history") {
-        log.innerHTML = "";
+        log.innerHTML = ""; rowsById.clear();
         if (!m.messages.length) addSys("还没有人说话，来发第一条吧");
-        m.messages.forEach(addMsg);
+        m.messages.forEach((x) => addMsg(x, false));
+        log.scrollTop = log.scrollHeight;
       } else if (m.type === "msg") {
         addMsg(m);
+      } else if (m.type === "reactions") {
+        const rec = rowsById.get(m.msgId);
+        if (rec) { rec.m.reactions = m.reactions; renderReactions(rec.row, rec.m); }
       } else if (m.type === "presence") {
-        presence.innerHTML = "<b>" + m.count + "</b> 人在线";
+        presence.innerHTML = "<b>" + m.count + "</b> 人在线" +
+          (m.names.length ? '<span class="names">' + m.names.map((n) => n.replace(/</g, "&lt;")).join("、") + "</span>" : "");
+      } else if (m.type === "typing") {
+        typingEl.textContent = m.name + " 正在输入…";
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(() => (typingEl.textContent = ""), 2500);
       } else if (m.type === "error") {
         addSys(m.text);
       }
@@ -143,21 +321,70 @@
   }
   connect();
 
-  nameInput.addEventListener("change", () => {
-    localStorage.setItem("chat-name", nameInput.value.trim());
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: "join", name: myName() }));
+  function autoGrow() {
+    textInput.style.height = "auto";
+    textInput.style.height = Math.min(textInput.scrollHeight, 110) + "px";
+  }
+  textInput.addEventListener("input", () => {
+    autoGrow();
+    const now = Date.now();
+    if (now - lastTypingSent > 2000) { lastTypingSent = now; send({ type: "typing" }); }
+  });
+  textInput.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
+      ev.preventDefault();
+      form.requestSubmit();
     }
   });
-
+  nameInput.addEventListener("change", () => {
+    localStorage.setItem("chat-name", nameInput.value.trim());
+    send({ type: "join" });
+  });
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     const text = textInput.value.trim();
-    if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+    if (!text) return;
     localStorage.setItem("chat-name", nameInput.value.trim());
-    ws.send(JSON.stringify({ type: "msg", name: myName(), text }));
-    textInput.value = "";
+    send({ type: "msg", text, reply: replyTo });
+    textInput.value = ""; autoGrow(); clearReply();
+    emojiPanel.classList.remove("open");
     textInput.focus();
+  });
+
+  async function sendImage(file) {
+    if (!file || !file.type.startsWith("image/")) return;
+    let mime = file.type, blob = file;
+    if (file.type !== "image/gif") {
+      const bmp = await createImageBitmap(file).catch(() => null);
+      if (bmp) {
+        const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bmp.width * scale);
+        canvas.height = Math.round(bmp.height * scale);
+        canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+        blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.78));
+        mime = "image/jpeg";
+      }
+    }
+    if (!blob || blob.size > 440000) { addSys("图片太大了，换一张小一点的"); return; }
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < buf.length; i += 32768) bin += String.fromCharCode(...buf.subarray(i, i + 32768));
+    localStorage.setItem("chat-name", nameInput.value.trim());
+    send({ type: "image", mime, data: btoa(bin), reply: replyTo });
+    clearReply();
+  }
+  $("img-btn").onclick = () => $("file").click();
+  $("file").addEventListener("change", (ev) => { sendImage(ev.target.files[0]); ev.target.value = ""; });
+  document.addEventListener("paste", (ev) => {
+    const item = [...(ev.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
+    if (item) { ev.preventDefault(); sendImage(item.getAsFile()); }
+  });
+  document.addEventListener("dragover", (ev) => { ev.preventDefault(); document.body.classList.add("dragging"); });
+  document.addEventListener("dragleave", () => document.body.classList.remove("dragging"));
+  document.addEventListener("drop", (ev) => {
+    ev.preventDefault(); document.body.classList.remove("dragging");
+    sendImage(ev.dataTransfer.files[0]);
   });
 </script>
 </body>

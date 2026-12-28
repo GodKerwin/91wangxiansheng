@@ -2,6 +2,9 @@ const MAX_NAME = 20;
 const MAX_TEXT = 500;
 const HISTORY_LIMIT = 200;
 const KEEP_MESSAGES = 500;
+const MAX_IMAGE_B64 = 600000;
+const IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const REACTIONS = new Set(["👍", "❤️", "😂", "🎉", "😮", "🙏"]);
 
 function clean(value, max) {
   return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -15,29 +18,90 @@ export class ChatRoom {
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL)"
     );
+    this.sql.exec(
+      "CREATE TABLE IF NOT EXISTS images (id INTEGER PRIMARY KEY AUTOINCREMENT, mime TEXT NOT NULL, data BLOB NOT NULL, ts INTEGER NOT NULL)"
+    );
+    this.sql.exec(
+      "CREATE TABLE IF NOT EXISTS reactions (msg_id INTEGER NOT NULL, name TEXT NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY (msg_id, name, emoji))"
+    );
+    const cols = this.sql.exec("PRAGMA table_info(messages)").toArray().map((r) => r.name);
+    if (!cols.includes("kind")) this.sql.exec("ALTER TABLE messages ADD COLUMN kind TEXT DEFAULT 'text'");
+    if (!cols.includes("image_id")) this.sql.exec("ALTER TABLE messages ADD COLUMN image_id INTEGER");
+    if (!cols.includes("reply_name")) this.sql.exec("ALTER TABLE messages ADD COLUMN reply_name TEXT");
+    if (!cols.includes("reply_text")) this.sql.exec("ALTER TABLE messages ADD COLUMN reply_text TEXT");
+  }
+
+  history() {
+    const rows = this.sql
+      .exec(
+        "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text FROM messages ORDER BY id DESC LIMIT ?",
+        HISTORY_LIMIT
+      )
+      .toArray()
+      .reverse();
+    const reacts = this.sql
+      .exec("SELECT msg_id, emoji, COUNT(*) AS n FROM reactions GROUP BY msg_id, emoji")
+      .toArray();
+    const byMsg = {};
+    for (const r of reacts) {
+      (byMsg[r.msg_id] ||= {})[r.emoji] = r.n;
+    }
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      text: r.text,
+      ts: r.ts,
+      kind: r.kind || "text",
+      imageId: r.image_id || null,
+      reply: r.reply_name ? { name: r.reply_name, text: r.reply_text } : null,
+      reactions: byMsg[r.id] || {},
+    }));
+  }
+
+  prune() {
+    this.sql.exec(
+      "DELETE FROM reactions WHERE msg_id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)",
+      KEEP_MESSAGES
+    );
+    this.sql.exec(
+      "DELETE FROM images WHERE id NOT IN (SELECT image_id FROM messages WHERE image_id IS NOT NULL ORDER BY id DESC LIMIT ?)",
+      KEEP_MESSAGES
+    );
+    this.sql.exec(
+      "DELETE FROM messages WHERE id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)",
+      KEEP_MESSAGES
+    );
   }
 
   async fetch(request) {
+    const url = new URL(request.url);
+    const imgMatch = url.pathname.match(/\/img\/(\d+)$/);
+    if (imgMatch && request.method === "GET") {
+      const rows = this.sql.exec("SELECT mime, data FROM images WHERE id = ?", Number(imgMatch[1])).toArray();
+      if (!rows.length) return new Response("Not found", { status: 404 });
+      return new Response(rows[0].data, {
+        headers: {
+          "Content-Type": rows[0].mime,
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    }
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("Expected WebSocket", { status: 426 });
     }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.state.acceptWebSocket(server);
-    server.serializeAttachment({ name: "", sentAt: [] });
-
-    const rows = this.sql
-      .exec("SELECT name, text, ts FROM messages ORDER BY id DESC LIMIT ?", HISTORY_LIMIT)
-      .toArray()
-      .reverse();
-    server.send(JSON.stringify({ type: "history", messages: rows }));
+    server.serializeAttachment({ name: "", sentAt: [], imgAt: [] });
+    server.send(JSON.stringify({ type: "history", messages: this.history() }));
     this.broadcastPresence();
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  broadcast(payload) {
+  broadcast(payload, except) {
     const data = JSON.stringify(payload);
     for (const ws of this.state.getWebSockets()) {
+      if (ws === except) continue;
       try {
         ws.send(data);
       } catch {
@@ -54,6 +118,14 @@ export class ChatRoom {
     this.broadcast({ type: "presence", count: this.state.getWebSockets().length, names });
   }
 
+  rateOk(ws, att, key, limit, windowMs) {
+    const now = Date.now();
+    att[key] = (att[key] || []).filter((t) => now - t < windowMs);
+    if (att[key].length >= limit) return false;
+    att[key].push(now);
+    return true;
+  }
+
   async webSocketMessage(ws, raw) {
     let msg;
     try {
@@ -61,7 +133,8 @@ export class ChatRoom {
     } catch {
       return;
     }
-    const att = ws.deserializeAttachment() || { name: "", sentAt: [] };
+    const att = ws.deserializeAttachment() || { name: "", sentAt: [], imgAt: [] };
+    if (!att.name) att.name = clean(msg.name, MAX_NAME) || "访客";
 
     if (msg.type === "join") {
       att.name = clean(msg.name, MAX_NAME) || "访客";
@@ -70,27 +143,91 @@ export class ChatRoom {
       return;
     }
 
-    if (msg.type !== "msg") return;
-    const text = clean(msg.text, MAX_TEXT);
-    if (!text) return;
-    if (!att.name) att.name = clean(msg.name, MAX_NAME) || "访客";
+    if (msg.type === "typing") {
+      this.broadcast({ type: "typing", name: att.name }, ws);
+      return;
+    }
 
-    const now = Date.now();
-    att.sentAt = (att.sentAt || []).filter((t) => now - t < 10000);
-    if (att.sentAt.length >= 8) {
+    if (msg.type === "react") {
+      const emoji = String(msg.emoji || "");
+      const msgId = Number(msg.msgId);
+      if (!REACTIONS.has(emoji) || !Number.isInteger(msgId)) return;
+      const exists = this.sql
+        .exec("SELECT 1 AS x FROM reactions WHERE msg_id = ? AND name = ? AND emoji = ?", msgId, att.name, emoji)
+        .toArray().length;
+      if (exists) {
+        this.sql.exec("DELETE FROM reactions WHERE msg_id = ? AND name = ? AND emoji = ?", msgId, att.name, emoji);
+      } else {
+        this.sql.exec("INSERT OR IGNORE INTO reactions (msg_id, name, emoji) VALUES (?, ?, ?)", msgId, att.name, emoji);
+      }
+      const rows = this.sql
+        .exec("SELECT emoji, COUNT(*) AS n FROM reactions WHERE msg_id = ? GROUP BY emoji", msgId)
+        .toArray();
+      const reactions = {};
+      for (const r of rows) reactions[r.emoji] = r.n;
+      this.broadcast({ type: "reactions", msgId, reactions });
+      return;
+    }
+
+    if (msg.type === "image") {
+      const mime = String(msg.mime || "");
+      const data = String(msg.data || "");
+      if (!IMAGE_MIMES.has(mime) || !data || data.length > MAX_IMAGE_B64) {
+        ws.send(JSON.stringify({ type: "error", text: "图片太大了，换一张小一点的" }));
+        return;
+      }
+      if (!this.rateOk(ws, att, "imgAt", 3, 30000)) {
+        ws.send(JSON.stringify({ type: "error", text: "图片发太快了，歇一会儿" }));
+        ws.serializeAttachment(att);
+        return;
+      }
+      ws.serializeAttachment(att);
+      let bytes;
+      try {
+        bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      } catch {
+        return;
+      }
+      const now = Date.now();
+      this.sql.exec("INSERT INTO images (mime, data, ts) VALUES (?, ?, ?)", mime, bytes, now);
+      const imageId = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
+      const replyName = msg.reply ? clean(msg.reply.name, MAX_NAME) : null;
+      const replyText = msg.reply ? clean(msg.reply.text, 80) : null;
+      this.sql.exec(
+        "INSERT INTO messages (name, text, ts, kind, image_id, reply_name, reply_text) VALUES (?, '', ?, 'image', ?, ?, ?)",
+        att.name, now, imageId, replyName, replyText
+      );
+      const id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
+      this.prune();
+      this.broadcast({
+        type: "msg", id, name: att.name, text: "", ts: now, kind: "image", imageId,
+        reply: replyName ? { name: replyName, text: replyText } : null, reactions: {},
+      });
+      return;
+    }
+
+    if (msg.type !== "msg") return;
+    const text = String(msg.text ?? "").trim().slice(0, MAX_TEXT);
+    if (!text) return;
+    if (!this.rateOk(ws, att, "sentAt", 8, 10000)) {
       ws.send(JSON.stringify({ type: "error", text: "发太快了，歇几秒再发" }));
       ws.serializeAttachment(att);
       return;
     }
-    att.sentAt.push(now);
     ws.serializeAttachment(att);
-
-    this.sql.exec("INSERT INTO messages (name, text, ts) VALUES (?, ?, ?)", att.name, text, now);
+    const now = Date.now();
+    const replyName = msg.reply ? clean(msg.reply.name, MAX_NAME) : null;
+    const replyText = msg.reply ? clean(msg.reply.text, 80) : null;
     this.sql.exec(
-      "DELETE FROM messages WHERE id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)",
-      KEEP_MESSAGES
+      "INSERT INTO messages (name, text, ts, kind, reply_name, reply_text) VALUES (?, ?, ?, 'text', ?, ?)",
+      att.name, text, now, replyName, replyText
     );
-    this.broadcast({ type: "msg", name: att.name, text, ts: now });
+    const id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
+    this.prune();
+    this.broadcast({
+      type: "msg", id, name: att.name, text, ts: now, kind: "text", imageId: null,
+      reply: replyName ? { name: replyName, text: replyText } : null, reactions: {},
+    });
   }
 
   async webSocketClose() {
@@ -107,7 +244,8 @@ export default {
     const url = new URL(request.url);
     const isChat = url.hostname.startsWith("chat.");
 
-    if ((isChat && url.pathname === "/ws") || url.pathname === "/chat/ws") {
+    if ((isChat && (url.pathname === "/ws" || url.pathname.startsWith("/img/"))) ||
+        url.pathname === "/chat/ws" || url.pathname.startsWith("/chat/img/")) {
       const id = env.CHAT_ROOM.idFromName("main");
       return env.CHAT_ROOM.get(id).fetch(request);
     }
