@@ -2167,7 +2167,7 @@
     const realLog = log;
     messages.forEach((x) => {
       addMsg(x, false);
-      const el = rowsById.get(x.id) || log.lastElementChild;
+      const rec = rowsById.get(x.id); const el = (rec && rec.row) || log.lastElementChild;
       if (el) tmp.append(el);
     });
     while (tmp.firstChild) frag.append(tmp.firstChild);
