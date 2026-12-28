@@ -502,6 +502,11 @@
   #player.mini .tools, #player.mini #music-queue, #player.mini #music-results { display: none; }
   #player.mini { padding-top: 8px; padding-bottom: 8px; }
   @media (prefers-color-scheme: dark) { #side-toggle { background: #16304a; } }
+  @media (max-width: 640px) {
+    #help-btn, #side-toggle { padding: 5px 9px; font-size: 12px; margin-left: 6px; }
+    header h1 { font-size: 17px; }
+    header .sub { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -720,7 +725,8 @@
       const nb = document.createElement("span"); nb.className = "bc-name"; nb.textContent = card.b || "";
       vs.append(na, badge, nb);
       const win = document.createElement("div"); win.className = "bc-win";
-      win.textContent = card.winner ? "胜者：" + card.winner : "";
+      const spoiler = Date.now() - (m.ts || 0) < 4 * 60000;
+      win.textContent = card.winner ? (spoiler ? "对战进行中，去擂台观战吧" : "胜者：" + card.winner) : "";
       const skills = document.createElement("div"); skills.className = "bc-skills";
       skills.textContent = ((card.aSkills || []).join(" / ")) + "  ·  " + ((card.bSkills || []).join(" / "));
       const btn = document.createElement("button"); btn.type = "button"; btn.textContent = "观看回放";
@@ -1104,7 +1110,7 @@
   let isAdmin = false;
   const adminMode = new URLSearchParams(location.search).get("admin") === "true";
 
-  let battleState = null, battleTimer = null, battleShown = 0;
+  let battleState = null, battleTimer = null, battleShown = 0, arenaHiddenFor = null;
   function renderBattle(b) {
     battleState = b;
     const arena = $("arena"), modal = $("invite-modal");
@@ -1112,12 +1118,14 @@
     if (b.phase === "invited") {
       arena.classList.remove("open");
       if (b.to === myName() && b.expires > Date.now()) {
-        $("invite-text").textContent = b.from + " 向你发起文字对战邀战，接受吗？（60 秒内有效）";
+        const left = Math.max(0, Math.ceil((b.expires - Date.now()) / 1000));
+        $("invite-text").textContent = b.from + " 向你发起文字对战邀战，接受吗？（" + left + " 秒内有效）";
         modal.classList.add("open");
       } else modal.classList.remove("open");
       return;
     }
     modal.classList.remove("open");
+    if (arenaHiddenFor === b.startedAt && !b.replay) { arena.classList.remove("open"); return; }
     arena.classList.add("open"); arena.classList.remove("mini");
     $("fa-name").textContent = b.a.name;
     $("fb-name").textContent = b.b.name;
@@ -1158,7 +1166,10 @@
   $("invite-accept").onclick = () => { send({ type: "battle_respond", accept: true }); $("invite-modal").classList.remove("open"); };
   $("invite-decline").onclick = () => { send({ type: "battle_respond", accept: false }); $("invite-modal").classList.remove("open"); };
   $("arena-close").onclick = () => {
-    if (!battleState?.replay) send({ type: "battle_close" });
+    if (battleState && !battleState.replay &&
+        (myName() === battleState.from || myName() === battleState.to || isAdmin)) {
+      send({ type: "battle_close" });
+    } else if (battleState) arenaHiddenFor = battleState.startedAt;
     $("arena").classList.remove("open"); clearInterval(battleTimer);
   };
   document.querySelector("#arena .arena-head b").onclick = () => $("arena").classList.toggle("mini");
