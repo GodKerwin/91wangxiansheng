@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.39";
+const VERSION = "2026-12-28.40";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -29,6 +29,7 @@ export class ChatRoom {
     this.sql.exec("CREATE TABLE IF NOT EXISTS mutes (name TEXT PRIMARY KEY, until INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bans (client_id TEXT PRIMARY KEY, name TEXT, until INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS song_log (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, title TEXT NOT NULL, ts INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS battles (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS battle_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS music_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS announcement (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, ts INTEGER NOT NULL)");
@@ -593,7 +594,25 @@ export class ChatRoom {
         events: sim.events, winner: sim.winner, startedAt, stepMs,
         endsAt: startedAt + sim.events.length * stepMs + 30000, talk: [] };
       this.saveBattle(b);
+      this.sql.exec("INSERT INTO battles (data, ts) VALUES (?, ?)", JSON.stringify(b), Date.now());
+      const battleId = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
+      const cardText = JSON.stringify({ battleId, a: cur.from, b: cur.to, winner: sim.winner,
+        aSkills: sim.a.skills, bSkills: sim.b.skills, rounds: sim.events.length });
+      this.sql.exec("INSERT INTO messages (name, text, ts, kind) VALUES ('系统', ?, ?, 'battle')", cardText, Date.now());
+      const cardMsgId = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
+      this.prune();
+      this.broadcast({ type: "msg", version: VERSION, id: cardMsgId, name: "系统", text: cardText,
+        ts: Date.now(), kind: "battle", imageId: null, reply: null, reactions: {} });
       this.sysMessage("擂台开打：" + cur.from + " VS " + cur.to + "，大家来观战！");
+      return;
+    }
+    if (msg.type === "battle_replay") {
+      const row = this.sql.exec("SELECT data FROM battles WHERE id = ?", Number(msg.battleId) || 0).toArray()[0];
+      if (!row) { ws.send(JSON.stringify({ type: "error", text: "这场回放找不到了" })); return; }
+      const b = JSON.parse(row.data);
+      b.startedAt = Date.now() + 600;
+      b.replay = true;
+      ws.send(JSON.stringify({ type: "battle", version: VERSION, battle: b }));
       return;
     }
     if (msg.type === "battle_talk") {
