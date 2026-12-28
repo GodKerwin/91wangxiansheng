@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.24";
+const VERSION = "2026-12-28.25";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -95,13 +95,13 @@ export class ChatRoom {
     this.broadcast({ type: "music", version: VERSION, music: m });
   }
 
-  sysMessage(text) {
+  sysMessage(text, kind = "text") {
     const now = Date.now();
     this.sql.exec(
-      "INSERT INTO messages (name, text, ts, kind) VALUES ('系统', ?, ?, 'text')", text, now);
+      "INSERT INTO messages (name, text, ts, kind) VALUES ('系统', ?, ?, ?)", text, now, kind);
     const id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
     this.prune();
-    this.broadcast({ type: "msg", version: VERSION, id, name: "系统", text, ts: now, kind: "text", imageId: null, reply: null, reactions: {} });
+    this.broadcast({ type: "msg", version: VERSION, id, name: "系统", text, ts: now, kind, imageId: null, reply: null, reactions: {} });
   }
 
   fairQueue(queue) {
@@ -393,6 +393,10 @@ export class ChatRoom {
     if (msg.type === "poke") {
       const target = clean(msg.target, MAX_NAME);
       if (!target || target === att.name) return;
+      if (["系统", "system", "System", "管理员", "官方", "房主", "客服"].includes(target)) {
+        ws.send(JSON.stringify({ type: "error", text: "系统不能被戳" }));
+        return;
+      }
       if (!this.rateOk(ws, att, "pokeAt", 5, 10000)) {
         ws.send(JSON.stringify({ type: "error", text: "戳太快了，歇几秒" }));
         ws.serializeAttachment(att);
@@ -400,7 +404,7 @@ export class ChatRoom {
       }
       ws.serializeAttachment(att);
       this.broadcast({ type: "poke", version: VERSION, from: att.name, to: target });
-      this.sysMessage(att.name + " 戳了 " + target + " 一下");
+      this.sysMessage(att.name + " 戳了 " + target + " 一下", "poke");
       return;
     }
 
