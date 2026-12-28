@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.25";
+const VERSION = "2026-12-28.26";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -313,6 +313,10 @@ export class ChatRoom {
       };
       const m = this.music();
       const err = (t) => ws.send(JSON.stringify({ type: "error", text: t }));
+      if (songBlocked(song.title, song.artist)) {
+        err("这类歌曲不能点，换一首吧");
+        return;
+      }
       if ((m.current && m.current.id === song.id) || m.queue.some((x) => x.id === song.id)) {
         err("这首已经在播/在队列里了");
         return;
@@ -539,6 +543,18 @@ export class ChatRoom {
 }
 
 const MUSIC_USER = "大飞哥爱唱歌";
+const BLOCKED_SONG_WORDS = [
+  "共产党", "党旗", "党徽", "党章", "入党", "毛泽东", "毛主席", "习近平", "习主席",
+  "邓小平", "江泽民", "胡锦涛", "温家宝", "李克强", "朱镕基", "周恩来", "刘少奇",
+  "政治", "革命歌曲", "红歌", "义勇军进行曲", "国歌", "国际歌", "东方红",
+  "没有共产党就没有新中国", "歌唱祖国", "我和我的祖国", "祖国", "社会主义",
+  "资本主义", "阶级斗争", "文化大革命", "文革", "六四", "天安门", "法轮功",
+  "台独", "藏独", "疆独", "港独", "反华", "辱华",
+];
+function songBlocked(title, artist) {
+  const t = (title || "") + " " + (artist || "");
+  return BLOCKED_SONG_WORDS.some((w) => t.includes(w));
+}
 async function musicProxy(request, env, url) {
   if (!env.MUSIC_TOKEN) {
     return Response.json({ error: "music token not configured" }, { status: 503 });
@@ -561,6 +577,17 @@ async function musicProxy(request, env, url) {
   const range = request.headers.get("Range");
   if (range) headers["Range"] = range;
   const upstream = await fetch("https://dl.74520.xyz/rest/" + endpoint + "?" + q, { headers });
+  if (kind === "search" && upstream.ok) {
+    try {
+      const data = await upstream.clone().json();
+      const songs = data?.["subsonic-response"]?.searchResult3?.song;
+      if (Array.isArray(songs)) {
+        data["subsonic-response"].searchResult3.song =
+          songs.filter((x) => !songBlocked(x.title, x.artist));
+        return Response.json(data);
+      }
+    } catch {}
+  }
   const out = new Headers();
   for (const h of ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Cache-Control"]) {
     const v = upstream.headers.get(h);
