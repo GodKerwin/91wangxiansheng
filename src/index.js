@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.85";
+const VERSION = "2026-12-28.86";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -34,6 +34,8 @@ export class ChatRoom {
     this.sql.exec("CREATE TABLE IF NOT EXISTS avatars (name TEXT PRIMARY KEY, image_id INTEGER NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS signatures (name TEXT PRIMARY KEY, sig TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS song_log (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, title TEXT NOT NULL, ts INTEGER NOT NULL)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_reactions_msg ON reactions(msg_id)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_messages_name ON messages(name)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS battles (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS battle_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS music_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
@@ -78,6 +80,9 @@ export class ChatRoom {
   }
 
   prune() {
+    const now = Date.now();
+    if (this._lastPrune && now - this._lastPrune < 60000) return;
+    this._lastPrune = now;
     this.sql.exec(
       "DELETE FROM reactions WHERE msg_id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)",
       KEEP_MESSAGES

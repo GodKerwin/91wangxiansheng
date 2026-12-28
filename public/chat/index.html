@@ -858,6 +858,12 @@
   /* 工具条永不溢出：自己消息靠右时工具条向左展开 */
   .row.mine .toolbar { right:auto; left:8px; }
   .toolbar { max-width:calc(100% - 16px); }
+
+  /* 擂台防溢出 */
+  #arena { overflow:hidden; max-width:100%; }
+  #arena .fighter, #arena .side { min-width:0; overflow:hidden; }
+  #arena .fname, #arena .fmeta, #arena .skills { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  body { overflow-x:hidden; }
 </style>
 </head>
 <body>
@@ -1286,7 +1292,7 @@
       bubble.append(vid);
     } else if (m.kind === "image" && m.imageId) {
       const img = document.createElement("img");
-      img.className = "chat-img"; img.src = imgBase + m.imageId; img.alt = "图片"; img.loading = "lazy";
+      img.className = "chat-img"; img.src = imgBase + m.imageId; img.alt = "图片"; img.loading = "lazy"; img.decoding = "async";
       img.onclick = () => { lightbox.querySelector("img").src = img.src; lightbox.classList.add("open"); };
       img.onload = () => { if (scroll) log.scrollTop = log.scrollHeight; };
       bubble.append(img);
