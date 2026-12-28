@@ -2268,6 +2268,63 @@
       recTimer = setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, 60000);
     } catch { addSys("无法使用麦克风，请检查浏览器权限"); }
   };
+
+  // 礼物特效：Canvas 粒子 + 横幅队列（参考直播间飘屏：分层、队列、连击合并）
+  const giftQueue = [];
+  let giftPlaying = false;
+  function playGift(m) {
+    const last = giftQueue[giftQueue.length - 1];
+    if (last && last.from === m.from && last.to === m.to && last.gift === m.gift) last.combo++;
+    else giftQueue.push({ ...m, combo: 1 });
+    if (!giftPlaying) nextGift();
+  }
+  function nextGift() {
+    const m = giftQueue.shift();
+    if (!m) { giftPlaying = false; return; }
+    giftPlaying = true;
+    const icons = { dorayaki: "🥮", bell: "🔔", door: "🚪", rocket: "🚀", flower: "🌸", crown: "👑" };
+    const names = { dorayaki: "铜锣烧", bell: "铃铛", door: "任意门", rocket: "火箭", flower: "鲜花", crown: "皇冠" };
+    const banner = document.createElement("div");
+    banner.className = "gift-banner";
+    banner.textContent = m.from + " 送给 " + m.to + " " + icons[m.gift] + " " + names[m.gift] + (m.combo > 1 ? " ×" + m.combo : "");
+    document.body.append(banner);
+    setTimeout(() => banner.remove(), 3200);
+    giftCanvas(icons[m.gift]);
+    setTimeout(nextGift, 1400);
+  }
+  function giftCanvas(icon) {
+    const c = document.createElement("canvas");
+    c.style.cssText = "position:fixed;inset:0;z-index:119;pointer-events:none";
+    c.width = innerWidth; c.height = innerHeight;
+    document.body.append(c);
+    const ctx = c.getContext("2d");
+    const parts = [];
+    for (let i = 0; i < 46; i++) parts.push({
+      x: innerWidth * (0.15 + Math.random() * 0.7), y: innerHeight + 40,
+      vy: -(3.2 + Math.random() * 4.5), vx: (Math.random() - 0.5) * 1.6,
+      size: 26 + Math.random() * 38, rot: (Math.random() - 0.5) * 0.6, vr: (Math.random() - 0.5) * 0.04,
+      delay: Math.random() * 500, spark: Math.random() < 0.35,
+    });
+    const t0 = performance.now();
+    (function frame(now) {
+      const t = now - t0;
+      ctx.clearRect(0, 0, c.width, c.height);
+      let alive = false;
+      for (const p of parts) {
+        if (t < p.delay) { alive = true; continue; }
+        p.y += p.vy; p.x += p.vx + Math.sin((t + p.delay) / 280) * 0.9; p.rot += p.vr; p.vy *= 0.995;
+        const alpha = Math.max(0, Math.min(1, p.y / (innerHeight * 0.55)));
+        if (p.y > -80) alive = true;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.font = p.size + "px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(p.spark ? "✨" : icon, 0, 0);
+        ctx.restore();
+      }
+      if (alive && t < 4200) requestAnimationFrame(frame); else c.remove();
+    })(t0);
+  }
   let adminRetried = false;
   function adminLogin() {
     if (!adminMode) return;
@@ -2335,22 +2392,7 @@
         musicState = m.music;
         renderMusic();
       } else if (m.type === "gift") {
-        const icons = { dorayaki: "🥮", bell: "🔔", door: "🚪", rocket: "🚀", flower: "🌸", crown: "👑" };
-        const banner = document.createElement("div");
-        banner.className = "gift-banner";
-        banner.textContent = m.from + " 送给 " + m.to + " " + (icons[m.gift] || "🎁");
-        document.body.append(banner);
-        setTimeout(() => banner.remove(), 3200);
-        for (let i = 0; i < 9; i++) {
-          const el = document.createElement("div");
-          el.className = "gift-float";
-          el.textContent = icons[m.gift] || "🎁";
-          el.style.left = (14 + Math.random() * 72) + "vw";
-          el.style.bottom = "10vh";
-          el.style.animationDelay = (i * 0.13) + "s";
-          document.body.append(el);
-          setTimeout(() => el.remove(), 4000);
-        }
+        playGift(m);
       } else if (m.type === "poke") {
         if (m.to === myName()) {
           document.body.classList.remove("shaking");
