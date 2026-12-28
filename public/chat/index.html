@@ -871,6 +871,8 @@
   .meta, .meta b { color:var(--ink); }
 
   .sys { align-self:center !important; margin-left:auto !important; margin-right:auto !important; text-align:center; }
+
+  .no-anim, .no-anim * { animation:none !important; }
 </style>
 </head>
 <body>
@@ -2153,7 +2155,7 @@
   log.addEventListener("wheel", () => { userScrolled = true; }, { passive: true });
   log.addEventListener("touchmove", () => { userScrolled = true; }, { passive: true });
   log.addEventListener("scroll", () => {
-    if (userScrolled && Date.now() - enteredAt > 1500 && log.scrollTop < 80 && !historyDone && !loadingMore && oldestId) {
+    if (userScrolled && Date.now() - enteredAt > 1500 && log.scrollTop < 600 && !historyDone && !loadingMore && oldestId) {
       loadingMore = true;
       send({ type: "history_more", before: oldestId });
     }
@@ -2167,6 +2169,7 @@
     // 临时渲染到片段：借 addMsg 逻辑逐条构建后前插
     const tmp = document.createElement("div");
     const realLog = log;
+    log.classList.add("no-anim");
     messages.forEach((x) => {
       addMsg(x, false);
       const rec = rowsById.get(x.id); const el = (rec && rec.row) || log.lastElementChild;
@@ -2176,6 +2179,7 @@
     log.insertBefore(frag, keep);
     oldestId = messages[0].id;
     log.scrollTop = prevTop + (log.scrollHeight - prevH);
+    requestAnimationFrame(() => log.classList.remove("no-anim"));
   }
   let adminRetried = false;
   function adminLogin() {
@@ -2281,7 +2285,7 @@
         if (!m.messages.length) addSys("还没有人说话，来发第一条吧");
         m.messages.forEach((x) => addMsg(x, false));
         oldestId = m.messages.length ? m.messages[0].id : 0;
-        historyDone = m.messages.length < 20;
+        historyDone = m.messages.length < 40;
         const toBottom = () => { log.scrollTop = log.scrollHeight; };
         requestAnimationFrame(toBottom);
         [80, 250, 600, 1200].forEach((t) => setTimeout(toBottom, t));

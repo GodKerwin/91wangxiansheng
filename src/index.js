@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.93";
+const VERSION = "2026-12-28.94";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -50,7 +50,7 @@ export class ChatRoom {
     if (!cols.includes("deleted_by")) this.sql.exec("ALTER TABLE messages ADD COLUMN deleted_by TEXT");
   }
 
-  history(limit = 20, beforeId = 0) {
+  history(limit = 40, beforeId = 0) {
     const rows = this.sql
       .exec(
         beforeId
