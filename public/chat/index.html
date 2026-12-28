@@ -15,7 +15,7 @@
   body {
     font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
     color: var(--ink); height: 100dvh;
-    max-width: 1180px; margin: 0 auto; position: relative;
+    max-width:none; margin:0; position: relative;
     background:
       radial-gradient(circle, rgba(21,147,230,.07) 1.2px, transparent 1.3px) 0 0/26px 26px,
       radial-gradient(560px 300px at 85% -60px, rgba(255,255,255,.95), transparent 70%),
@@ -651,7 +651,7 @@
     border-radius:999px; padding:3px 10px; cursor:pointer; font-size:12px; }
 
   /* ===== v69 A方案大改：Discord 风 ===== */
-  #layout { max-width:1240px; }
+  #layout { max-width:none; width:100%; }
   #rail { width:60px; flex:none; display:flex; flex-direction:column; align-items:center;
     gap:10px; padding:14px 0; background:color-mix(in srgb, var(--blue) 14%, transparent);
     border-right:1px solid var(--line); }
