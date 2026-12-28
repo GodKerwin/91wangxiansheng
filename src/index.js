@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.43";
+const VERSION = "2026-12-28.44";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -623,6 +623,10 @@ export class ChatRoom {
       if (att.name !== cur.from && att.name !== cur.to) return;
       const text = clean(msg.text, 200);
       if (!text) return;
+      if (textBlocked(text)) {
+        ws.send(JSON.stringify({ type: "error", text: "这类内容不能发，换个话题吧" }));
+        return;
+      }
       cur.talk = [...(cur.talk || []), { name: att.name, text, ts: Date.now() }].slice(-50);
       this.saveBattle(cur);
       return;
@@ -633,6 +637,25 @@ export class ChatRoom {
       if (att.admin || att.name === cur.from || att.name === cur.to) {
         if (cur.phase === "fighting" && Date.now() < cur.startedAt + cur.events.length * cur.stepMs && !att.admin) return;
         this.saveBattle(null);
+      }
+      return;
+    }
+    if (msg.type === "battle_cheer") {
+      const cur = this.battle();
+      if (!cur || cur.phase !== "fighting") return;
+      const emoji = String(msg.emoji || "");
+      if (!["👍", "🔥", "🎉", "👏", "💪"].includes(emoji)) return;
+      if (!this.rateOk(ws, att, "cheerAt", 6, 10000)) { ws.serializeAttachment(att); return; }
+      ws.serializeAttachment(att);
+      this.broadcast({ type: "battle_cheer", version: VERSION, emoji, name: att.name });
+      return;
+    }
+    if (msg.type === "music_remove") {
+      const m = this.music();
+      const idx = Number(msg.index);
+      if (Number.isInteger(idx) && m.queue[idx] && (m.queue[idx].by === att.name || att.admin)) {
+        m.queue.splice(idx, 1);
+        this.saveMusic(m);
       }
       return;
     }
@@ -742,6 +765,10 @@ export class ChatRoom {
     if (msg.type !== "msg") return;
     const text = String(msg.text ?? "").trim().slice(0, MAX_TEXT);
     if (!text) return;
+    if (textBlocked(text)) {
+      ws.send(JSON.stringify({ type: "error", text: "这类内容不能发，换个话题吧" }));
+      return;
+    }
     if (!this.rateOk(ws, att, "sentAt", 8, 10000)) {
       this.strike(ws, att, "发送太频繁");
       return;
@@ -795,6 +822,9 @@ const BLOCKED_SONG_WORDS = [
   "资本主义", "阶级斗争", "文化大革命", "文革", "六四", "天安门", "法轮功",
   "台独", "藏独", "疆独", "港独", "反华", "辱华",
 ];
+function textBlocked(text) {
+  return BLOCKED_SONG_WORDS.some((w) => (text || "").includes(w));
+}
 function songBlocked(title, artist) {
   const t = (title || "") + " " + (artist || "");
   return BLOCKED_SONG_WORDS.some((w) => t.includes(w));

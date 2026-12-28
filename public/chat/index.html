@@ -508,6 +508,18 @@
     header .sub { display: none; }
   }
   .chat-video { max-width: min(360px, 72vw); max-height: 420px; border-radius: 12px; display: block; background: #000; }
+  #arena { position: relative; }
+  #arena-cheer { display: flex; gap: 8px; margin-top: 10px; }
+  #arena-cheer button { border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08);
+    border-radius: 999px; padding: 5px 14px; font-size: 16px; cursor: pointer; }
+  #arena-cheer button:hover { background: rgba(245,179,1,.35); }
+  .cheer-float { position: absolute; bottom: 54px; font-size: 26px; pointer-events: none;
+    animation: cheerUp 2.2s ease-out forwards; z-index: 5; }
+  @keyframes cheerUp {
+    0% { transform: translateY(0) scale(.7); opacity: 0; }
+    15% { opacity: 1; }
+    100% { transform: translateY(-150px) scale(1.25) rotate(12deg); opacity: 0; }
+  }
 </style>
 </head>
 <body>
@@ -580,6 +592,7 @@
     <div class="vs-badge">VS</div>
     <div class="fighter right"><div class="fname" id="fb-name"></div><div class="bar hp"><i id="fb-hp" style="width:100%"></i></div><div class="bar en"><i id="fb-en" style="width:20%"></i></div><div class="fmeta" id="fb-meta"></div></div>
   </div>
+  <div id="arena-cheer"></div>
   <div id="arena-log"></div>
   <div id="arena-talk"></div>
   <div class="talk-row" id="arena-talk-row" style="display:none">
@@ -960,10 +973,12 @@
       row.innerHTML = '<div class="s-info"><div class="s-title"></div><div class="s-artist"></div></div>';
       row.querySelector(".s-title").textContent = (i + 1) + ". " + song.title;
       row.querySelector(".s-artist").textContent = song.artist + (song.by ? " · " + song.by + " 点的" : "");
-      if (adminMode) {
+      if (adminMode || song.by === myName()) {
         const rm = document.createElement("button");
         rm.type = "button"; rm.textContent = "移除";
-        rm.onclick = () => adminAction("remove_queue", { index: i });
+        rm.onclick = () => adminMode && song.by !== myName()
+          ? adminAction("remove_queue", { index: i })
+          : send({ type: "music_remove", index: i });
         row.append(rm);
       }
       q.append(row);
@@ -1170,6 +1185,19 @@
     clearInterval(battleTimer);
     battleTimer = setInterval(tick, 300);
   }
+  for (const e of ["👍", "🔥", "🎉", "👏", "💪"]) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = e; b.title = "助威";
+    b.onclick = () => send({ type: "battle_cheer", emoji: e });
+    $("arena-cheer").append(b);
+  }
+  function floatCheer(emoji) {
+    const el = document.createElement("span");
+    el.className = "cheer-float"; el.textContent = emoji;
+    el.style.left = (8 + Math.random() * 84) + "%";
+    $("arena").append(el);
+    setTimeout(() => el.remove(), 2300);
+  }
   $("invite-accept").onclick = () => { send({ type: "battle_respond", accept: true }); $("invite-modal").classList.remove("open"); };
   $("invite-decline").onclick = () => { send({ type: "battle_respond", accept: false }); $("invite-modal").classList.remove("open"); };
   $("arena-close").onclick = () => {
@@ -1210,7 +1238,7 @@
     <ul>
       <li>在线列表点「邀战」指定对手，对方接受才开打，60 秒不回应过期</li>
       <li>文字对战：100 血 20 怒气，随机技能模板，暴击/斩杀/吸血/护盾/狂怒，怒气满放绝招</li>
-      <li>全房间实时观战；参战双方在擂台里有专属对话区；打完擂台自动收起，点标题可展开战报</li>
+      <li>全房间实时观战，观战者点表情助威飘字；参战双方在擂台里有专属对话区；打完擂台自动收起，点标题可展开战报</li>
     </ul>
     <h4>互动</h4>
     <ul>
@@ -1237,6 +1265,14 @@
     helpBody.scrollTop = 0;
   };
   $("help-btn").onclick = () => { showHelp("tour"); $("help-modal").classList.add("open"); };
+  if (!localStorage.getItem("chat-visited")) {
+    localStorage.setItem("chat-visited", "1");
+    setTimeout(() => {
+      addSys("欢迎来到聊天室！可以点歌一起听、邀战擂台、戳一戳，先看看功能导览吧");
+      showHelp("tour");
+      $("help-modal").classList.add("open");
+    }, 800);
+  }
   $("tab-tour").onclick = () => showHelp("tour");
   $("tab-log").onclick = () => showHelp("log");
   $("help-close").onclick = () => $("help-modal").classList.remove("open");
@@ -1302,7 +1338,9 @@
         if (!window.__chatVersion) window.__chatVersion = m.version;
         else if (window.__chatVersion !== m.version) $("update-bar").classList.add("open");
       }
-      if (m.type === "battle") {
+      if (m.type === "battle_cheer") {
+        floatCheer(m.emoji);
+      } else if (m.type === "battle") {
         renderBattle(m.battle);
       } else if (m.type === "admin_ok") {
 
