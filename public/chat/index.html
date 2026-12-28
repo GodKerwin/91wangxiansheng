@@ -840,6 +840,20 @@
   html[data-theme="linear"] .row.mine .bubble { background:#111 !important; color:#fff !important; }
   html[data-theme="paper"] .row.mine .bubble { background:#f0e2cc !important; }
   .row.mine .reactions { justify-content:flex-end; }
+
+  #player { display:none; }
+  #player.show { display:block; }
+  #battle-history-mask { display:none; position:fixed; inset:0; z-index:84; background:rgba(8,40,70,.35); }
+  #battle-history-mask.open { display:block; }
+  #battle-history { display:none; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+    z-index:85; width:min(440px,92vw); max-height:82dvh; overflow-y:auto; background:var(--card); color:var(--ink);
+    border-radius:20px; padding:22px; box-shadow:0 20px 60px rgba(20,49,74,.3); }
+  #battle-history.open { display:block; }
+  .bh-row { display:flex; align-items:center; gap:10px; padding:11px 12px; border:1px solid var(--line);
+    border-radius:14px; margin-bottom:9px; cursor:pointer; }
+  .bh-row:hover { border-color:var(--blue); }
+  .bh-row .bh-vs { flex:1; min-width:0; }
+  .bh-row small { color:var(--muted); display:block; }
 </style>
 </head>
 <body>
@@ -938,6 +952,12 @@
     <h4>收到的反馈（仅管理员可见）</h4>
     <div id="fb-list"></div>
   </div>
+</div>
+<div id="battle-history-mask"></div>
+<div id="battle-history">
+  <h3>历史战报</h3>
+  <p style="color:var(--muted);font-size:13px;margin:6px 0 14px">点任意一场观看回放；想打新局去在线列表邀战</p>
+  <div id="bh-list"></div>
 </div>
 <div id="profile-mask"></div>
 <div id="profile-card">
@@ -1411,6 +1431,7 @@
     return Math.max(0, (end - musicState.startedAt) / 1000);
   }
   function renderMusic() {
+    $("player").classList.toggle("show", playerPinned || !!musicState.current);
     const cur = musicState.current;
     $("p-title").textContent = cur ? cur.title : "一起听歌";
     $("p-artist").textContent = cur
@@ -2043,12 +2064,6 @@
   }
 
   $("rail-home").onclick = () => { $("log").scrollTo({ top: $("log").scrollHeight, behavior: "smooth" }); };
-  $("rail-music").onclick = () => { $("player").scrollIntoView({ behavior: "smooth", block: "center" }); $("music-q")?.focus(); };
-  $("rail-arena").onclick = () => {
-    const a = $("arena");
-    if (a.classList.contains("open")) a.scrollIntoView({ behavior: "smooth", block: "center" });
-    else addSys("还没有对战，去在线列表邀战一位吧");
-  };
   $("rail-settings").onclick = (ev) => {
     ev.stopPropagation();
     const pop = $("theme-pop");
@@ -2073,6 +2088,43 @@
     chip.title = "我的资料（头像/昵称/签名）";
     $("rail").prepend(chip);
   })();
+
+  // 音乐按钮唤出/收起播放器；有歌时自动显示
+  let playerPinned = false;
+  $("rail-music").onclick = () => {
+    playerPinned = !playerPinned;
+    $("player").classList.toggle("show", playerPinned || !!musicState.current);
+    if (playerPinned) $("music-q")?.focus();
+  };
+  // 擂台按钮打开历史战报
+  $("rail-arena").onclick = () => {
+    $("battle-history").classList.add("open");
+    $("battle-history-mask").classList.add("open");
+    send({ type: "battle_list" });
+  };
+  $("battle-history-mask").onclick = () => {
+    $("battle-history").classList.remove("open");
+    $("battle-history-mask").classList.remove("open");
+  };
+  function renderBattleHistory(rows) {
+    const list = $("bh-list"); list.innerHTML = "";
+    if (!rows.length) { list.textContent = "还没有对战记录，去在线列表邀战一位吧"; return; }
+    for (const r of rows) {
+      const row = document.createElement("div"); row.className = "bh-row";
+      const vs = document.createElement("div"); vs.className = "bh-vs";
+      vs.innerHTML = "<b></b> VS <b></b><small></small>";
+      vs.children[0].textContent = r.a; vs.children[1].textContent = r.b;
+      vs.children[2].textContent = new Date(r.ts).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) + " · 胜者 " + r.winner;
+      const btn = document.createElement("span"); btn.textContent = "回放 ›";
+      row.append(vs, btn);
+      row.onclick = () => {
+        $("battle-history").classList.remove("open");
+        $("battle-history-mask").classList.remove("open");
+        send({ type: "battle_replay", battleId: r.id });
+      };
+      list.append(row);
+    }
+  }
   let adminRetried = false;
   function adminLogin() {
     if (!adminMode) return;
@@ -2109,7 +2161,9 @@
         if (!window.__chatVersion) window.__chatVersion = m.version;
         else if (window.__chatVersion !== m.version) $("update-bar").classList.add("open");
       }
-      if (m.type === "feedback_ok") {
+      if (m.type === "battle_list") {
+        renderBattleHistory(m.rows || []);
+      } else if (m.type === "feedback_ok") {
         addSys("反馈已提交，谢谢！房主会看的");
       } else if (m.type === "feedback_list") {
         renderFeedback(m.rows || []);

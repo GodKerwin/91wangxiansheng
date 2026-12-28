@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.80";
+const VERSION = "2026-12-28.81";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -788,6 +788,11 @@ export class ChatRoom {
       this.sql.exec("UPDATE feedback SET done = 1 - done WHERE id = ?", Number(msg.id));
       const rows = this.sql.exec("SELECT id, name, kind, text, ts, done FROM feedback ORDER BY done ASC, id DESC LIMIT 100").toArray();
       ws.send(JSON.stringify({ type: "feedback_list", rows }));
+      return;
+    }
+    if (msg.type === "battle_list") {
+      const rows = this.sql.exec("SELECT id, a, b, winner, ts FROM battles ORDER BY id DESC LIMIT 30").toArray();
+      ws.send(JSON.stringify({ type: "battle_list", rows }));
       return;
     }
     if (msg.type === "typing") {
