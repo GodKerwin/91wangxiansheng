@@ -882,6 +882,13 @@
   #log { overflow-x:hidden; }
   .row, .bubble { max-width:100%; }
   img, video, audio { max-width:100%; }
+
+  #arena { overflow:hidden; box-sizing:border-box; }
+  #arena .vs { width:100%; box-sizing:border-box; }
+  #arena .fighter { flex:1 1 0; min-width:0; overflow:hidden; }
+  #arena .fname { display:block; max-width:100%; }
+  #arena .fmeta { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  #arena.open { animation:none; }
 </style>
 </head>
 <body>
