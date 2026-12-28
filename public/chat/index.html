@@ -284,6 +284,19 @@
   #profile-card .p-actions button.ghost { background: rgba(21,147,230,.12); color: var(--blue-dark); }
   #profile-mask { position: fixed; inset: 0; z-index: 59; background: rgba(8, 40, 70, .25); display: none; }
   #profile-mask.open { display: block; }
+  .row.sys-msg .bubble {
+    background: linear-gradient(135deg, rgba(21,147,230,.14), rgba(21,147,230,.06));
+    border: 1px solid rgba(21,147,230,.35); color: var(--ink);
+  }
+  .sys-badge {
+    display: inline-flex; align-items: center; gap: 3px; vertical-align: -2px;
+    margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+    background: linear-gradient(135deg, #37a9f2, var(--blue-dark)); color: #fff;
+    font-size: 10.5px; font-weight: 700; letter-spacing: .5px;
+  }
+  .sys-badge svg { width: 11px; height: 11px; }
+  .avatar.sys-avatar { background: linear-gradient(135deg, #37a9f2, var(--blue-dark)) !important; }
+  .avatar.sys-avatar svg { width: 55%; height: 55%; }
 </style>
 </head>
 <body>
@@ -446,11 +459,17 @@
     const grouped = lastRendered && lastRendered.name === m.name && m.ts - lastRendered.ts < 3 * 60 * 1000;
     lastRendered = { name: m.name, ts: m.ts };
     const row = document.createElement("div");
-    row.className = "row" + (m.name === myName() ? " mine" : "") + (grouped ? " grouped" : "");
+    const isSys = m.name === "系统";
+    row.className = "row" + (m.name === myName() ? " mine" : "") + (grouped ? " grouped" : "") + (isSys ? " sys-msg" : "");
     const avatar = document.createElement("div");
     avatar.className = "avatar";
     avatar.style.background = avatarColor(m.name);
-    avatar.textContent = [...m.name][0] || "?";
+    if (isSys) {
+      avatar.classList.add("sys-avatar");
+      avatar.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+    } else {
+      avatar.textContent = [...m.name][0] || "?";
+    }
     avatar.title = "查看资料卡，双击戳一戳";
     let avatarClickTimer = null;
     avatar.onclick = () => {
@@ -465,7 +484,11 @@
     body.className = "body";
     const meta = document.createElement("div");
     meta.className = "meta";
-    meta.textContent = m.name;
+    if (isSys) {
+      meta.innerHTML = '系统<span class="sys-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>官方</span>';
+    } else {
+      meta.textContent = m.name;
+    }
     const bubble = document.createElement("div");
     bubble.className = "bubble";
     if (m.reply) {

@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.18";
+const VERSION = "2026-12-28.19";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -224,13 +224,12 @@ export class ChatRoom {
       }
       const myClient = clean(msg.clientId, 40);
       att.clientId = myClient;
-      const taken = new Set(
-        this.state.getWebSockets()
+      const taken = new Set(["系统", "system", "System", "管理员", "官方", "房主", "客服"]);
+      for (const n of this.state.getWebSockets()
           .filter((other) => other !== ws && other.readyState === 1)
           .map((other) => other.deserializeAttachment())
           .filter((a) => a && a.name && !(myClient && a.clientId === myClient))
-          .map((a) => a.name)
-      );
+          .map((a) => a.name)) taken.add(n);
       let name = wanted;
       while (taken.has(name)) {
         name = wanted.slice(0, MAX_NAME - 3) + Math.floor(10 + Math.random() * 90);
