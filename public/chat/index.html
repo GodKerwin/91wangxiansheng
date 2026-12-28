@@ -914,6 +914,9 @@
   @keyframes giftRocket { 0%{transform:translate(-50%,60vh) scale(.7);opacity:0} 12%{opacity:1} 55%{transform:translate(-50%,-50%) scale(1.25)} 78%{transform:translate(-50%,-62%) scale(1.15)} 100%{transform:translate(-50%,-130vh) scale(1);opacity:0} }
   .gift-hero.car { animation:giftCar 2.4s cubic-bezier(.2,.8,.3,1) forwards; }
   @keyframes giftCar { 0%{transform:translate(-130vw,-50%) scale(1.1);opacity:0} 18%{opacity:1} 45%{transform:translate(-50%,-50%) scale(1.25)} 70%{transform:translate(-42%,-50%) scale(1.2)} 100%{transform:translate(130vw,-50%) scale(1.1);opacity:0} }
+
+  .gift-hero svg { width:170px; height:170px; display:block; }
+  #gift-picker button svg { width:22px; height:22px; vertical-align:-5px; margin-right:4px; }
 </style>
 </head>
 <body>
@@ -1692,6 +1695,7 @@
   });
 
   $("pc-gift").onclick = () => { const gp = $("gift-picker"); gp.style.display = gp.style.display === "none" ? "flex" : "none"; };
+  document.querySelectorAll("#gift-picker button").forEach((b) => { b.innerHTML = GIFT_SVG[b.dataset.gift] + b.textContent.replace(/^\S+\s/, ""); });
   document.querySelectorAll("#gift-picker button").forEach((b) => b.onclick = () => {
     if (profileTarget && profileTarget !== myName()) send({ type: "gift", target: profileTarget, gift: b.dataset.gift });
     closeProfile();
@@ -1713,8 +1717,7 @@
   };
   $("pc-at").onclick = () => {
     if (profileTarget) {
-      input.value = "@" + profileTarget + " " + input.value;
-      input.focus();
+      const tx = $("text"); tx.value = "@" + profileTarget + " " + tx.value; tx.focus();
     }
     closeProfile();
   };
@@ -2281,6 +2284,15 @@
   };
 
   // 礼物特效：Canvas 粒子 + 横幅队列（参考直播间飘屏：分层、队列、连击合并）
+
+  const GIFT_SVG = {
+    heart: '<svg viewBox="0 0 100 100"><defs><linearGradient id="gh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a9c"/><stop offset="1" stop-color="#e01e4f"/></linearGradient></defs><path d="M50 86C20 62 8 44 8 29 8 15 18 6 30 6c9 0 16 5 20 12 4-7 11-12 20-12 12 0 22 9 22 23 0 15-12 33-42 57z" fill="url(#gh)"/><ellipse cx="32" cy="26" rx="11" ry="7" fill="#fff" opacity=".45" transform="rotate(-24 32 26)"/></svg>',
+    rose: '<svg viewBox="0 0 100 100"><path d="M50 58v34" stroke="#2e9e5b" stroke-width="6" stroke-linecap="round"/><path d="M50 76c-12 2-20-4-22-14 12-2 20 4 22 14z" fill="#35b36b"/><path d="M50 84c12 2 20-4 22-14-12-2-20 4-22 14z" fill="#2e9e5b"/><circle cx="50" cy="34" r="24" fill="#d90429"/><path d="M38 22c8-6 20-4 24 4-8 6-20 4-24-4z" fill="#ff4d6d"/><path d="M42 40c6 6 16 6 20-2-7-5-16-4-20 2z" fill="#a4133c"/><circle cx="50" cy="33" r="7" fill="#ff8fa3"/></svg>',
+    balloon: '<svg viewBox="0 0 100 100"><defs><linearGradient id="gb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff8a3d"/><stop offset=".5" stop-color="#ffd34d"/><stop offset="1" stop-color="#ff4d6d"/></linearGradient></defs><ellipse cx="50" cy="36" rx="30" ry="34" fill="url(#gb)"/><path d="M50 2v68M32 8c8 18 8 38 0 56M68 8c-8 18-8 38 0 56" stroke="#fff" stroke-width="3" fill="none" opacity=".55"/><path d="M38 70l6 12M62 70l-6 12" stroke="#8a5a2b" stroke-width="3"/><rect x="40" y="82" width="20" height="13" rx="3" fill="#a9713a"/></svg>',
+    car: '<svg viewBox="0 0 120 100"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4dc3ff"/><stop offset="1" stop-color="#0b6fb4"/></linearGradient></defs><path d="M8 66c14-4 22-8 30-18 6-8 14-12 26-12h10c14 0 24 6 32 16l8 10c4 5 2 12-4 12H14c-6 0-10-5-6-8z" fill="url(#gc)"/><path d="M42 48c5-7 12-10 21-10h8c10 0 18 4 24 12z" fill="#dff4ff"/><circle cx="34" cy="76" r="13" fill="#16233a"/><circle cx="34" cy="76" r="6" fill="#c9d6e3"/><circle cx="88" cy="76" r="13" fill="#16233a"/><circle cx="88" cy="76" r="6" fill="#c9d6e3"/><rect x="8" y="60" width="104" height="5" rx="2" fill="#ffd34d"/></svg>',
+    rocket: '<svg viewBox="0 0 100 110"><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dfe9f5"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#b9c9dc"/></linearGradient></defs><path d="M50 4c16 16 22 36 20 58H30C28 40 34 20 50 4z" fill="url(#gr)"/><circle cx="50" cy="38" r="11" fill="#1593e6" stroke="#ffd34d" stroke-width="4"/><path d="M30 52c-10 8-14 20-13 32l14-8zM70 52c10 8 14 20 13 32l-14-8z" fill="#e5484d"/><path d="M38 62h24l-4 16H42z" fill="#ff8a3d"/><path d="M50 108c-8-10-8-20 0-30 8 10 8 20 0 30z" fill="#ffd34d"/><path d="M50 98c-4-6-4-12 0-18 4 6 4 12 0 18z" fill="#ff6b35"/></svg>',
+    carnival: '<svg viewBox="0 0 110 100"><circle cx="55" cy="42" r="34" fill="none" stroke="#7c5cff" stroke-width="6"/><g fill="#ffd34d"><circle cx="55" cy="8" r="7"/><circle cx="89" cy="42" r="7"/><circle cx="55" cy="76" r="7"/><circle cx="21" cy="42" r="7"/><circle cx="79" cy="18" r="6"/><circle cx="79" cy="66" r="6"/><circle cx="31" cy="66" r="6"/><circle cx="31" cy="18" r="6"/></g><path d="M55 42L21 42M55 42l34 0M55 42V8M55 42v34M55 42L31 18M55 42l24 24M55 42l24-24M55 42L31 66" stroke="#ff4d6d" stroke-width="3"/><circle cx="55" cy="42" r="8" fill="#ff4d6d"/><path d="M55 50L38 96M55 50l17 46" stroke="#4a3a8a" stroke-width="6" stroke-linecap="round"/></svg>',
+  };
   const giftQueue = [];
   let giftPlaying = false;
   function playGift(m) {
@@ -2297,11 +2309,11 @@
     const names = { heart: "小心心", rose: "玫瑰", balloon: "热气球", car: "跑车", rocket: "火箭", carnival: "嘉年华" };
     const banner = document.createElement("div");
     banner.className = "gift-banner";
-    banner.textContent = m.from + " 送给 " + m.to + " " + icons[m.gift] + " " + names[m.gift] + (m.combo > 1 ? " ×" + m.combo : "");
+    banner.textContent = m.from + " 送给 " + m.to + " " + names[m.gift] + (m.combo > 1 ? " ×" + m.combo : "");
     document.body.append(banner);
     setTimeout(() => banner.remove(), 3200);
     giftCanvas(icons[m.gift], m.gift);
-    const hero = document.createElement("div"); hero.className = "gift-hero" + (m.gift === "rocket" ? " rocket" : m.gift === "car" ? " car" : ""); hero.textContent = icons[m.gift];
+    const hero = document.createElement("div"); hero.className = "gift-hero" + (m.gift === "rocket" ? " rocket" : m.gift === "car" ? " car" : ""); hero.innerHTML = GIFT_SVG[m.gift];
     const ring = document.createElement("div"); ring.className = "gift-ring";
     document.body.append(ring, hero);
     setTimeout(() => { hero.remove(); ring.remove(); }, 2600);
