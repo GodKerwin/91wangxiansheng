@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.44";
+const VERSION = "2026-12-28.45";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -638,6 +638,17 @@ export class ChatRoom {
         if (cur.phase === "fighting" && Date.now() < cur.startedAt + cur.events.length * cur.stepMs && !att.admin) return;
         this.saveBattle(null);
       }
+      return;
+    }
+    if (msg.type === "battle_finish") {
+      const cur = this.battle();
+      if (!cur || cur.phase !== "fighting" || cur.announced) return;
+      const playEnd = cur.startedAt + cur.events.length * cur.stepMs;
+      if (Date.now() < playEnd - 2000) return;
+      cur.announced = true;
+      this.saveBattle(cur);
+      const loser = cur.winner === cur.from ? cur.to : cur.from;
+      this.sysMessage("擂台结果：" + cur.winner + " 战胜 " + loser + "！");
       return;
     }
     if (msg.type === "battle_cheer") {

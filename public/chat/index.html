@@ -1179,7 +1179,8 @@
       $("fb-hp").style.width = sb.hp + "%"; $("fb-en").style.width = sb.en + "%";
       $("fa-meta").textContent = "血 " + sa.hp + " · 怒 " + sa.en + (sa.shield ? " · 护盾" : "") + (sa.rage ? " · 狂怒" : "") + " · " + b.a.skills.join("/");
       $("fb-meta").textContent = "血 " + sb.hp + " · 怒 " + sb.en + (sb.shield ? " · 护盾" : "") + (sb.rage ? " · 狂怒" : "") + " · " + b.b.skills.join("/");
-      if (idx >= b.events.length) { clearInterval(battleTimer); $("arena").classList.add("mini"); $("arena-sub").textContent = "已结束 · " + b.winner + " 获胜（点擂台展开战报）"; }
+      if (idx >= b.events.length) { clearInterval(battleTimer); $("arena").classList.add("mini"); $("arena-sub").textContent = "已结束 · " + b.winner + " 获胜（点擂台展开战报）";
+        if (!b.replay && !b.announced) send({ type: "battle_finish" }); }
     };
     battleShown = 0; tick();
     clearInterval(battleTimer);
