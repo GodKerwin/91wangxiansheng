@@ -1565,6 +1565,8 @@
     applySide();
   };
   applySide();
+  new ResizeObserver(() => applySide()).observe($("sidebar"));
+  window.addEventListener("load", () => applySide());
   const applyPlayerMini = () => {
     const mini = localStorage.getItem("chat-player-mini") === "1";
     $("player").classList.toggle("mini", mini);
