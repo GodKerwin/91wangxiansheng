@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.105";
+const VERSION = "2026-12-28.106";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -33,6 +33,7 @@ export class ChatRoom {
     this.sql.exec("CREATE TABLE IF NOT EXISTS bans (client_id TEXT PRIMARY KEY, name TEXT, until INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS avatars (name TEXT PRIMARY KEY, image_id INTEGER NOT NULL, ts INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS bot_usage (day TEXT PRIMARY KEY, cnt INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bot_strikes (name TEXT PRIMARY KEY, cnt INTEGER NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS poke_texts (name TEXT PRIMARY KEY, txt TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS signatures (name TEXT PRIMARY KEY, sig TEXT NOT NULL, ts INTEGER NOT NULL)");
@@ -948,6 +949,10 @@ export class ChatRoom {
       return;
     }
     if (!q) { this.botSay("@" + att.name + " 我在呢，有什么事吗？"); return; }
+    const day = new Date().toISOString().slice(0, 10);
+    const used = this.sql.exec("SELECT cnt FROM bot_usage WHERE day = ?", day).toArray()[0]?.cnt || 0;
+    if (used >= 200) { this.botSay("@" + att.name + " 今天口袋里的能量用完了，明天再聊吧。"); return; }
+    this.sql.exec("INSERT INTO bot_usage (day, cnt) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET cnt = cnt + 1", day);
     try {
       const r = await this.env.AI.run("@cf/qwen/qwen1.5-14b-chat-awq", {
         messages: [
