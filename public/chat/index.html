@@ -2313,7 +2313,7 @@
 
   const GIFT_SVGA = {
     heart: "TwitterHeart.svga", rose: "rose.svga", balloon: "angel.svga",
-    car: "posche.svga", rocket: "heartbeat.svga", carnival: "kingset.svga",
+    car: "posche.svga", rocket: "heartbeat.svga",
   };
   function playSvga(gift) {
     if (!window.SVGA || !GIFT_SVGA[gift]) return false;
@@ -2730,6 +2730,6 @@
 </script>
 <script src="https://unpkg.com/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 <script src="https://unpkg.com/svgaplayerweb@2.3.1/build/svga.min.js"></script>
-<script src="https://unpkg.com/@lottiefiles/dotlottie-web@0.38.0/dist/index.js"></script>
+<script type="module">import {DotLottie} from "https://unpkg.com/@lottiefiles/dotlottie-web@0.38.0/dist/index.js";window.DotLottie=DotLottie;</script>
 </body>
 </html>
