@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.22";
+const VERSION = "2026-12-28.23";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -26,6 +26,7 @@ export class ChatRoom {
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS reactions (msg_id INTEGER NOT NULL, name TEXT NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY (msg_id, name, emoji))"
     );
+    this.sql.exec("CREATE TABLE IF NOT EXISTS bans (client_id TEXT PRIMARY KEY, name TEXT, until INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS song_log (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, title TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS music_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS announcement (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, ts INTEGER NOT NULL)");
@@ -153,6 +154,18 @@ export class ChatRoom {
       this.broadcast({ type: "announcement", version: VERSION, announcement: text ? { text, ts } : null });
       return Response.json({ ok: true });
     }
+    if (url.pathname.endsWith("/cleanup") && request.method === "POST") {
+      let body;
+      try { body = await request.json(); } catch { return new Response("Bad request", { status: 400 }); }
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(body.token || "")));
+      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (hex !== ANNOUNCE_TOKEN_HASH) return new Response("Forbidden", { status: 403 });
+      const before = this.sql.exec("SELECT COUNT(*) AS n FROM messages").one().n;
+      this.sql.exec(`DELETE FROM messages WHERE name = '系统' AND id NOT IN
+        (SELECT MIN(id) FROM messages WHERE name = '系统' GROUP BY text)`);
+      const after = this.sql.exec("SELECT COUNT(*) AS n FROM messages").one().n;
+      return Response.json({ ok: true, removed: before - after });
+    }
     const imgMatch = url.pathname.match(/\/img\/(\d+)$/);
     if (imgMatch && request.method === "GET") {
       const rows = this.sql.exec("SELECT mime, data FROM images WHERE id = ?", Number(imgMatch[1])).toArray();
@@ -196,6 +209,29 @@ export class ChatRoom {
     this.broadcast({ type: "presence", version: VERSION, count: this.state.getWebSockets().length, names });
   }
 
+  strike(ws, att, reason) {
+    const now = Date.now();
+    att.strikes = (att.strikes || []).filter((t) => now - t < 5 * 60 * 1000);
+    att.strikes.push(now);
+    if (att.strikes.length >= 3) {
+      if (att.clientId) {
+        this.sql.exec("INSERT OR REPLACE INTO bans (client_id, name, until) VALUES (?, ?, ?)",
+          att.clientId, att.name, now + 10 * 60 * 1000);
+      }
+      this.sysMessage(att.name + " 因刷屏被移出聊天室（10 分钟）");
+      ws.send(JSON.stringify({ type: "kicked", text: "刷屏已被移出聊天室，10 分钟后再来" }));
+      ws.serializeAttachment(att);
+      try { ws.close(4001, "spam"); } catch {}
+      return true;
+    }
+    ws.send(JSON.stringify({
+      type: "error",
+      text: "警告：" + reason + "（第 " + att.strikes.length + "/3 次，再犯将被移出聊天室）",
+    }));
+    ws.serializeAttachment(att);
+    return false;
+  }
+
   rateOk(ws, att, key, limit, windowMs) {
     const now = Date.now();
     att[key] = (att[key] || []).filter((t) => now - t < windowMs);
@@ -223,6 +259,14 @@ export class ChatRoom {
           Math.floor(10 + Math.random() * 90);
       }
       const myClient = clean(msg.clientId, 40);
+      if (myClient) {
+        const ban = this.sql.exec("SELECT until FROM bans WHERE client_id = ?", myClient).toArray()[0];
+        if (ban && ban.until > Date.now()) {
+          ws.send(JSON.stringify({ type: "kicked", text: "你因刷屏被移出，约 " + Math.ceil((ban.until - Date.now()) / 60000) + " 分钟后再来" }));
+          try { ws.close(4001, "banned"); } catch {}
+          return;
+        }
+      }
       att.clientId = myClient;
       const taken = new Set(["系统", "system", "System", "管理员", "官方", "房主", "客服"]);
       for (const n of this.state.getWebSockets()
@@ -446,10 +490,16 @@ export class ChatRoom {
     const text = String(msg.text ?? "").trim().slice(0, MAX_TEXT);
     if (!text) return;
     if (!this.rateOk(ws, att, "sentAt", 8, 10000)) {
-      ws.send(JSON.stringify({ type: "error", text: "发太快了，歇几秒再发" }));
-      ws.serializeAttachment(att);
+      this.strike(ws, att, "发送太频繁");
       return;
     }
+    const dupNow = Date.now();
+    att.recentTexts = (att.recentTexts || []).filter((x) => dupNow - x.ts < 30000);
+    if (att.recentTexts.filter((x) => x.text === text).length >= 2) {
+      this.strike(ws, att, "重复发送相同内容");
+      return;
+    }
+    att.recentTexts.push({ text, ts: dupNow });
     ws.serializeAttachment(att);
     const now = Date.now();
     const replyName = msg.reply ? clean(msg.reply.name, MAX_NAME) : null;
@@ -522,8 +572,8 @@ export default {
       return musicProxy(request, env, url);
     }
 
-    if ((isChat && (url.pathname === "/ws" || url.pathname === "/announce" || url.pathname.startsWith("/img/"))) ||
-        url.pathname === "/chat/ws" || url.pathname === "/chat/announce" || url.pathname.startsWith("/chat/img/")) {
+    if ((isChat && (url.pathname === "/ws" || (url.pathname === "/announce" || url.pathname === "/cleanup") || url.pathname.startsWith("/img/"))) ||
+        url.pathname === "/chat/ws" || (url.pathname === "/chat/announce" || url.pathname === "/chat/cleanup") || url.pathname.startsWith("/chat/img/")) {
       const id = env.CHAT_ROOM.idFromName("main");
       return env.CHAT_ROOM.get(id).fetch(request);
     }
