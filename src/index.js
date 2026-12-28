@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.60";
+const VERSION = "2026-12-28.61";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -305,7 +305,10 @@ export class ChatRoom {
       .filter((ws) => ws.readyState === 1)
       .map((ws) => ws.deserializeAttachment()?.name)
       .filter(Boolean))];
-    this.broadcast({ type: "presence", version: VERSION, count: names.length, names });
+    const sigs = {}, avatars = {};
+    for (const r of this.sql.exec("SELECT name, sig FROM signatures").toArray()) sigs[r.name] = r.sig;
+    for (const r of this.sql.exec("SELECT name, image_id FROM avatars").toArray()) avatars[r.name] = r.image_id;
+    this.broadcast({ type: "presence", version: VERSION, count: names.length, names, sigs, avatars });
   }
 
   strike(ws, att, reason) {
