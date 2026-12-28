@@ -854,6 +854,10 @@
   .bh-row:hover { border-color:var(--blue); }
   .bh-row .bh-vs { flex:1; min-width:0; }
   .bh-row small { color:var(--muted); display:block; }
+
+  /* 工具条永不溢出：自己消息靠右时工具条向左展开 */
+  .row.mine .toolbar { right:auto; left:8px; }
+  .toolbar { max-width:calc(100% - 16px); }
 </style>
 </head>
 <body>
