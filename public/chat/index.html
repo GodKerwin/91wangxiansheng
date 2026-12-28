@@ -628,6 +628,27 @@
   .crop-tools button { border:0; border-radius:999px; padding:7px 16px; background:var(--blue); color:#fff; cursor:pointer; }
   .toolbar:hover { opacity:1 !important; visibility:visible !important; pointer-events:auto !important; transform:none !important; }
   .toolbar::after { content:""; position:absolute; left:0; right:0; top:100%; height:14px; }
+  #feedback-btn { margin-left:8px; border:1px solid var(--line); background:var(--card); color:var(--ink);
+    border-radius:999px; padding:6px 12px; cursor:pointer; font-size:13px; flex:none; }
+  #fb-mask { display:none; position:fixed; inset:0; z-index:84; background:rgba(8,40,70,.35); }
+  #fb-mask.open { display:block; }
+  #fb-modal { display:none; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+    z-index:85; width:min(420px,92vw); max-height:86dvh; overflow-y:auto; background:#fff; color:var(--ink);
+    border-radius:20px; padding:22px; box-shadow:0 20px 60px rgba(20,49,74,.3); }
+  #fb-modal.open { display:block; }
+  html[data-theme="night"] #fb-modal { background:#16233a; }
+  .fb-kinds { display:flex; gap:8px; margin:14px 0; }
+  .fb-kinds button { flex:1; border:1px solid var(--line); background:none; color:var(--ink);
+    border-radius:999px; padding:8px 0; cursor:pointer; font-size:13.5px; }
+  .fb-kinds button.sel { background:var(--blue); color:#fff; border-color:var(--blue); }
+  #fb-text { width:100%; border:1px solid var(--line); border-radius:12px; padding:10px 12px;
+    font-size:15px; background:var(--card); color:var(--ink); resize:vertical; }
+  #fb-admin h4 { margin:18px 0 10px; font-size:13px; color:var(--muted); }
+  .fb-row { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px; font-size:13.5px; }
+  .fb-row.done { opacity:.45; }
+  .fb-row .fb-meta { color:var(--muted); font-size:12px; margin-bottom:4px; display:flex; gap:8px; align-items:center; }
+  .fb-row .fb-meta button { margin-left:auto; border:1px solid var(--line); background:none; color:var(--ink);
+    border-radius:999px; padding:3px 10px; cursor:pointer; font-size:12px; }
 </style>
 </head>
 <body>
@@ -642,6 +663,7 @@
   <span id="presence">连接中…</span>
   <button id="help-btn" type="button">功能导览</button>
   <button id="theme-btn" type="button">主题</button>
+  <button id="feedback-btn" type="button">反馈</button>
 </header>
 <div id="player">
   <div class="main">
@@ -700,6 +722,24 @@
   <div class="me-actions">
     <button type="button" class="ghost" id="me-cancel">取消</button>
     <button type="button" id="me-save">保存</button>
+  </div>
+</div>
+<div id="fb-mask"></div>
+<div id="fb-modal">
+  <h3>问题反馈</h3>
+  <div class="fb-kinds">
+    <button type="button" data-kind="bug" class="sel">🐛 报 bug</button>
+    <button type="button" data-kind="feature">💡 想要功能</button>
+    <button type="button" data-kind="other">💬 其他</button>
+  </div>
+  <textarea id="fb-text" maxlength="500" rows="4" placeholder="说说遇到的问题，或者想要什么功能…"></textarea>
+  <div class="me-actions">
+    <button type="button" class="ghost" id="fb-cancel">取消</button>
+    <button type="button" id="fb-send">提交反馈</button>
+  </div>
+  <div id="fb-admin" style="display:none">
+    <h4>收到的反馈（仅管理员可见）</h4>
+    <div id="fb-list"></div>
   </div>
 </div>
 <div id="profile-mask"></div>
@@ -1515,8 +1555,11 @@
       <li>点在线用户或头像看资料卡（签名、擂台胜负、发言数、点过的歌）</li>
       <li>双击头像或资料卡按钮「戳一戳」，对方屏幕会抖一下</li>
       <li>顶部公告栏是房主通知，可点 ✕ 关闭当条</li>
+      <li>遇到 bug 或想要新功能，点顶部「反馈」告诉房主</li>
     </ul>`;
   const HELP_LOG = `
+    <h4>2026-12-28 · 问题反馈</h4>
+    <ul><li>顶部「反馈」可报 bug、提想要的功能，房主收集处理</li></ul>
     <h4>2026-12-28 · 主题与个人资料</h4>
     <ul><li>5 套主题配色 + 跟随系统，消息密度可调</li>
     <li>自定义头像（拖动裁剪）、个性签名、资料编辑器</li>
@@ -1747,6 +1790,48 @@
     closeMeEditor();
     addSys("资料已保存");
   };
+
+  let fbKind = "bug";
+  document.querySelectorAll(".fb-kinds button").forEach((b) => {
+    b.onclick = () => {
+      fbKind = b.dataset.kind;
+      document.querySelectorAll(".fb-kinds button").forEach((x) => x.classList.toggle("sel", x === b));
+    };
+  });
+  const closeFb = () => { $("fb-modal").classList.remove("open"); $("fb-mask").classList.remove("open"); };
+  $("feedback-btn").onclick = () => {
+    $("fb-modal").classList.add("open"); $("fb-mask").classList.add("open");
+    $("fb-admin").style.display = isAdmin ? "block" : "none";
+    if (isAdmin) send({ type: "feedback_list" });
+  };
+  $("fb-cancel").onclick = closeFb;
+  $("fb-mask").onclick = closeFb;
+  $("fb-send").onclick = () => {
+    const text = $("fb-text").value.trim();
+    if (!text) { alert("先写点内容吧"); return; }
+    send({ type: "feedback", kind: fbKind, text });
+    $("fb-text").value = "";
+    closeFb();
+  };
+  function renderFeedback(rows) {
+    const list = $("fb-list"); list.innerHTML = "";
+    if (!rows.length) { list.textContent = "还没有反馈"; return; }
+    const label = { bug: "🐛 bug", feature: "💡 功能", other: "💬 其他" };
+    for (const r of rows) {
+      const row = document.createElement("div");
+      row.className = "fb-row" + (r.done ? " done" : "");
+      const meta = document.createElement("div"); meta.className = "fb-meta";
+      meta.textContent = (label[r.kind] || r.kind) + " · " + r.name + " · " +
+        new Date(r.ts).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      const btn = document.createElement("button"); btn.type = "button";
+      btn.textContent = r.done ? "恢复" : "标记已处理";
+      btn.onclick = () => send({ type: "feedback_done", id: r.id });
+      meta.append(btn);
+      const body = document.createElement("div"); body.textContent = r.text;
+      row.append(meta, body);
+      list.append(row);
+    }
+  }
   let adminRetried = false;
   function adminLogin() {
     if (!adminMode) return;
@@ -1783,7 +1868,11 @@
         if (!window.__chatVersion) window.__chatVersion = m.version;
         else if (window.__chatVersion !== m.version) $("update-bar").classList.add("open");
       }
-      if (m.type === "avatar_ok") {
+      if (m.type === "feedback_ok") {
+        addSys("反馈已提交，谢谢！房主会看的");
+      } else if (m.type === "feedback_list") {
+        renderFeedback(m.rows || []);
+      } else if (m.type === "avatar_ok") {
         addSys("头像已更新");
       } else if (m.type === "sig_ok") {
         addSys(m.sig ? "签名已更新" : "签名已删除");

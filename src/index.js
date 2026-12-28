@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.67";
+const VERSION = "2026-12-28.68";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -30,6 +30,7 @@ export class ChatRoom {
     );
     this.sql.exec("CREATE TABLE IF NOT EXISTS mutes (name TEXT PRIMARY KEY, until INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS bans (client_id TEXT PRIMARY KEY, name TEXT, until INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS avatars (name TEXT PRIMARY KEY, image_id INTEGER NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS signatures (name TEXT PRIMARY KEY, sig TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS song_log (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, title TEXT NOT NULL, ts INTEGER NOT NULL)");
@@ -759,6 +760,34 @@ export class ChatRoom {
         this.sql.exec("INSERT OR IGNORE INTO avatars (name, image_id, ts) SELECT ?, image_id, ts FROM avatars WHERE name = ?", att.name, from);
         this.broadcastPresence();
       }
+      return;
+    }
+    if (msg.type === "feedback") {
+      const kind = ["bug", "feature", "other"].includes(msg.kind) ? msg.kind : "other";
+      const text = clean(msg.text, 500);
+      if (!text) return;
+      if (textBlocked(text)) { ws.send(JSON.stringify({ type: "error", text: "这类内容不能发" })); return; }
+      if (!this.rateOk(ws, att, "fbAt", 3, 60000)) {
+        ws.serializeAttachment(att);
+        ws.send(JSON.stringify({ type: "error", text: "反馈太频繁了，歇一会儿" }));
+        return;
+      }
+      ws.serializeAttachment(att);
+      this.sql.exec("INSERT INTO feedback (name, kind, text, ts) VALUES (?, ?, ?, ?)", att.name, kind, text, Date.now());
+      ws.send(JSON.stringify({ type: "feedback_ok" }));
+      return;
+    }
+    if (msg.type === "feedback_list") {
+      if (!att.admin) return;
+      const rows = this.sql.exec("SELECT id, name, kind, text, ts, done FROM feedback ORDER BY done ASC, id DESC LIMIT 100").toArray();
+      ws.send(JSON.stringify({ type: "feedback_list", rows }));
+      return;
+    }
+    if (msg.type === "feedback_done") {
+      if (!att.admin) return;
+      this.sql.exec("UPDATE feedback SET done = 1 - done WHERE id = ?", Number(msg.id));
+      const rows = this.sql.exec("SELECT id, name, kind, text, ts, done FROM feedback ORDER BY done ASC, id DESC LIMIT 100").toArray();
+      ws.send(JSON.stringify({ type: "feedback_list", rows }));
       return;
     }
     if (msg.type === "typing") {
