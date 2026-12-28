@@ -829,6 +829,17 @@
   #player:hover { box-shadow:0 12px 36px color-mix(in srgb,var(--blue) 28%,transparent); }
   html { transition:background .4s ease; }
   body, header, #sidebar, #player, #form, .bubble { transition:background-color .4s ease, color .4s ease, border-color .4s ease; }
+
+  /* v80 自己消息靠右（微信/钉钉式），他人靠左行式 */
+  .row.mine { flex-direction:row-reverse; }
+  .row.mine .body { align-items:flex-end !important; }
+  .row.mine .meta { text-align:right; }
+  .row.mine .bubble { text-align:left; background:color-mix(in srgb,var(--blue) 13%,transparent) !important;
+    border-radius:14px 4px 14px 14px; padding:8px 12px; }
+  html[data-theme="cyber"] .row.mine .bubble { background:rgba(0,240,255,.10) !important; }
+  html[data-theme="linear"] .row.mine .bubble { background:#111 !important; color:#fff !important; }
+  html[data-theme="paper"] .row.mine .bubble { background:#f0e2cc !important; }
+  .row.mine .reactions { justify-content:flex-end; }
 </style>
 </head>
 <body>
