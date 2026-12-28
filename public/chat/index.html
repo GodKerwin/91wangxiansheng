@@ -337,6 +337,17 @@
     #sidebar { background: rgba(10,32,52,.55); }
     @media (max-width: 820px) { #sidebar { background: rgba(10,32,52,.97); } }
   }
+  #p-mute {
+    flex: none; display: inline-flex; align-items: center; gap: 5px;
+    height: 34px; padding: 0 13px; white-space: nowrap; font-size: 13px;
+    border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
+    background: rgba(255,255,255,.7); color: var(--muted);
+    transition: background .15s ease, color .15s ease;
+  }
+  #p-mute:hover { color: var(--blue-dark); background: rgba(21,147,230,.1); }
+  #p-mute svg { width: 16px; height: 16px; flex: none; }
+  #p-mute.muted { background: rgba(21,147,230,.14); color: var(--blue-dark); border-color: rgba(21,147,230,.4); }
+  @media (prefers-color-scheme: dark) { #p-mute { background: rgba(18,49,78,.8); } }
 </style>
 </head>
 <body>
@@ -357,7 +368,7 @@
       <div class="title" id="p-title">一起听歌</div>
       <div class="artist" id="p-artist">点一首歌，大家同步听</div>
     </div>
-    <button class="tool-btn" id="p-mute" type="button" title="只关你自己的声音，不影响别人"></button>
+    <button id="p-mute" type="button" title="只关你自己的声音，不影响别人"></button>
     <button class="pbtn" id="p-toggle" type="button" title="播放/暂停"></button>
     <button class="pbtn ghost" id="p-next" type="button" title="下一首"></button>
   </div>
@@ -667,9 +678,6 @@
   const ICON_MUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>';
   $("p-next").innerHTML = ICON_NEXT;
   $("p-mute").innerHTML = ICON_VOL + "<span>静音</span>";
-  $("p-mute").style.display = "inline-flex";
-  $("p-mute").style.alignItems = "center";
-  $("p-mute").style.gap = "4px";
   $("p-toggle").innerHTML = ICON_PLAY;
 
   function musicOffset() {
@@ -744,6 +752,7 @@
   $("p-mute").onclick = () => {
     audio.muted = !audio.muted;
     $("p-mute").innerHTML = (audio.muted ? ICON_MUTE : ICON_VOL) + "<span>" + (audio.muted ? "已静音" : "静音") + "</span>";
+    $("p-mute").classList.toggle("muted", audio.muted);
   };
   $("music-queue-btn").onclick = () => {
     $("music-queue").classList.toggle("open");
@@ -858,12 +867,7 @@
           document.body.classList.remove("shaking");
           void document.body.offsetWidth;
           document.body.classList.add("shaking");
-          addSys(m.from + " 戳了你一下");
           if (document.hidden) document.title = "有人戳你 · 聊天室";
-        } else if (m.from === myName()) {
-          addSys("你戳了 " + m.to + " 一下");
-        } else {
-          addSys(m.from + " 戳了 " + m.to + " 一下");
         }
       } else if (m.type === "profile") {
         if (m.name === profileTarget) {

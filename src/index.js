@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.23";
+const VERSION = "2026-12-28.24";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -400,6 +400,7 @@ export class ChatRoom {
       }
       ws.serializeAttachment(att);
       this.broadcast({ type: "poke", version: VERSION, from: att.name, to: target });
+      this.sysMessage(att.name + " 戳了 " + target + " 一下");
       return;
     }
 
