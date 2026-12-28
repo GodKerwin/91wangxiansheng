@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.31";
+const VERSION = "2026-12-28.32";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -641,7 +641,7 @@ async function musicProxy(request, env, url) {
     return Response.json({ error: "music token not configured" }, { status: 503 });
   }
   const kind = url.pathname.split("/").pop();
-  const endpoint = { search: "search3", stream: "stream", cover: "getCoverArt" }[kind];
+  const endpoint = { search: "search3", stream: "stream", cover: "getCoverArt", ping: "ping" }[kind];
   if (!endpoint) return new Response("Not found", { status: 404 });
   const q = new URLSearchParams({ u: MUSIC_USER, p: env.MUSIC_TOKEN, v: "1.16.1", c: "chatroom", f: "json" });
   if (kind === "search") {

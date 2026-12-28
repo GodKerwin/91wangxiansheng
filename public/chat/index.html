@@ -900,6 +900,12 @@
     }
   }
   $("music-search").onclick = searchMusic;
+  fetch(musicBase + "ping").then(async (r) => {
+    const data = await r.json().catch(() => null);
+    if (!r.ok || data?.["subsonic-response"]?.status !== "ok") throw new Error("down");
+  }).catch(() => {
+    if (!musicState.current) $("p-artist").textContent = "音乐服务维护中，聊天不受影响";
+  });
   $("music-q").addEventListener("keydown", (ev) => { if (ev.key === "Enter") searchMusic(); });
 
 
