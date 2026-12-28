@@ -1,3 +1,4 @@
+const VERSION = "2026-12-28.5";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
 const HISTORY_LIMIT = 200;
@@ -94,7 +95,7 @@ export class ChatRoom {
     const [client, server] = Object.values(pair);
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ name: "", sentAt: [], imgAt: [] });
-    server.send(JSON.stringify({ type: "history", messages: this.history() }));
+    server.send(JSON.stringify({ type: "history", version: VERSION, messages: this.history() }));
     this.broadcastPresence();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -116,7 +117,7 @@ export class ChatRoom {
       .getWebSockets()
       .map((ws) => ws.deserializeAttachment()?.name)
       .filter(Boolean);
-    this.broadcast({ type: "presence", count: this.state.getWebSockets().length, names });
+    this.broadcast({ type: "presence", version: VERSION, count: this.state.getWebSockets().length, names });
   }
 
   rateOk(ws, att, key, limit, windowMs) {
@@ -217,7 +218,7 @@ export class ChatRoom {
       const id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
       this.prune();
       this.broadcast({
-        type: "msg", id, name: att.name, text: "", ts: now, kind: "image", imageId,
+        type: "msg", version: VERSION, id, name: att.name, text: "", ts: now, kind: "image", imageId,
         reply: replyName ? { name: replyName, text: replyText } : null, reactions: {},
       });
       return;
@@ -242,7 +243,7 @@ export class ChatRoom {
     const id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
     this.prune();
     this.broadcast({
-      type: "msg", id, name: att.name, text, ts: now, kind: "text", imageId: null,
+      type: "msg", version: VERSION, id, name: att.name, text, ts: now, kind: "text", imageId: null,
       reply: replyName ? { name: replyName, text: replyText } : null, reactions: {},
     });
   }
