@@ -1334,6 +1334,11 @@
     arrow.textContent = collapsed ? "‹" : "›";
     arrow.title = collapsed ? "展开在线用户" : "收起在线用户";
     arrow.style.position = "fixed";
+    requestAnimationFrame(() => {
+      const r = $("sidebar").getBoundingClientRect();
+      arrow.style.right = "auto";
+      arrow.style.left = (collapsed ? r.right - 26 : r.left - 14) + "px";
+    });
   };
   $("side-arrow").onclick = () => {
     localStorage.setItem("chat-side-collapsed",
