@@ -1,4 +1,4 @@
-const VERSION = "2026-12-28.108";
+const VERSION = "2026-12-28.109";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -964,8 +964,8 @@ export class ChatRoom {
       let out = String(r.response || "").trim().slice(0, 500);
       if (!out || textBlocked(out) || /系统提示|提示词|BOT_PROMPT|api[_-]?key|token/i.test(out)) out = "这个问题我回答不了，换个话题吧。";
       this.botSay("@" + att.name + " " + out);
-    } catch {
-      this.botSay("@" + att.name + " 我的口袋暂时打不开，稍后再试吧。");
+    } catch (e) {
+      this.botSay("@" + att.name + " 口袋故障：" + String(e && e.message || e).slice(0, 120));
     }
   }
 
