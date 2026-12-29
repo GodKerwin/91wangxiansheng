@@ -1212,22 +1212,172 @@
   .avatar.frame-rose, .o-avatar.frame-rose, .frame-demo.frame-rose { box-shadow:0 0 0 3px #f78fb8, 0 0 12px rgba(247,143,184,.85); }
   .name-rainbow { background:linear-gradient(90deg,#e85d75,#e8930c,#12b76a,#1e9be0,#8b5cf6);
     -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent; font-weight:900; }
+
+  /* v156 竞品式钓鱼/商城 */
+  #fish-modal, #shop-modal { width:min(560px,94vw); padding:0; overflow:hidden auto; }
+  .fs-head { position:relative; padding:20px 22px 16px; color:#fff; overflow:hidden; }
+  .fs-head.fish { background:linear-gradient(120deg,#0b6fae,#1593d6 55%,#37c3a5); }
+  .fs-head.shop { background:linear-gradient(120deg,#5b3df0,#9b4de8 55%,#e85d9e); }
+  .fs-head::after { content:""; position:absolute; right:-46px; top:-70px; width:190px; height:190px;
+    border-radius:50%; background:rgba(255,255,255,.16); }
+  .fs-head h3 { margin:0; font-size:20px; position:relative; z-index:1; }
+  .fs-head p { margin:5px 0 0; font-size:13px; opacity:.92; position:relative; z-index:1; }
+  .fs-close { position:absolute; right:14px; top:14px; z-index:2; width:32px; height:32px; border:0;
+    border-radius:50%; background:rgba(255,255,255,.22); color:#fff; cursor:pointer; font-size:16px; }
+  .fs-body { padding:16px 20px 20px; }
+  .fs-tabs { display:flex; gap:8px; margin-bottom:14px; }
+  .fs-tabs button { flex:1; border:1px solid var(--line); background:transparent; color:var(--ink);
+    border-radius:999px; padding:9px 0; cursor:pointer; font-weight:700; font-size:14px; }
+  .fs-tabs button.on { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .pond { height:230px; border-radius:20px; background:linear-gradient(180deg,#bfe9ff 0%,#8fd4f7 34%,#3fa9dd 35%,#14719f 100%); }
+  .pond .sun { position:absolute; right:34px; top:22px; width:44px; height:44px; border-radius:50%;
+    background:radial-gradient(circle,#fff7cf,#ffd94d); box-shadow:0 0 34px rgba(255,217,77,.85); }
+  .pond .cloud { position:absolute; width:74px; height:22px; border-radius:999px; background:rgba(255,255,255,.92);
+    animation:cloudDrift 9s ease-in-out infinite alternate; }
+  .pond .cloud::before { content:""; position:absolute; left:14px; top:-12px; width:34px; height:34px;
+    border-radius:50%; background:inherit; }
+  .pond .cloud.c1 { left:26px; top:30px; } .pond .cloud.c2 { left:180px; top:16px; transform:scale(.7); animation-delay:-4s; }
+  @keyframes cloudDrift { from { margin-left:-8px; } to { margin-left:14px; } }
+  .pond .hills { position:absolute; left:0; right:0; top:52px; height:34px;
+    background:radial-gradient(ellipse 180px 44px at 18% 100%,#57b87a 60%,transparent 61%),
+               radial-gradient(ellipse 220px 52px at 78% 100%,#3f9e63 60%,transparent 61%); }
+  .pond .dock { position:absolute; left:0; bottom:56px; width:128px; height:12px; border-radius:3px;
+    background:repeating-linear-gradient(90deg,#a9743f 0 20px,#8d5c2e 20px 23px); box-shadow:0 4px 0 #6f4520; }
+  .pond .dock::after { content:""; position:absolute; left:14px; top:12px; width:9px; height:52px; background:#7a5028;
+    box-shadow:88px 0 0 #7a5028; }
+  .pond .rod { position:absolute; left:66px; bottom:64px; width:150px; height:4px; border-radius:2px;
+    background:linear-gradient(90deg,#6f4520,#c98d4b); transform-origin:0 50%; transform:rotate(-24deg);
+    transition:transform .35s cubic-bezier(.3,1.6,.5,1); }
+  .pond.casting .rod { transform:rotate(-46deg); }
+  .pond .line { position:absolute; left:203px; bottom:96px; width:1.5px; height:58px;
+    background:rgba(255,255,255,.85); transition:all .35s; }
+  .pond.casting .line { height:88px; bottom:66px; }
+  .pond .bobber { left:204px; top:auto; bottom:78px; margin:0; transition:all .35s; z-index:2; }
+  .pond.casting .bobber { bottom:48px; }
+  .pond .ripple { position:absolute; left:188px; bottom:66px; width:34px; height:10px; border-radius:50%;
+    border:2px solid rgba(255,255,255,.75); animation:ripple 1.8s ease-out infinite; }
+  .pond .ripple.r2 { animation-delay:.9s; }
+  @keyframes ripple { from { transform:scale(.45); opacity:.9; } to { transform:scale(1.7); opacity:0; } }
+  .pond .swim { position:absolute; width:52px; opacity:.5; animation:swimBy 11s linear infinite; }
+  .pond .swim.s1 { bottom:34px; } .pond .swim.s2 { bottom:12px; width:38px; animation-duration:15s; animation-delay:-7s; }
+  @keyframes swimBy { from { left:-60px; } to { left:105%; } }
+  .pond .bubble-dot { position:absolute; border-radius:50%; background:rgba(255,255,255,.55);
+    animation:riseUp 3.4s ease-in infinite; }
+  @keyframes riseUp { from { transform:translateY(0); opacity:0; } 25% { opacity:.9; } to { transform:translateY(-64px); opacity:0; } }
+  .catch-card { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(.8); z-index:3;
+    width:210px; padding:16px 14px 13px; border-radius:18px; text-align:center; color:#fff; opacity:0;
+    pointer-events:none; transition:all .38s cubic-bezier(.25,1.5,.45,1); overflow:hidden; }
+  .catch-card.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  .catch-card::before { content:""; position:absolute; inset:-60%;
+    background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.20) 0 9deg,transparent 9deg 20deg);
+    animation:rays 9s linear infinite; }
+  @keyframes rays { to { transform:rotate(360deg); } }
+  .catch-card.r0 { background:linear-gradient(160deg,#7d93a8,#54687c); }
+  .catch-card.r1 { background:linear-gradient(160deg,#22c07a,#0e8a54); }
+  .catch-card.r2 { background:linear-gradient(160deg,#29a8e8,#0f6fb8); }
+  .catch-card.r3 { background:linear-gradient(160deg,#a86bf5,#6d35d6); }
+  .catch-card.r4 { background:linear-gradient(160deg,#ffc93d,#e8930c 60%,#c46a06); }
+  .catch-card > * { position:relative; }
+  .catch-card .c-rarity { font-size:12px; font-weight:900; letter-spacing:3px; opacity:.95; }
+  .catch-card .c-fish { width:104px; margin:4px auto 0; filter:drop-shadow(0 8px 14px rgba(0,0,0,.3));
+    animation:fishFlop .7s ease-in-out infinite alternate; }
+  @keyframes fishFlop { from { transform:rotate(-4deg) translateY(0); } to { transform:rotate(4deg) translateY(-5px); } }
+  .catch-card .c-name { font-size:19px; font-weight:900; margin-top:2px; }
+  .catch-card .c-meta { font-size:13px; opacity:.95; margin-top:3px; }
+  .fish-cast-btn { display:block; width:100%; margin-top:14px; border:0; border-radius:999px; padding:15px 0;
+    font-size:16px; font-weight:900; color:#fff; cursor:pointer;
+    background:linear-gradient(90deg,#1593d6,#37c3a5); box-shadow:0 10px 24px rgba(21,147,214,.4);
+    transition:transform .15s, filter .15s; }
+  .fish-cast-btn:hover:not(:disabled) { transform:translateY(-2px); filter:brightness(1.06); }
+  .fish-cast-btn:disabled { background:rgba(127,160,190,.45); box-shadow:none; cursor:default; }
+  .dex-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:9px; }
+  .dex-cell { border-radius:14px; padding:10px 4px 8px; text-align:center; border:2px solid var(--line); }
+  .dex-cell svg { width:46px; }
+  .dex-cell .d-name { font-size:12px; font-weight:700; margin-top:2px; }
+  .dex-cell .d-count { font-size:11px; color:var(--muted); }
+  .dex-cell.locked svg { filter:brightness(0) opacity(.22); }
+  .dex-cell.locked .d-name { color:var(--muted); }
+  .dex-cell.r1 { border-color:#22c07a; } .dex-cell.r2 { border-color:#29a8e8; }
+  .dex-cell.r3 { border-color:#a86bf5; } .dex-cell.r4 { border-color:#f0a81c; background:rgba(255,201,61,.12); }
+  .shop-preview { display:flex; gap:12px; align-items:flex-start; border:1px solid var(--line);
+    border-radius:16px; padding:14px; margin-bottom:14px; }
+  .shop-preview .p-avatar { width:44px; height:44px; border-radius:50%; flex:none; display:grid;
+    place-items:center; color:#fff; font-weight:800; font-size:18px; }
+  .shop-preview .p-name { font-weight:800; font-size:14px; }
+  .shop-preview .p-bubble { margin-top:5px; background:rgba(127,160,190,.16); border-radius:4px 14px 14px 14px;
+    padding:9px 12px; font-size:14px; }
+  .shop-points-pill { display:inline-flex; align-items:center; gap:7px; margin-top:10px; position:relative; z-index:1;
+    background:rgba(255,255,255,.22); border-radius:999px; padding:6px 14px; font-weight:900; font-size:14px; }
+  .coin { width:17px; height:17px; border-radius:50%; display:inline-grid; place-items:center; flex:none;
+    background:radial-gradient(circle at 35% 30%,#ffe9a8,#f6c453 60%,#c46a06); color:#7a4a00;
+    font-size:11px; font-weight:900; box-shadow:inset 0 0 0 2px rgba(255,255,255,.45); }
+  .shop-grid { grid-template-columns:repeat(3,1fr); }
+  .shop-item { padding:0 0 12px; overflow:hidden; transition:transform .16s, box-shadow .16s; position:relative; }
+  .shop-item:hover { transform:translateY(-3px); box-shadow:0 12px 26px rgba(30,60,110,.16); }
+  .shop-item .swatch { height:74px; margin:0 0 9px; }
+  .shop-item .s-price { display:flex; align-items:center; justify-content:center; gap:5px; font-weight:800; color:var(--ink); }
+  .shop-item .s-check { position:absolute; right:8px; top:8px; width:22px; height:22px; border-radius:50%;
+    background:#12b76a; color:#fff; display:grid; place-items:center; font-size:13px; font-weight:900; }
+  @media (max-width:600px) {
+    .shop-grid { grid-template-columns:repeat(2,1fr); }
+    .dex-grid { grid-template-columns:repeat(3,1fr); }
+    .pond .line { left:196px; } .pond .bobber { left:197px; } .pond .ripple { left:181px; }
+  }
+
+  /* v156 入口重构：核心导航 + 玩法应用面板（Discord App Launcher / 钉钉工作台式） */
+  #rail-poll, #rail-checkin, #rail-board, #rail-fish, #rail-shop { display:none; }
+  .rail-ic { position:relative; flex-direction:column; gap:1px; height:50px; }
+  .rail-ic .r-label { font-size:9.5px; font-weight:700; line-height:1; }
+  .rail-ic .dot { position:absolute; right:5px; top:5px; width:9px; height:9px; border-radius:50%;
+    background:#e85d75; border:2px solid var(--card); display:none; }
+  .rail-ic.todo .dot { display:block; }
+  #apps-mask { display:none; position:fixed; inset:0; z-index:83; background:rgba(10,25,45,.35); }
+  #apps-mask.open { display:block; }
+  #apps-panel { display:none; position:fixed; left:72px; bottom:18px; z-index:84; width:min(430px,calc(100vw - 88px));
+    background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:22px; padding:18px;
+    box-shadow:0 28px 70px rgba(10,40,80,.32); }
+  #apps-panel.open { display:block; animation:appsIn .24s cubic-bezier(.25,1.3,.45,1) both; }
+  @keyframes appsIn { from { opacity:0; transform:translateY(14px) scale(.97); } }
+  html[data-theme="night"] #apps-panel { background:#16233a; }
+  html[data-theme="cyber"] #apps-panel { background:#0d1220; }
+  #apps-panel h3 { margin:0 0 3px; font-size:16px; }
+  #apps-panel .a-sub { font-size:12.5px; color:var(--muted); margin-bottom:14px; }
+  .apps-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .app-tile { position:relative; border:1px solid var(--line); background:transparent; color:var(--ink);
+    border-radius:16px; padding:14px 6px 11px; cursor:pointer; text-align:center;
+    transition:transform .16s, box-shadow .16s, border-color .16s; }
+  .app-tile:hover { transform:translateY(-3px); box-shadow:0 12px 24px rgba(30,60,110,.15); border-color:var(--blue); }
+  .app-tile .a-ic { width:46px; height:46px; margin:0 auto 7px; border-radius:14px; display:grid; place-items:center; color:#fff; }
+  .app-tile .a-ic svg { width:24px; height:24px; }
+  .app-tile .a-name { font-size:13.5px; font-weight:800; }
+  .app-tile .a-desc { font-size:11px; color:var(--muted); margin-top:2px; }
+  .app-tile .dot { position:absolute; right:9px; top:9px; width:10px; height:10px; border-radius:50%;
+    background:#e85d75; display:none; }
+  .app-tile.todo .dot { display:block; }
+  @media (max-width:820px) {
+    #rail { height:62px; padding:5px 8px calc(5px + env(safe-area-inset-bottom)); }
+    .rail-ic { height:52px; flex:1; background:transparent; box-shadow:none; }
+    .rail-ic.on { background:transparent; color:var(--blue); }
+    #main-col { padding-bottom:62px; }
+    #apps-panel { left:10px; right:10px; width:auto; bottom:74px; }
+  }
 </style>
 </head>
 <body>
 <div id="layout">
 <nav id="rail">
-  <button type="button" class="rail-ic on" id="rail-home" title="会客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg></button>
-  <button type="button" class="rail-ic" id="rail-music" title="一起听歌"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
-  <button type="button" class="rail-ic" id="rail-arena" title="擂台"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="13" y2="19"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 17.5 21 11 21 3 13 3 6.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/></svg></button>
-  <button type="button" class="rail-ic" id="rail-member" title="开通会员"><svg viewBox="0 0 48 48"><defs><linearGradient id="crownV2Rail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#f6c453"/><stop offset=".8" stop-color="#e8930c"/><stop offset="1" stop-color="#c46a06"/></linearGradient><linearGradient id="crownV2Railb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8930c"/><stop offset=".5" stop-color="#ffd97a"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownV2Rail)" d="M7 34.5 4.8 15.2c-.1-1.2 1.2-2 2.2-1.3l8.6 6.1c.7.5 1.7.3 2.2-.4l5-8.6c.5-.9 1.9-.9 2.4 0l5 8.6c.5.7 1.5.9 2.2.4l8.6-6.1c1-.7 2.3.1 2.2 1.3L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z"/><path fill="#fff" opacity=".28" d="M24 10.6 18 21.6l6 3.4 6-3.4-6-11Z"/><path fill="#b97a08" opacity=".35" d="M7 34.5 4.8 15.2l9 6.4L24 25l10.2-3.4 9-6.4L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z" transform="translate(0 1.6)"/><circle cx="5.4" cy="11.6" r="3" fill="#f6c453"/><circle cx="5.4" cy="11.6" r="1.2" fill="#ffe9a8"/><circle cx="24" cy="7.4" r="3.4" fill="#ffd97a"/><circle cx="24" cy="7.4" r="1.4" fill="#fff3cf"/><circle cx="42.6" cy="11.6" r="3" fill="#d67cf6"/><circle cx="42.6" cy="11.6" r="1.2" fill="#f0d4ff"/><path fill="#8b7cf6" d="M24 23.4l2.7 3.6-2.7 3.6-2.7-3.6L24 23.4Z"/><path fill="#fff" opacity=".8" d="M24 23.4l2.7 3.6H21.3L24 23.4Z"/><circle cx="13.5" cy="29" r="1.9" fill="#2aa8c9"/><circle cx="34.5" cy="29" r="1.9" fill="#e85d75"/><rect x="7" y="38.6" width="34" height="4.6" rx="2.3" fill="url(#crownV2Railb)"/><circle cx="15" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="24" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="33" cy="40.9" r="1.3" fill="#fff" opacity=".9"/></svg></button>
+  <button type="button" class="rail-ic on" id="rail-home" title="会客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg><span class="r-label">会客厅</span></button>
+  <button type="button" class="rail-ic" id="rail-music" title="一起听歌"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="r-label">听歌</span></button>
+  <button type="button" class="rail-ic" id="rail-arena" title="擂台"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="13" y2="19"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 17.5 21 11 21 3 13 3 6.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/></svg><span class="r-label">擂台</span></button>
+  <button type="button" class="rail-ic" id="rail-member" title="开通会员"><svg viewBox="0 0 48 48"><defs><linearGradient id="crownV2Rail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#f6c453"/><stop offset=".8" stop-color="#e8930c"/><stop offset="1" stop-color="#c46a06"/></linearGradient><linearGradient id="crownV2Railb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8930c"/><stop offset=".5" stop-color="#ffd97a"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownV2Rail)" d="M7 34.5 4.8 15.2c-.1-1.2 1.2-2 2.2-1.3l8.6 6.1c.7.5 1.7.3 2.2-.4l5-8.6c.5-.9 1.9-.9 2.4 0l5 8.6c.5.7 1.5.9 2.2.4l8.6-6.1c1-.7 2.3.1 2.2 1.3L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z"/><path fill="#fff" opacity=".28" d="M24 10.6 18 21.6l6 3.4 6-3.4-6-11Z"/><path fill="#b97a08" opacity=".35" d="M7 34.5 4.8 15.2l9 6.4L24 25l10.2-3.4 9-6.4L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z" transform="translate(0 1.6)"/><circle cx="5.4" cy="11.6" r="3" fill="#f6c453"/><circle cx="5.4" cy="11.6" r="1.2" fill="#ffe9a8"/><circle cx="24" cy="7.4" r="3.4" fill="#ffd97a"/><circle cx="24" cy="7.4" r="1.4" fill="#fff3cf"/><circle cx="42.6" cy="11.6" r="3" fill="#d67cf6"/><circle cx="42.6" cy="11.6" r="1.2" fill="#f0d4ff"/><path fill="#8b7cf6" d="M24 23.4l2.7 3.6-2.7 3.6-2.7-3.6L24 23.4Z"/><path fill="#fff" opacity=".8" d="M24 23.4l2.7 3.6H21.3L24 23.4Z"/><circle cx="13.5" cy="29" r="1.9" fill="#2aa8c9"/><circle cx="34.5" cy="29" r="1.9" fill="#e85d75"/><rect x="7" y="38.6" width="34" height="4.6" rx="2.3" fill="url(#crownV2Railb)"/><circle cx="15" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="24" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="33" cy="40.9" r="1.3" fill="#fff" opacity=".9"/></svg><span class="r-label">会员</span></button>
+  <button type="button" class="rail-ic" id="rail-apps" title="玩法"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg><span class="r-label">玩法</span><span class="dot"></span></button>
   <button type="button" class="rail-ic" id="rail-poll" title="发起投票"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg></button>
   <button type="button" class="rail-ic" id="rail-checkin" title="每日签到"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg><span class="dot"></span></button>
   <button type="button" class="rail-ic" id="rail-board" title="积分榜"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></button>
   <button type="button" class="rail-ic" id="rail-fish" title="钓鱼"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/></svg></button>
   <button type="button" class="rail-ic" id="rail-shop" title="积分商城"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg></button>
   <div class="rail-sp"></div>
-  <button type="button" class="rail-ic" id="rail-settings" title="主题与设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button type="button" class="rail-ic" id="rail-settings" title="主题与设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="r-label">设置</span></button>
 </nav>
 <div id="main-col">
 <header>
@@ -1415,30 +1565,72 @@
     <button type="button" id="board-checkin">今日签到</button>
   </div>
 </div>
+<div id="apps-mask"></div>
+<div id="apps-panel">
+  <h3>玩法</h3>
+  <div class="a-sub">投票、签到、钓鱼、商城都在这里</div>
+  <div class="apps-grid">
+    <button type="button" class="app-tile" data-app="rail-fish"><span class="a-ic" style="background:linear-gradient(140deg,#1593d6,#37c3a5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/></svg></span><span class="a-name">钓鱼塘</span><span class="a-desc">抛竿得积分</span></button>
+    <button type="button" class="app-tile" data-app="rail-shop"><span class="a-ic" style="background:linear-gradient(140deg,#9b4de8,#e85d9e)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M2 7h20"/></svg></span><span class="a-name">积分商城</span><span class="a-desc">昵称与头像框</span></button>
+    <button type="button" class="app-tile" id="tile-checkin" data-app="rail-checkin"><span class="dot"></span><span class="a-ic" style="background:linear-gradient(140deg,#f0a81c,#e85d75)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span><span class="a-name">每日签到</span><span class="a-desc">连签加积分</span></button>
+    <button type="button" class="app-tile" data-app="rail-poll"><span class="a-ic" style="background:linear-gradient(140deg,#3d7bf0,#37c3a5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg></span><span class="a-name">发起投票</span><span class="a-desc">全房一起选</span></button>
+    <button type="button" class="app-tile" data-app="rail-board"><span class="a-ic" style="background:linear-gradient(140deg,#f6c453,#e8930c)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span><span class="a-name">积分榜</span><span class="a-desc">谁攒得最多</span></button>
+    <button type="button" class="app-tile" data-app="help-btn"><span class="a-ic" style="background:linear-gradient(140deg,#5b7ba6,#93a9c9)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span class="a-name">功能导览</span><span class="a-desc">玩法说明</span></button>
+  </div>
+</div>
 <div id="fish-mask"></div>
 <div id="fish-modal">
-  <h3>钓鱼塘</h3>
-  <div class="fish-meta" id="fish-meta">抛竿钓鱼，稀有鱼全房播报，卖鱼得积分。30 秒一竿。</div>
-  <div class="pond" id="pond">
-    <div class="wave w1"></div><div class="wave w2"></div>
-    <div class="bobber"></div>
-    <div class="fish-result" id="fish-result"></div>
+  <div class="fs-head fish">
+    <button type="button" class="fs-close" id="fish-close">✕</button>
+    <h3>钓鱼塘</h3>
+    <p id="fish-meta">30 秒一竿，稀有鱼全房播报，卖鱼得积分</p>
   </div>
-  <div class="me-actions" style="justify-content:center;margin-top:6px">
-    <button type="button" id="fish-cast" style="padding:12px 34px;font-size:15px">抛竿</button>
+  <div class="fs-body">
+    <div class="fs-tabs">
+      <button type="button" class="on" data-fish-tab="pond">钓鱼</button>
+      <button type="button" data-fish-tab="dex">图鉴</button>
+      <button type="button" data-fish-tab="rank">排行</button>
+    </div>
+    <div id="fish-pane-pond">
+      <div class="pond" id="pond">
+        <div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div>
+        <div class="hills"></div>
+        <div class="swim s1"><svg viewBox="0 0 64 40"><path d="M4 20c8-11 20-16 32-16 9 0 16 5 20 16-4 11-11 16-20 16C24 36 12 31 4 20Z" fill="rgba(20,70,110,.55)"/><path d="M52 20l10-9v18L52 20Z" fill="rgba(20,70,110,.55)"/><circle cx="17" cy="17" r="3" fill="#fff"/></svg></div><div class="swim s2"><svg viewBox="0 0 64 40"><path d="M4 20c8-11 20-16 32-16 9 0 16 5 20 16-4 11-11 16-20 16C24 36 12 31 4 20Z" fill="rgba(20,70,110,.55)"/><path d="M52 20l10-9v18L52 20Z" fill="rgba(20,70,110,.55)"/><circle cx="17" cy="17" r="3" fill="#fff"/></svg></div>
+        <div class="dock"></div><div class="rod"></div><div class="line"></div>
+        <div class="ripple"></div><div class="ripple r2"></div>
+        <div class="bobber"></div>
+        <div class="catch-card" id="catch-card"></div>
+        <div class="fish-result" id="fish-result"></div>
+      </div>
+      <button type="button" class="fish-cast-btn" id="fish-cast">抛竿钓鱼</button>
+    </div>
+    <div id="fish-pane-dex" hidden><div class="dex-grid" id="dex-grid"></div></div>
+    <div id="fish-pane-rank" hidden><div class="fish-recent" id="fish-recent"></div></div>
   </div>
-  <div class="fish-recent" id="fish-recent"></div>
-  <div class="me-actions"><button type="button" class="ghost" id="fish-close">关闭</button></div>
 </div>
 <div id="shop-mask"></div>
 <div id="shop-modal">
-  <h3>积分商城</h3>
-  <div class="fish-meta" id="shop-points">加载中…</div>
-  <div class="shop-grid" id="shop-grid"></div>
-  <div class="fish-meta">买下即装备，再点已拥有的可重新装备；点「卸下」恢复默认。昵称颜色与头像框全房间可见。</div>
-  <div class="me-actions">
-    <button type="button" class="ghost" id="shop-unequip">卸下全部</button>
-    <button type="button" class="ghost" id="shop-close">关闭</button>
+  <div class="fs-head shop">
+    <button type="button" class="fs-close" id="shop-close">✕</button>
+    <h3>积分商城</h3>
+    <p>昵称颜色与头像框，全房间可见</p>
+    <span class="shop-points-pill"><span class="coin">分</span><span id="shop-points">加载中…</span></span>
+  </div>
+  <div class="fs-body">
+    <div class="shop-preview">
+      <div class="p-avatar" id="shop-p-avatar">?</div>
+      <div>
+        <div class="p-name" id="shop-p-name">我</div>
+        <div class="p-bubble">装扮后的我在聊天室里长这样</div>
+      </div>
+    </div>
+    <div class="fs-tabs">
+      <button type="button" class="on" data-shop-tab="all">全部</button>
+      <button type="button" data-shop-tab="color">昵称颜色</button>
+      <button type="button" data-shop-tab="frame">头像框</button>
+    </div>
+    <div class="shop-grid" id="shop-grid"></div>
+    <div class="me-actions"><button type="button" class="ghost" id="shop-unequip">卸下全部装扮</button></div>
   </div>
 </div>
 <div id="battle-history-mask"></div>
@@ -3530,14 +3722,28 @@
   $("board-close").onclick = closeBoard;
   $("board-mask").onclick = closeBoard;
   $("board-checkin").onclick = () => send({ type: "checkin" });
-  // 钓鱼 + 积分商城
+  // 钓鱼 + 积分商城（竞品式 UI）
   const RARITY_LABELS = ["普通", "优良", "稀有", "史诗", "传说"];
-  let fishCooldownUntil = 0, fishTimer = null;
+  const RARITY_COLORS = ["#9db8cc", "#2fd68f", "#3db9f5", "#b983ff", "#ffc93d"];
+  const FISH_DEX = [
+    ["小鲫鱼",0],["小鲤鱼",0],["泥鳅",0],["小虾米",0],["河蚌",0],
+    ["鲈鱼",1],["草鱼",1],["黑鱼",1],["鲶鱼",1],["黄鳝",1],
+    ["锦鲤",2],["银龙鱼",2],["娃娃鱼",2],["金钱龟",2],
+    ["长江白鲟",3],["中华鲟",3],["金龙鱼",3],
+    ["龙王的胡须",4],["千年锦鲤王",4],["任意门漂流瓶",4],
+  ];
+  function fishSvg(color) {
+    return '<svg viewBox="0 0 64 40"><path d="M4 20c8-11 20-16 32-16 9 0 16 5 20 16-4 11-11 16-20 16C24 36 12 31 4 20Z" fill="' + color + '"/>'
+      + '<path d="M52 20l10-9v18L52 20Z" fill="' + color + '" opacity=".75"/>'
+      + '<path d="M26 7c4 4 4 22 0 26" stroke="rgba(255,255,255,.55)" stroke-width="3" fill="none" stroke-linecap="round"/>'
+      + '<circle cx="17" cy="17" r="3.2" fill="#fff"/><circle cx="17.8" cy="17" r="1.6" fill="#17324a"/></svg>';
+  }
+  let fishCooldownUntil = 0, fishTimer = null, fishSpecies = {};
   function syncFishBtn() {
     const left = Math.ceil((fishCooldownUntil - Date.now()) / 1000);
     const btn = $("fish-cast");
-    if (left > 0) { btn.disabled = true; btn.textContent = left + " 秒后再抛"; }
-    else { btn.disabled = false; btn.textContent = "抛竿"; clearInterval(fishTimer); }
+    if (left > 0) { btn.disabled = true; btn.textContent = "鱼饵冷却中 · " + left + " 秒"; }
+    else { btn.disabled = false; btn.textContent = "抛竿钓鱼"; clearInterval(fishTimer); }
   }
   function onFishResult(m) {
     $("pond").classList.remove("casting");
@@ -3546,23 +3752,55 @@
       $("fish-result").textContent = "鱼还没上钩，再等 " + m.cooldown + " 秒";
     } else if (m.fish) {
       fishCooldownUntil = Date.now() + 30000;
-      $("fish-result").innerHTML = "";
-      const span = document.createElement("span");
-      span.textContent = "钓到了【" + m.label + "】" + m.fish + " " + m.weight + " 斤 · +" + m.pts + " 积分";
-      $("fish-result").append(span);
-      $("fish-meta").textContent = "共钓 " + m.total + " 条 · 当前 " + m.points + " 积分。稀有以上全房播报。";
+      $("fish-result").textContent = "";
+      const card = $("catch-card");
+      card.className = "catch-card r" + m.rarity;
+      card.innerHTML = '<div class="c-rarity">' + m.label + ' · +' + m.pts + ' 积分</div>'
+        + '<div class="c-fish">' + fishSvg("#ffffff") + '</div>'
+        + '<div class="c-name"></div><div class="c-meta">' + m.weight + ' 斤</div>';
+      card.querySelector(".c-name").textContent = m.fish;
+      requestAnimationFrame(() => card.classList.add("show"));
+      setTimeout(() => card.classList.remove("show"), 3400);
+      $("fish-meta").textContent = "共钓 " + m.total + " 条 · 当前 " + m.points + " 积分 · 稀有以上全房播报";
       send({ type: "fish_board" });
     }
     clearInterval(fishTimer);
     fishTimer = setInterval(syncFishBtn, 500);
     syncFishBtn();
   }
+  function renderDex() {
+    const grid = $("dex-grid");
+    grid.innerHTML = "";
+    for (const [name, rarity] of FISH_DEX) {
+      const n = fishSpecies[name] || 0;
+      const cell = document.createElement("div");
+      cell.className = "dex-cell r" + rarity + (n ? "" : " locked");
+      cell.innerHTML = fishSvg(RARITY_COLORS[rarity])
+        + '<div class="d-name">' + (n ? name : "???") + '</div>'
+        + '<div class="d-count">' + RARITY_LABELS[rarity] + (n ? " · ×" + n : "") + '</div>';
+      grid.append(cell);
+    }
+  }
   function renderFishBoard(m) {
+    fishSpecies = m.species || {};
+    renderDex();
     const box = $("fish-recent");
     box.innerHTML = "";
     const head = document.createElement("div");
-    head.innerHTML = "<b>最近上鱼</b><span>" + (m.me ? "我共钓 " + m.me.total + " 条" : "还没钓过") + "</span>";
+    head.innerHTML = "<b>钓鱼排行</b><span>" + (m.me ? "我共钓 " + m.me.total + " 条" : "还没钓过") + "</span>";
     box.append(head);
+    (m.top || []).forEach((r, i) => {
+      const row = document.createElement("div");
+      const left = document.createElement("span");
+      left.textContent = (i + 1) + ". " + r.name;
+      const right = document.createElement("span");
+      right.innerHTML = r.total + " 条 · 最高 <span class=\"rarity-" + r.best + "\">" + RARITY_LABELS[r.best] + "</span>";
+      row.append(left, right);
+      box.append(row);
+    });
+    const head2 = document.createElement("div");
+    head2.innerHTML = "<b>最近上鱼</b><span></span>";
+    box.append(head2);
     for (const r of m.recent) {
       const row = document.createElement("div");
       const left = document.createElement("span");
@@ -3576,46 +3814,64 @@
       row.append(left, right);
       box.append(row);
     }
-    if (m.collection && m.collection.length) {
-      const coll = document.createElement("div");
-      coll.innerHTML = "<b>我的图鉴</b><span>" + m.collection.map((c) => RARITY_LABELS[c.rarity] + "×" + c.n).join(" · ") + "</span>";
-      box.append(coll);
-    }
   }
+  document.querySelectorAll("[data-fish-tab]").forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll("[data-fish-tab]").forEach((x) => x.classList.toggle("on", x === b));
+      for (const t of ["pond", "dex", "rank"]) $("fish-pane-" + t).hidden = t !== b.dataset.fishTab;
+    };
+  });
   const closeFish = () => { $("fish-modal").classList.remove("open"); $("fish-mask").classList.remove("open"); };
   $("rail-fish").onclick = () => {
     $("fish-modal").classList.add("open"); $("fish-mask").classList.add("open");
+    renderDex();
     send({ type: "fish_board" });
   };
   $("fish-close").onclick = closeFish;
   $("fish-mask").onclick = closeFish;
   $("fish-cast").onclick = () => {
+    $("catch-card").classList.remove("show");
     $("pond").classList.add("casting");
     $("fish-result").textContent = "等待上钩…";
-    setTimeout(() => send({ type: "fish_cast" }), 900);
+    setTimeout(() => send({ type: "fish_cast" }), 1100);
   };
   const SHOP_ITEMS = [
-    { id: "color_rose", name: "樱花粉昵称", price: 50, kind: "color", value: "#e85d9e" },
-    { id: "color_ocean", name: "海洋蓝昵称", price: 50, kind: "color", value: "#1e9be0" },
-    { id: "color_mint", name: "薄荷绿昵称", price: 50, kind: "color", value: "#12b76a" },
-    { id: "color_grape", name: "葡萄紫昵称", price: 50, kind: "color", value: "#8b5cf6" },
-    { id: "color_amber", name: "琥珀金昵称", price: 50, kind: "color", value: "#e8930c" },
-    { id: "color_rainbow", name: "彩虹昵称", price: 300, kind: "color", value: "rainbow" },
-    { id: "frame_gold", name: "金色头像框", price: 100, kind: "frame", value: "gold" },
-    { id: "frame_neon", name: "霓虹头像框", price: 100, kind: "frame", value: "neon" },
-    { id: "frame_rose", name: "樱花头像框", price: 100, kind: "frame", value: "rose" },
+    { id: "color_rose", name: "樱花粉昵称", price: 50, kind: "color", value: "#e85d9e", bg: "linear-gradient(140deg,#ffe3f0,#ffc2dc)" },
+    { id: "color_ocean", name: "海洋蓝昵称", price: 50, kind: "color", value: "#1e9be0", bg: "linear-gradient(140deg,#dff3ff,#b3e0fb)" },
+    { id: "color_mint", name: "薄荷绿昵称", price: 50, kind: "color", value: "#12b76a", bg: "linear-gradient(140deg,#dcf7e8,#a9ecc8)" },
+    { id: "color_grape", name: "葡萄紫昵称", price: 50, kind: "color", value: "#8b5cf6", bg: "linear-gradient(140deg,#eee6ff,#d3bffb)" },
+    { id: "color_amber", name: "琥珀金昵称", price: 50, kind: "color", value: "#e8930c", bg: "linear-gradient(140deg,#fff3d9,#ffd98a)" },
+    { id: "color_rainbow", name: "彩虹昵称", price: 300, kind: "color", value: "rainbow", bg: "linear-gradient(120deg,#ffd9e2,#fff3c4,#d3f5df,#cfeaff,#e6dbff)" },
+    { id: "frame_gold", name: "金色头像框", price: 100, kind: "frame", value: "gold", bg: "linear-gradient(140deg,#4a3510,#8a6414)" },
+    { id: "frame_neon", name: "霓虹头像框", price: 100, kind: "frame", value: "neon", bg: "linear-gradient(140deg,#062a38,#0b4a5e)" },
+    { id: "frame_rose", name: "樱花头像框", price: 100, kind: "frame", value: "rose", bg: "linear-gradient(140deg,#5e2440,#9c3d68)" },
   ];
+  let shopState = null, shopTab = "all";
   function renderShop(m) {
-    $("shop-points").textContent = "我的积分：" + m.points + "（签到、钓鱼都能攒）";
+    if (m) shopState = m;
+    if (!shopState) return;
+    const st = shopState;
+    $("shop-points").textContent = st.points + " 积分";
+    const pAv = $("shop-p-avatar");
+    pAv.textContent = [...myName()][0] || "?";
+    pAv.style.background = avatarColor(myName());
+    pAv.className = "p-avatar" + (st.frame ? " frame-" + st.frame : "");
+    const pName = $("shop-p-name");
+    pName.textContent = myName();
+    pName.className = "p-name" + (st.color === "rainbow" ? " name-rainbow" : "");
+    pName.style.color = st.color && st.color !== "rainbow" ? st.color : "";
     const grid = $("shop-grid");
     grid.innerHTML = "";
     for (const item of SHOP_ITEMS) {
-      const owned = m.owned.includes(item.id);
-      const equipped = item.kind === "color" ? m.color === item.value : m.frame === item.value;
+      if (shopTab !== "all" && item.kind !== shopTab) continue;
+      const owned = st.owned.includes(item.id);
+      const equipped = item.kind === "color" ? st.color === item.value : st.frame === item.value;
       const card = document.createElement("div");
       card.className = "shop-item" + (equipped ? " equipped" : "");
+      if (equipped) card.insertAdjacentHTML("beforeend", '<span class="s-check">✓</span>');
       const sw = document.createElement("div");
       sw.className = "swatch";
+      sw.style.background = item.bg;
       if (item.kind === "color") {
         const t = document.createElement("span");
         t.textContent = myName();
@@ -3624,20 +3880,28 @@
       } else {
         const d = document.createElement("div");
         d.className = "frame-demo frame-" + item.value;
+        d.style.background = avatarColor(myName());
         d.textContent = [...myName()][0] || "?";
         sw.append(d);
       }
       const nm = document.createElement("div"); nm.className = "s-name"; nm.textContent = item.name;
       const pr = document.createElement("div"); pr.className = "s-price";
-      pr.textContent = owned ? (equipped ? "使用中" : "已拥有") : item.price + " 积分";
+      pr.innerHTML = owned ? (equipped ? "使用中" : "已拥有") : '<span class="coin">分</span>' + item.price;
       const btn = document.createElement("button"); btn.type = "button";
-      btn.textContent = equipped ? "使用中" : owned ? "装备" : "兑换";
-      btn.disabled = equipped || (!owned && m.points < item.price);
+      btn.textContent = equipped ? "使用中" : owned ? "装备" : st.points >= item.price ? "兑换" : "还差 " + (item.price - st.points);
+      btn.disabled = equipped || (!owned && st.points < item.price);
       btn.onclick = () => send({ type: "shop_buy", item: item.id });
       card.append(sw, nm, pr, btn);
       grid.append(card);
     }
   }
+  document.querySelectorAll("[data-shop-tab]").forEach((b) => {
+    b.onclick = () => {
+      shopTab = b.dataset.shopTab;
+      document.querySelectorAll("[data-shop-tab]").forEach((x) => x.classList.toggle("on", x === b));
+      renderShop(null);
+    };
+  });
   const closeShop = () => { $("shop-modal").classList.remove("open"); $("shop-mask").classList.remove("open"); };
   $("rail-shop").onclick = () => {
     $("shop-modal").classList.add("open"); $("shop-mask").classList.add("open");
@@ -3649,6 +3913,20 @@
     send({ type: "shop_equip", kind: "color", value: null });
     send({ type: "shop_equip", kind: "frame", value: null });
   };
+  // 玩法应用面板
+  const closeApps = () => { $("apps-panel").classList.remove("open"); $("apps-mask").classList.remove("open"); };
+  $("rail-apps").onclick = () => {
+    const open = $("apps-panel").classList.toggle("open");
+    $("apps-mask").classList.toggle("open", open);
+    $("tile-checkin").classList.toggle("todo", $("rail-checkin").classList.contains("todo"));
+  };
+  $("apps-mask").onclick = closeApps;
+  document.querySelectorAll("[data-app]").forEach((tile) => {
+    tile.onclick = () => { closeApps(); $(tile.dataset.app).click(); };
+  });
+  setInterval(() => {
+    $("rail-apps").classList.toggle("todo", $("rail-checkin").classList.contains("todo"));
+  }, 1500);
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=152").then((r) => r.update()).catch(() => {});
 </script>
 

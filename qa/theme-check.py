@@ -40,7 +40,7 @@ for idname in sorted(white_ids - {"member-qr"}):  # 二维码必须白底
 for name in ["theme-pop", "me-editor", "fb-modal", "member-modal", "help-modal",
              "invite-modal", "battle-history", "emoji-panel",
              "member-mask", "me-mask", "fb-mask", "profile-mask", "img-confirm-mask",
-             "poll-modal", "board-modal", "fish-modal", "shop-modal"]:
+             "poll-modal", "board-modal", "fish-modal", "shop-modal", "apps-panel"]:
     rules = [m.group(2) for m in re.finditer(r"([^{}]+)\{([^}]*)\}", style) if re.search(r"#" + re.escape(name) + r"\b", m.group(1)) and "data-theme" not in m.group(1)]
     if not rules:
         errors.append(f"#{name} 无基础样式规则")

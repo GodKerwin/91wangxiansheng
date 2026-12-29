@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.155";
+const VERSION = "2026-12-29.156";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -571,7 +571,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         ? this.sql.exec("SELECT total, best, last_cast FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
       const collection = att.clientId
         ? this.sql.exec("SELECT rarity, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY rarity", att.clientId).toArray() : [];
-      ws.send(JSON.stringify({ type: "fish_board", top, recent, me: me || null, collection }));
+      const species = {};
+      if (att.clientId) {
+        for (const r of this.sql.exec("SELECT fish, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY fish", att.clientId).toArray()) species[r.fish] = r.n;
+      }
+      ws.send(JSON.stringify({ type: "fish_board", top, recent, me: me || null, collection, species }));
       return;
     }
     if (msg.type === "shop_state" || msg.type === "shop_buy" || msg.type === "shop_equip") {
