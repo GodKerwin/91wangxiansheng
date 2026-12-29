@@ -1095,6 +1095,25 @@
     background:var(--card); color:var(--ink); border-color:var(--line); }
   html[data-theme="night"] #composer, html[data-theme="cyber"] #composer {
     background:var(--card); color:var(--ink); }
+
+  /* v152 全主题表面统一：深色主题所有容器深底亮字，浅色主题卡片白底深字 */
+  html[data-theme="night"] #sidebar, html[data-theme="night"] #rail,
+  html[data-theme="night"] header, html[data-theme="night"] #player,
+  html[data-theme="night"] #emoji-panel, html[data-theme="night"] .toolbar,
+  html[data-theme="night"] #theme-pop, html[data-theme="night"] #me-editor,
+  html[data-theme="night"] #fb-modal, html[data-theme="night"] #member-modal,
+  html[data-theme="night"] #img-confirm, html[data-theme="night"] #composer {
+    background:#16233a; color:var(--ink); }
+  html[data-theme="cyber"] #sidebar, html[data-theme="cyber"] #rail,
+  html[data-theme="cyber"] header, html[data-theme="cyber"] #player,
+  html[data-theme="cyber"] #emoji-panel, html[data-theme="cyber"] .toolbar,
+  html[data-theme="cyber"] #theme-pop, html[data-theme="cyber"] #me-editor,
+  html[data-theme="cyber"] #fb-modal, html[data-theme="cyber"] #member-modal,
+  html[data-theme="cyber"] #img-confirm, html[data-theme="cyber"] #composer {
+    background:#0d1220; color:var(--ink); }
+  html[data-theme="night"] input, html[data-theme="night"] textarea,
+  html[data-theme="cyber"] input, html[data-theme="cyber"] textarea {
+    background:rgba(127,160,190,.14); color:var(--ink); }
 </style>
 </head>
 <body>
@@ -3198,7 +3217,7 @@
   });
 </script>
 <script>
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=93").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=152").then((r) => r.update()).catch(() => {});
 </script>
 
 
