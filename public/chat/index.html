@@ -305,9 +305,16 @@
   }
   .member-badge svg { width: 11px; height: 11px; }
   .o-name .member-badge { margin-left: 5px; padding: 0 6px; font-size: 10px; }
-  .row.lv2 .m-name-text, .o-name.lv2 { background: linear-gradient(90deg, #5b7ba6, #93a9c9); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
-  .row.lv3 .m-name-text, .o-name.lv3 { background: linear-gradient(90deg, #2aa8c9, #8b7cf6, #d67cf6); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 900; }
-  .row.lv1 .m-name-text, .o-name.lv1 { color: #c47f06; font-weight: 800; }
+  .row.lv2 .m-name-text, .o-name.lv2 .o-name-text { background: linear-gradient(90deg, #5b7ba6, #93a9c9); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
+  .row.lv3 .m-name-text, .o-name.lv3 .o-name-text { background: linear-gradient(90deg, #2aa8c9, #8b7cf6, #d67cf6); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 900; }
+  .row.lv1 .m-name-text, .o-name.lv1 .o-name-text { color: #c47f06; font-weight: 800; }
+  .online-row.lv1 { background: linear-gradient(90deg, rgba(246,196,83,.16), transparent 75%); border-radius: 12px; }
+  .online-row.lv2 { background: linear-gradient(90deg, rgba(147,169,201,.22), transparent 75%); border-radius: 12px; }
+  .online-row.lv3 { background: linear-gradient(90deg, rgba(139,124,246,.24), rgba(214,124,246,.08) 75%, transparent); border-radius: 12px; }
+  .online-row.lv1 .o-avatar { box-shadow: 0 0 0 2px #f0a51f; }
+  .online-row.lv2 .o-avatar { box-shadow: 0 0 0 2px #93a9c9; }
+  .online-row.lv3 .o-avatar { box-shadow: 0 0 0 2px #8b7cf6, 0 0 10px rgba(139,124,246,.55); }
+  .o-name .member-badge { flex: none; }
   .row.lv2 .bubble { box-shadow: 0 0 0 1.5px rgba(147,169,201,.75), 0 4px 14px rgba(91,123,166,.25); }
   .row.lv3 .bubble { box-shadow: 0 0 0 1.5px rgba(139,124,246,.8), 0 4px 16px rgba(139,124,246,.35); }
   .row.lv2 .avatar { box-shadow: 0 0 0 2px #93a9c9; }
@@ -2996,19 +3003,22 @@
         $("side-count").textContent = m.count + " 人在线 · 点击看资料卡";
         const list = $("online-list");
         list.innerHTML = "";
-        for (const n of m.names) {
+        const sortedNames = [...m.names].sort((a, b) =>
+          (onlineMembers.get(b) || 0) - (onlineMembers.get(a) || 0));
+        for (const n of sortedNames) {
+          const lv = onlineMembers.get(n) || 0;
           const row = document.createElement("div");
-          row.className = "online-row";
+          row.className = "online-row" + (lv ? " lv" + lv : "");
           const av = document.createElement("div");
           av.className = "o-avatar";
           paintAvatar(av, n);
           const nm = document.createElement("div");
-          nm.className = "o-name";
-          nm.textContent = n;
-          if (onlineMembers.has(n)) {
-          nm.classList.add("lv" + onlineMembers.get(n));
-          nm.insertAdjacentHTML("beforeend", memberBadge(onlineMembers.get(n)));
-        }
+          nm.className = "o-name" + (lv ? " lv" + lv : "");
+          const nameText = document.createElement("span");
+          nameText.className = "o-name-text";
+          nameText.textContent = n;
+          nm.append(nameText);
+          if (lv) nm.insertAdjacentHTML("beforeend", memberBadge(lv));
           if (m.sigs && m.sigs[n]) {
             const sg = document.createElement("span");
             sg.className = "o-sig"; sg.textContent = m.sigs[n];
