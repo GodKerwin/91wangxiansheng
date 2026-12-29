@@ -3772,16 +3772,16 @@
       } else if (m.type === "fish_result") {
         onFishResult(m);
       } else if (m.type === "fish_gear") {
-        fishGear = m.gear; fishWeatherInfo = m.weather; renderGear();
+        fishGear = m.gear; if (m.points != null) fishGear.points = m.points; fishWeatherInfo = m.weather; renderGear();
       } else if (m.type === "fish_trait") {
         if (m.ok) { if (fishGear) fishGear.rod_trait = m.trait; renderGear(); addSys("鱼竿已改装为" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait]); }
-        else addSys(m.error || "改装失败");
+        else alert(m.error || "改装失败");
       } else if (m.type === "fish_quest") {
         fishQuest = m.quest; renderGear();
         if (m.ok) addSys("每日钓鱼任务完成，+" + m.reward + " 积分（共 " + m.points + "）");
       } else if (m.type === "fish_board") {
         fishQuest = m.quest || fishQuest;
-        if (m.gear) { fishGear = m.gear; fishWeatherInfo = m.weather; renderGear(); }
+        if (m.gear) { fishGear = m.gear; if (m.points != null) fishGear.points = m.points; fishWeatherInfo = m.weather; renderGear(); }
         renderFishBoard(m);
       } else if (m.type === "shop_state") {
         renderShop(m);
@@ -4178,7 +4178,7 @@
       card.querySelector(".c-name").textContent = m.fish;
       requestAnimationFrame(() => card.classList.add("show"));
       setTimeout(() => card.classList.remove("show"), 3400);
-      $("fish-meta").textContent = "共钓 " + m.total + " 条 · 当前 " + m.points + " 积分 · 稀有以上全房播报";
+      $("fish-meta").textContent = "共钓 " + m.total + " 条 · 积分余额 " + m.points + " 分 · 稀有以上全房播报";
 
       if (m.rarity >= 2 || m.trait === "glow" || m.trait === "prismatic") {
         const shareText = "🎣 我刚在钓鱼塘钓到了【" + m.label + "】" + m.fish + "（" + m.weight + " 斤）！"
@@ -4234,7 +4234,9 @@
       + (g.rod >= 8 ? ROD_NAMES[8] + " · 已满级" : ROD_NAMES[g.rod] + " → " + ROD_NAMES[g.rod + 1] + " " + ROD_COST[g.rod] + " 分") + '</button></div>'
       + '<div class="gear-row"><span class="gear-label">竿型</span>' + [["lucky","幸运型 · 幸运事件×2"],["combo","连击型 · 连击上限10"],["magnet","磁吸型 · 词条鱼×1.8"]].map(([k,n]) =>
           '<button type="button" class="gear-chip' + (g.rod_trait === k ? " on" : "") + '" data-trait="' + k + '">' + n + '</button>').join("")
-      + (g.rod_trait ? '<span style="font-size:12px;color:#888">改装 200 分</span>' : '<span style="font-size:12px;color:#888">首次免费选</span>') + '</div>';
+      + '<span style="font-size:12px;color:#888">' + (!g.rod_trait ? "首次免费选，之后每次改装 200 分"
+          : (g.points || 0) >= 200 ? "改装其他竿型扣 200 分（余额 " + (g.points || 0) + " 分）"
+          : "改装需 200 分，余额 " + (g.points || 0) + " 分，还差 " + (200 - (g.points || 0)) + " 分") + '</span></div>';
     box.querySelectorAll("[data-spot]").forEach((b) => b.onclick = () => send({ type: "fish_gear", action: "set_spot", spot: +b.dataset.spot }));
     box.querySelectorAll("[data-bait]").forEach((b) => b.onclick = () => {
       const bait = +b.dataset.bait;
@@ -4244,7 +4246,13 @@
     if (qc) qc.onclick = () => send({ type: "fish_quest_claim" });
     const up = $("rod-up");
     if (up) up.onclick = () => send({ type: "fish_gear", action: "buy_rod" });
-    box.querySelectorAll("[data-trait]").forEach((b) => b.onclick = () => send({ type: "fish_trait", trait: b.dataset.trait }));
+    box.querySelectorAll("[data-trait]").forEach((b) => b.onclick = () => {
+      if (fishGear.rod_trait && fishGear.rod_trait !== b.dataset.trait) {
+        if ((fishGear.points || 0) < 200) { alert("积分不足：改装需 200 分，当前余额 " + (fishGear.points || 0) + " 分，还差 " + (200 - (fishGear.points || 0)) + " 分"); return; }
+        if (!confirm("改装为" + b.textContent.split(" · ")[0] + "将扣除 200 分（余额 " + fishGear.points + " → " + (fishGear.points - 200) + "），确认？")) return;
+      }
+      send({ type: "fish_trait", trait: b.dataset.trait });
+    });
   }
   const FISH_DESC = {
     "小鲫鱼":"塘里最常见的居民，银鳞在阳光下闪闪发亮。", "小鲤鱼":"红得像一团小火苗，游起来尾巴摇个不停。",
@@ -4528,7 +4536,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=197").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=198").then((r) => r.update()).catch(() => {});
 </script>
 
 
