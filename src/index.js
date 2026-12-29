@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.176";
+const VERSION = "2026-12-29.177";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -621,14 +621,18 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const trait = traitRoll < 3 ? "prismatic" : traitRoll < 12 ? "glow" : traitRoll < 30 ? "alternate" : "normal";
       const traitName = { prismatic: "棱彩", glow: "发光", alternate: "异色", normal: "" }[trait];
       const fish = traitName + tier.names[Math.floor(Math.random() * tier.names.length)];
-      const pts = Math.round(tier.pts * { prismatic: 4, glow: 2, alternate: 1.5, normal: 1 }[trait]);
+      let pts = Math.round(tier.pts * { prismatic: 4, glow: 2, alternate: 1.5, normal: 1 }[trait]);
+      const luckRoll = Math.random() * 100;
+      const luck = luckRoll < 3 ? "split" : luckRoll < 6 ? "golden" : luckRoll < 9 ? "blessing" : null;
+      if (luck === "golden") pts *= 3;
+      if (luck === "split") pts *= 3;
       const weight = Math.round((0.1 + Math.random() * (tier.rarity + 1) * 1.8) * 10) / 10;
-      const total = (f ? f.total : 0) + 1;
+      const total = (f ? f.total : 0) + (luck === "split" ? 3 : 1);
       const best = Math.max(f ? f.best : 0, tier.rarity);
       const combo = quality === "perfect" ? (gear.combo || 0) + 1 : 0;
       this.sql.exec(
         "INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, ?, ?, ?) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, last_cast = excluded.last_cast, total = excluded.total, best = excluded.best",
-        att.clientId, att.name, now, total, best);
+        att.clientId, att.name, luck === "blessing" ? now - 30000 : now, total, best);
       this.sql.exec("UPDATE fishers SET combo = ? WHERE client_id = ?", combo, att.clientId);
       const qday = new Date(now + 8*3600e3).toISOString().slice(0,10);
       const qr = this.sql.exec("SELECT quest_day, quest_count FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
@@ -642,7 +646,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         "INSERT INTO points (client_id, name, points, streak, last_day) VALUES (?, ?, ?, 0, NULL) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, points = excluded.points",
         att.clientId, att.name, points);
       ws.send(JSON.stringify({ type: "fish_result", fish, rarity: tier.rarity, label: tier.label,
-        weight, pts, points, total, cooldown: 30, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
+        weight, pts, points, total, cooldown: luck === "blessing" ? 0 : 30, luck, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
       if (tier.rarity >= 2 || trait === "glow" || trait === "prismatic") {
         this.sysMessage(att.name + " 钓到了【" + tier.label + "】" + fish + "（" + weight + " 斤），+" + pts + " 积分", "poke");
       }

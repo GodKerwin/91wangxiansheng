@@ -4095,11 +4095,12 @@
       fishCooldownUntil = Date.now() + m.cooldown * 1000;
       $("fish-result").textContent = "鱼还没上钩，再等 " + m.cooldown + " 秒";
     } else if (m.fish) {
-      fishCooldownUntil = Date.now() + 30000;
+      fishCooldownUntil = Date.now() + (m.cooldown != null ? m.cooldown : 30) * 1000;
       $("fish-result").textContent = "";
       const card = $("catch-card");
       card.className = "catch-card r" + m.rarity + (m.trait && m.trait !== "normal" ? " t-" + m.trait : "");
-      card.innerHTML = '<div class="c-rarity">' + m.label + ' · +' + m.pts + ' 积分</div>'
+      const luckText = { split: "分裂鱼钩！一竿三条", golden: "点石成金！价值×3", blessing: "河神的祝福！本竿免冷却" }[m.luck];
+      card.innerHTML = (luckText ? '<div class="c-rarity" style="color:#e8930c">✦ ' + luckText + '</div>' : '') + '<div class="c-rarity">' + m.label + ' · +' + m.pts + ' 积分</div>'
         + '<div class="c-fish">' + fishArt(m.fish, m.rarity) + '</div>'
         + '<div class="c-name"></div><div class="c-meta">' + m.weight + ' 斤</div>'
         + '<div class="c-quality">' + (m.quality === "perfect" ? "完美提竿" : m.quality === "good" ? "漂亮提竿" : "稳稳上鱼")
@@ -4426,7 +4427,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=176").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=177").then((r) => r.update()).catch(() => {});
 </script>
 
 
