@@ -3860,7 +3860,14 @@
     if (text !== null) adminAction("announce", { text });
   };
 
+  const _sendDedupe = {};
   function send(obj) {
+    // 额度规避：榜单类请求 15 秒内去重，避免反复开关面板刷请求/行读
+    if (["fish_board", "points_board", "battle_list"].includes(obj.type)) {
+      const now = Date.now();
+      if (_sendDedupe[obj.type] && now - _sendDedupe[obj.type] < 15000) return;
+      _sendDedupe[obj.type] = now;
+    }
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ name: myName(), clientId: CLIENT_ID, ...obj }));
   }
   function connect() {
@@ -4137,7 +4144,7 @@
       box.classList.toggle("open", cand.length > 0);
     } else box.classList.remove("open");
     const now = Date.now();
-    if (now - lastTypingSent > 2000) { lastTypingSent = now; send({ type: "typing" }); }
+    if (now - lastTypingSent > 4000) { lastTypingSent = now; send({ type: "typing" }); }
   });
   textInput.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
@@ -4812,7 +4819,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=256").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=257").then((r) => r.update()).catch(() => {});
 </script>
 
 
