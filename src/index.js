@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.255";
+const VERSION = "2026-12-29.256";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -155,7 +155,7 @@ export class ChatRoom {
 
   prune() {
     const now = Date.now();
-    if (this._lastPrune && now - this._lastPrune < 60000) return;
+    if (this._lastPrune && now - this._lastPrune < 600000) return;
     this._lastPrune = now;
     this.sql.exec(
       "DELETE FROM reactions WHERE msg_id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)",
@@ -427,9 +427,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       .map((ws) => ws.deserializeAttachment()?.name)
       .filter(Boolean))];
     if (!names.includes("哆啦A梦")) names.unshift("哆啦A梦");
-    const sigs = { "哆啦A梦": "机器人 · @我聊天" }, avatars = {};
-    for (const r of this.sql.exec("SELECT name, sig FROM signatures").toArray()) sigs[r.name] = r.sig;
-    for (const r of this.sql.exec("SELECT name, image_id FROM avatars").toArray()) avatars[r.name] = r.image_id;
+    if (!this._presenceCache || Date.now() - this._presenceCache.ts > 30000) {
+      const sigs0 = { "哆啦A梦": "机器人 · @我聊天" }, avatars0 = {}, cosmetics0 = {};
+      for (const r of this.sql.exec("SELECT name, sig FROM signatures").toArray()) sigs0[r.name] = r.sig;
+      for (const r of this.sql.exec("SELECT name, image_id FROM avatars").toArray()) avatars0[r.name] = r.image_id;
+      for (const r of this.sql.exec("SELECT name, color, frame FROM cosmetics WHERE color IS NOT NULL OR frame IS NOT NULL").toArray()) cosmetics0[r.name] = { color: r.color, frame: r.frame };
+      this._presenceCache = { ts: Date.now(), sigs: sigs0, avatars: avatars0, cosmetics: cosmetics0 };
+    }
+    const { sigs, avatars, cosmetics } = this._presenceCache;
     const members = {};
     for (const ws of this.state.getWebSockets()) {
       if (ws.readyState !== 1) continue;
@@ -437,10 +442,6 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!a || !a.name) continue;
       const lv = this.memberLevel(a.clientId);
       if (lv) members[a.name] = Math.max(members[a.name] || 0, lv);
-    }
-    const cosmetics = {};
-    for (const r of this.sql.exec("SELECT name, color, frame FROM cosmetics WHERE color IS NOT NULL OR frame IS NOT NULL").toArray()) {
-      cosmetics[r.name] = { color: r.color, frame: r.frame };
     }
     this.broadcast({ type: "presence", version: VERSION, count: names.length, names, sigs, avatars, members, cosmetics });
   }
@@ -839,14 +840,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           this.sql.exec("UPDATE points SET points = ? WHERE client_id = ?", points, att.clientId);
         }
         if (item.kind === "color") row.color = item.value; else row.frame = item.value;
-        this.sql.exec("UPDATE cosmetics SET name = ?, color = ?, frame = ?, owned = ? WHERE client_id = ?",
+        this._presenceCache = null; this._presenceCache = null; this.sql.exec("UPDATE cosmetics SET name = ?, color = ?, frame = ?, owned = ? WHERE client_id = ?",
           att.name, row.color, row.frame, JSON.stringify(owned), att.clientId);
         this.broadcastPresence();
       }
       if (msg.type === "shop_equip") {
         if (msg.kind === "color" && (msg.value === null || owned.some((id) => ITEMS[id] && ITEMS[id].kind === "color" && ITEMS[id].value === msg.value))) row.color = msg.value;
         if (msg.kind === "frame" && (msg.value === null || owned.some((id) => ITEMS[id] && ITEMS[id].kind === "frame" && ITEMS[id].value === msg.value))) row.frame = msg.value;
-        this.sql.exec("UPDATE cosmetics SET name = ?, color = ?, frame = ? WHERE client_id = ?",
+        this._presenceCache = null; this.sql.exec("UPDATE cosmetics SET name = ?, color = ?, frame = ? WHERE client_id = ?",
           att.name, row.color, row.frame, att.clientId);
         this.broadcastPresence();
       }
@@ -1302,7 +1303,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         .some((w) => w.readyState === 1 && w.deserializeAttachment()?.name === target);
       // battles 只有 id/data/ts 三列，胜负在 data JSON 里（from/to/winner），不能按列查
       let wins = 0, losses = 0;
-      for (const r of this.sql.exec("SELECT data FROM battles").toArray()) {
+      if (!this._battlesCache || Date.now() - this._battlesCache.ts > 60000) this._battlesCache = { ts: Date.now(), rows: this.sql.exec("SELECT data FROM battles").toArray() };
+      for (const r of this._battlesCache.rows) {
         try {
           const b = JSON.parse(r.data);
           if (b.winner === target) wins++;
@@ -1339,6 +1341,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         ws.send(JSON.stringify({ type: "error", text: "这类内容不能发，换一句吧" }));
         return;
       }
+      this._presenceCache = null;
       if (sig) this.sql.exec("INSERT OR REPLACE INTO signatures (name, sig, ts) VALUES (?, ?, ?)", att.name, sig, Date.now());
       else this.sql.exec("DELETE FROM signatures WHERE name = ?", att.name);
       this.broadcastPresence();
@@ -1357,7 +1360,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
         this.sql.exec("INSERT INTO images (mime, data, ts) VALUES (?, ?, ?)", mime, bytes, Date.now());
         const imageId = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
-        this.sql.exec("INSERT OR REPLACE INTO avatars (name, image_id, ts) VALUES (?, ?, ?)", att.name, imageId, Date.now());
+        this._presenceCache = null; this.sql.exec("INSERT OR REPLACE INTO avatars (name, image_id, ts) VALUES (?, ?, ?)", att.name, imageId, Date.now());
       }
       this.broadcastPresence();
       ws.send(JSON.stringify({ type: "avatar_ok" }));
