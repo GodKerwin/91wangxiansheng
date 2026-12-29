@@ -1992,7 +1992,6 @@
       </div>
       <button type="button" class="fish-cast-btn" id="fish-cast">抛竿钓鱼</button>
       <button type="button" id="fish-auto">挂机垂钓：关</button>
-      <div id="fish-share"><button type="button" id="share-copy">复制分享文案</button><button type="button" id="share-chat" class="alt">发到聊天室</button></div>
       <div id="fish-gear"></div>
     </div>
     <div id="fish-pane-dex" hidden><div id="fish-ach"></div><div class="dex-grid" id="dex-grid"></div><div id="dex-desc">点一条鱼看介绍</div></div>
@@ -4202,23 +4201,6 @@
       setTimeout(() => card.classList.remove("show"), 3400);
       $("fish-meta").textContent = "共钓 " + m.total + " 条 · 积分余额 " + m.points + " 分 · 稀有以上全房播报";
 
-      if (m.rarity >= 2 || m.trait === "glow" || m.trait === "prismatic") {
-        const shareText = "🎣 我刚在钓鱼塘钓到了【" + m.label + "】" + m.fish + "（" + m.weight + " 斤）！"
-          + "快来 chat.91wangjian.com 和我一起钓鱼吧，看看谁先钓到传说之鱼 🐟";
-        $("fish-share").classList.add("show");
-        $("share-copy").onclick = async () => {
-          try { await navigator.clipboard.writeText(shareText); $("share-copy").textContent = "已复制，去分享吧"; }
-          catch (e) { prompt("复制这段文案分享：", shareText); }
-          setTimeout(() => $("share-copy").textContent = "复制分享文案", 2000);
-        };
-        $("share-chat").onclick = () => {
-          send({ type: "msg", text: shareText });
-          $("share-chat").textContent = "已发到聊天室";
-          setTimeout(() => $("share-chat").textContent = "发到聊天室", 2000);
-        };
-      } else {
-        $("fish-share").classList.remove("show");
-      }
       send({ type: "fish_board" });
     }
     clearInterval(fishTimer);
@@ -4563,7 +4545,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=202").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=203").then((r) => r.update()).catch(() => {});
 </script>
 
 
