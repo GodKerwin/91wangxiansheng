@@ -3828,7 +3828,7 @@
         fishGear = m.gear; fishWeatherInfo = m.weather; syncPoints(m.points); renderGear();
         if (prevPts != null && m.points != null && m.points < prevPts) toast("购买成功，扣除 " + (prevPts - m.points) + " 分，余额 " + m.points + " 分", "ok");
       } else if (m.type === "fish_trait") {
-        if (m.ok) { if (fishGear) fishGear.rod_trait = m.trait; syncPoints(m.points); renderGear(); toast("鱼竿已改装为" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait] + (m.points != null ? "，余额 " + m.points + " 分" : ""), "ok"); }
+        if (m.ok) { if (fishGear) fishGear.rod_trait = m.traits || m.trait; syncPoints(m.points); renderGear(); toast("已加装" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait] + (m.points != null ? "，余额 " + m.points + " 分" : ""), "ok"); }
         else toast(m.error || "改装失败", "err");
       } else if (m.type === "fish_quest") {
         fishQuest = m.quest; syncPoints(m.points); renderGear();
@@ -4279,11 +4279,14 @@
           + (i && !(((g.bait_owned || 0) | (g.bait ? (1 << g.bait) : 0)) & (1 << i)) ? " " + [0, 30, 80, 150, 300][i] + "分" : i ? " 已购" : " 免费") + '</button>').join("") + '</div>'
       + '<div class="gear-row"><span class="gear-label">鱼竿</span><button type="button" class="gear-chip" id="rod-up">'
       + (g.rod >= 8 ? ROD_NAMES[8] + " · 已满级" : ROD_NAMES[g.rod] + " → " + ROD_NAMES[g.rod + 1] + " " + ROD_COST[g.rod] + " 分") + '</button></div>'
-      + '<div class="gear-row"><span class="gear-label">竿型</span>' + [["lucky","幸运型 · 幸运事件×2"],["combo","连击型 · 连击上限10"],["magnet","磁吸型 · 词条鱼×1.8"]].map(([k,n]) =>
-          '<button type="button" class="gear-chip' + (g.rod_trait === k ? " on" : "") + '" data-trait="' + k + '">' + n + '</button>').join("")
-      + '<span style="font-size:12px;color:#888">' + (!g.rod_trait ? "首次免费选，之后每次改装 200 分"
-          : (g.points || 0) >= 200 ? "改装其他竿型扣 200 分（余额 " + (g.points || 0) + " 分）"
-          : "改装需 200 分，余额 " + (g.points || 0) + " 分，还差 " + (200 - (g.points || 0)) + " 分") + '</span></div>';
+      + '<div class="gear-row"><span class="gear-label">竿型</span>' + [["lucky","幸运型 · 幸运事件×2"],["combo","连击型 · 连击上限10"],["magnet","磁吸型 · 词条鱼×1.8"]].map(([k,n]) => {
+          const ownedT = (g.rod_trait || "").split(",").filter(Boolean);
+          const has = ownedT.includes(k);
+          const price = [0, 200, 400][ownedT.length];
+          return '<button type="button" class="gear-chip' + (has ? " on" : "") + '" data-trait="' + k + '">' + n + (has ? " ✓已装" : price ? " " + price + "分" : " 免费") + '</button>';
+        }).join("")
+      + '<span style="font-size:12px;color:#888">' + ((g.rod_trait || "").split(",").filter(Boolean).length >= 3 ? "三个竿型已全部加装，效果叠加生效"
+          : "可叠加：第一个免费，第二个 200 分，第三个 400 分（余额 " + (g.points || 0) + " 分）") + '</span></div>';
     box.querySelectorAll("[data-spot]").forEach((b) => b.onclick = () => send({ type: "fish_gear", action: "set_spot", spot: +b.dataset.spot }));
     box.querySelectorAll("[data-bait]").forEach((b) => b.onclick = () => {
       const bait = +b.dataset.bait;
@@ -4294,9 +4297,12 @@
     const up = $("rod-up");
     if (up) up.onclick = () => send({ type: "fish_gear", action: "buy_rod" });
     box.querySelectorAll("[data-trait]").forEach((b) => b.onclick = async () => {
-      if (fishGear.rod_trait && fishGear.rod_trait !== b.dataset.trait) {
-        if ((fishGear.points || 0) < 200) { toast("积分不足：改装需 200 分，当前余额 " + (fishGear.points || 0) + " 分，还差 " + (200 - (fishGear.points || 0)) + " 分", "err"); return; }
-        if (!await uiConfirm("改装为" + b.textContent.split(" · ")[0] + "将扣除 200 分（余额 " + fishGear.points + " → " + (fishGear.points - 200) + "）", "确认改装")) return;
+      const ownedT = (fishGear.rod_trait || "").split(",").filter(Boolean);
+      if (ownedT.includes(b.dataset.trait)) { toast("这个竿型已经装上了，效果叠加生效中"); return; }
+      const cost = [0, 200, 400][ownedT.length] || 400;
+      if (cost > 0) {
+        if ((fishGear.points || 0) < cost) { toast("积分不足：加装需 " + cost + " 分，当前余额 " + (fishGear.points || 0) + " 分，还差 " + (cost - (fishGear.points || 0)) + " 分", "err"); return; }
+        if (!await uiConfirm("加装" + b.textContent.split(" · ")[0] + "将扣除 " + cost + " 分（余额 " + fishGear.points + " → " + (fishGear.points - cost) + "），与已有竿型叠加生效", "确认加装")) return;
       }
       send({ type: "fish_trait", trait: b.dataset.trait });
     });
@@ -4588,7 +4594,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=208").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=209").then((r) => r.update()).catch(() => {});
 </script>
 
 

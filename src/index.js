@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.208";
+const VERSION = "2026-12-29.209";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -624,20 +624,20 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const boost = (gear.rod - 1) * 2 + gear.bait * 3 + gear.spot * 4
         + (wx.w === "小雨" ? 4 : wx.w === "雾" ? 2 : wx.w === "大风" ? -2 : 0)
         + (wx.night ? 3 : wx.dawnDusk ? 2 : 0)
-        + Math.min(gear.combo || 0, gear.rod_trait === "combo" ? 10 : 5) + (wx.king ? 8 : 0);
+        + Math.min(gear.combo || 0, (gear.rod_trait||"").includes("combo") ? 10 : 5) + (wx.king ? 8 : 0);
       const baseCuts = quality === "perfect" ? [30, 58, 80, 94] : quality === "good" ? [42, 70, 86, 96] : [52, 78, 91, 98];
       const effBoost = boost > 0 ? 15 * (1 - Math.exp(-boost / 20)) : boost;
       const cuts = baseCuts.map((c) => Math.max(5, c - effBoost));
       const roll = Math.random() * 100;
       const tier = roll < cuts[0] ? FISH[0] : roll < cuts[1] ? FISH[1] : roll < cuts[2] ? FISH[2] : roll < cuts[3] ? FISH[3] : FISH[4];
       const traitRoll = Math.random() * 100;
-      const tm = gear.rod_trait === "magnet" ? 1.8 : 1;
+      const tm = (gear.rod_trait||"").includes("magnet") ? 1.8 : 1;
       const trait = traitRoll < 3 * tm ? "prismatic" : traitRoll < 12 * tm ? "glow" : traitRoll < 30 * tm ? "alternate" : "normal";
       const traitName = { prismatic: "棱彩", glow: "发光", alternate: "异色", normal: "" }[trait];
       const fish = traitName + tier.names[Math.floor(Math.random() * tier.names.length)];
       let pts = Math.round(tier.pts * { prismatic: 4, glow: 2, alternate: 1.5, normal: 1 }[trait]);
       const luckRoll = Math.random() * 100;
-      const lm = gear.rod_trait === "lucky" ? 2 : 1;
+      const lm = (gear.rod_trait||"").includes("lucky") ? 2 : 1;
       const luck = luckRoll < 3 * lm ? "split" : luckRoll < 6 * lm ? "golden" : luckRoll < 9 * lm ? "blessing" : null;
       if (luck === "golden") pts *= 3;
       if (luck === "split") pts *= 3;
@@ -690,14 +690,18 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!att.clientId || !["lucky", "combo", "magnet"].includes(msg.trait)) return;
       this.sql.exec("INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, 0, 0, 0) ON CONFLICT(client_id) DO NOTHING", att.clientId, att.name);
       const cur = this.sql.exec("SELECT rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
-      if (cur && cur.rod_trait && cur.rod_trait !== msg.trait) {
+      const owned = cur && cur.rod_trait ? cur.rod_trait.split(",").filter(Boolean) : [];
+      if (owned.includes(msg.trait)) { const pr0 = this.pointsRow(att.clientId); ws.send(JSON.stringify({ type: "fish_trait", ok: true, trait: msg.trait, traits: owned.join(","), points: pr0 ? pr0.points : 0 })); return; }
+      const cost = [0, 200, 400][owned.length] || 400;
+      if (cost > 0) {
         const prow = this.pointsRow(att.clientId);
-        if (!prow || prow.points < 200) { ws.send(JSON.stringify({ type: "fish_trait", ok: false, error: "积分不足，改装需 200 分" })); return; }
-        this.addPoints(att.clientId, att.name, -200);
+        if (!prow || prow.points < cost) { ws.send(JSON.stringify({ type: "fish_trait", ok: false, error: "积分不足，改装需 " + cost + " 分" })); return; }
+        this.addPoints(att.clientId, att.name, -cost);
       }
-      this.sql.exec("UPDATE fishers SET rod_trait = ? WHERE client_id = ?", msg.trait, att.clientId);
+      owned.push(msg.trait);
+      this.sql.exec("UPDATE fishers SET rod_trait = ? WHERE client_id = ?", owned.join(","), att.clientId);
       const prowT = this.pointsRow(att.clientId);
-      ws.send(JSON.stringify({ type: "fish_trait", ok: true, trait: msg.trait, points: prowT ? prowT.points : 0 }));
+      ws.send(JSON.stringify({ type: "fish_trait", ok: true, trait: msg.trait, traits: owned.join(","), points: prowT ? prowT.points : 0 }));
       return;
     }
     if (msg.type === "fish_quest_claim") {
