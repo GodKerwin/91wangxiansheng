@@ -305,6 +305,13 @@
   }
   .member-badge svg { width: 11px; height: 11px; }
   .o-name .member-badge { margin-left: 5px; padding: 0 6px; font-size: 10px; }
+  .row.lv2 .m-name-text, .o-name.lv2 { background: linear-gradient(90deg, #5b7ba6, #93a9c9); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
+  .row.lv3 .m-name-text, .o-name.lv3 { background: linear-gradient(90deg, #2aa8c9, #8b7cf6, #d67cf6); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 900; }
+  .row.lv1 .m-name-text, .o-name.lv1 { color: #c47f06; font-weight: 800; }
+  .row.lv2 .bubble { box-shadow: 0 0 0 1.5px rgba(147,169,201,.75), 0 4px 14px rgba(91,123,166,.25); }
+  .row.lv3 .bubble { box-shadow: 0 0 0 1.5px rgba(139,124,246,.8), 0 4px 16px rgba(139,124,246,.35); }
+  .row.lv2 .avatar { box-shadow: 0 0 0 2px #93a9c9; }
+  .row.lv3 .avatar { box-shadow: 0 0 0 2px #8b7cf6, 0 0 10px rgba(139,124,246,.6); }
   .member-badge.lv2 { background: linear-gradient(135deg, #e8eef6, #93a9c9); color: #2c425f; box-shadow: 0 2px 8px rgba(120,150,190,.45); }
   .member-badge.lv3 { background: linear-gradient(135deg, #7dd7f0, #8b7cf6 55%, #d67cf6); color: #fff; box-shadow: 0 2px 10px rgba(139,124,246,.55); }
   #member-modal .m-tiers { display: flex; gap: 10px; margin: 18px 0 2px; }
@@ -400,6 +407,8 @@
   #member-modal .pay-ic { width: 21px; height: 21px; flex: none; }
   #member-modal .tier-ic { width: 19px; height: 19px; vertical-align: -3.5px; margin-right: 5px; }
   #member-modal .m-benefit .b-ic { color: #d98a06; }
+  #member-modal .m-benefit.off { opacity: .42; }
+  #member-modal .m-benefit.off .b-ic { background: rgba(120,130,145,.16); color: var(--muted); }
   #member-modal .m-benefit .b-ic svg { width: 15px; height: 15px; }
   #member-success .ok-ic svg { width: 64px; height: 64px; }
   #rail-member svg { width: 23px; height: 23px; }
@@ -1088,7 +1097,7 @@
   <button type="button" class="rail-ic on" id="rail-home" title="会客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg></button>
   <button type="button" class="rail-ic" id="rail-music" title="一起听歌"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
   <button type="button" class="rail-ic" id="rail-arena" title="擂台"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="13" y2="19"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 17.5 21 11 21 3 13 3 6.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/></svg></button>
-  <button type="button" class="rail-ic" id="rail-member" title="开通会员"><svg viewBox="0 0 24 24"><defs><linearGradient id="crownGradRail" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd97a"/><stop offset=".55" stop-color="#f0a51f"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownGradRail)" d="m2.5 7.5 4.3 3.8L12 4.6l5.2 6.7 4.3-3.8-1.7 10.2H4.2L2.5 7.5Z"/><circle cx="2.5" cy="6" r="1.7" fill="#f6c453"/><circle cx="12" cy="3.4" r="1.9" fill="#ffd97a"/><circle cx="21.5" cy="6" r="1.7" fill="#d67cf6"/><path fill="#fff" opacity=".85" d="M12 10.2l1.5 2.2-1.5 2.2-1.5-2.2L12 10.2Z"/><rect x="4" y="19.4" width="16" height="2" rx="1" fill="url(#crownGradRail)"/></svg></button>
+  <button type="button" class="rail-ic" id="rail-member" title="开通会员"><svg viewBox="0 0 48 48"><defs><linearGradient id="crownV2Rail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#f6c453"/><stop offset=".8" stop-color="#e8930c"/><stop offset="1" stop-color="#c46a06"/></linearGradient><linearGradient id="crownV2Railb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8930c"/><stop offset=".5" stop-color="#ffd97a"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownV2Rail)" d="M7 34.5 4.8 15.2c-.1-1.2 1.2-2 2.2-1.3l8.6 6.1c.7.5 1.7.3 2.2-.4l5-8.6c.5-.9 1.9-.9 2.4 0l5 8.6c.5.7 1.5.9 2.2.4l8.6-6.1c1-.7 2.3.1 2.2 1.3L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z"/><path fill="#fff" opacity=".28" d="M24 10.6 18 21.6l6 3.4 6-3.4-6-11Z"/><path fill="#b97a08" opacity=".35" d="M7 34.5 4.8 15.2l9 6.4L24 25l10.2-3.4 9-6.4L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z" transform="translate(0 1.6)"/><circle cx="5.4" cy="11.6" r="3" fill="#f6c453"/><circle cx="5.4" cy="11.6" r="1.2" fill="#ffe9a8"/><circle cx="24" cy="7.4" r="3.4" fill="#ffd97a"/><circle cx="24" cy="7.4" r="1.4" fill="#fff3cf"/><circle cx="42.6" cy="11.6" r="3" fill="#d67cf6"/><circle cx="42.6" cy="11.6" r="1.2" fill="#f0d4ff"/><path fill="#8b7cf6" d="M24 23.4l2.7 3.6-2.7 3.6-2.7-3.6L24 23.4Z"/><path fill="#fff" opacity=".8" d="M24 23.4l2.7 3.6H21.3L24 23.4Z"/><circle cx="13.5" cy="29" r="1.9" fill="#2aa8c9"/><circle cx="34.5" cy="29" r="1.9" fill="#e85d75"/><rect x="7" y="38.6" width="34" height="4.6" rx="2.3" fill="url(#crownV2Railb)"/><circle cx="15" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="24" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="33" cy="40.9" r="1.3" fill="#fff" opacity=".9"/></svg></button>
   <div class="rail-sp"></div>
   <button type="button" class="rail-ic" id="rail-settings" title="主题与设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </nav>
@@ -1169,7 +1178,7 @@
 <div id="member-modal">
   <div id="member-main">
     <div class="m-head">
-      <div class="m-crown"><svg viewBox="0 0 24 24"><defs><linearGradient id="crownGradHead" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd97a"/><stop offset=".55" stop-color="#f0a51f"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownGradHead)" d="m2.5 7.5 4.3 3.8L12 4.6l5.2 6.7 4.3-3.8-1.7 10.2H4.2L2.5 7.5Z"/><circle cx="2.5" cy="6" r="1.7" fill="#f6c453"/><circle cx="12" cy="3.4" r="1.9" fill="#ffd97a"/><circle cx="21.5" cy="6" r="1.7" fill="#d67cf6"/><path fill="#fff" opacity=".85" d="M12 10.2l1.5 2.2-1.5 2.2-1.5-2.2L12 10.2Z"/><rect x="4" y="19.4" width="16" height="2" rx="1" fill="url(#crownGradHead)"/></svg></div>
+      <div class="m-crown"><svg viewBox="0 0 48 48"><defs><linearGradient id="crownV2Head" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#f6c453"/><stop offset=".8" stop-color="#e8930c"/><stop offset="1" stop-color="#c46a06"/></linearGradient><linearGradient id="crownV2Headb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8930c"/><stop offset=".5" stop-color="#ffd97a"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownV2Head)" d="M7 34.5 4.8 15.2c-.1-1.2 1.2-2 2.2-1.3l8.6 6.1c.7.5 1.7.3 2.2-.4l5-8.6c.5-.9 1.9-.9 2.4 0l5 8.6c.5.7 1.5.9 2.2.4l8.6-6.1c1-.7 2.3.1 2.2 1.3L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z"/><path fill="#fff" opacity=".28" d="M24 10.6 18 21.6l6 3.4 6-3.4-6-11Z"/><path fill="#b97a08" opacity=".35" d="M7 34.5 4.8 15.2l9 6.4L24 25l10.2-3.4 9-6.4L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z" transform="translate(0 1.6)"/><circle cx="5.4" cy="11.6" r="3" fill="#f6c453"/><circle cx="5.4" cy="11.6" r="1.2" fill="#ffe9a8"/><circle cx="24" cy="7.4" r="3.4" fill="#ffd97a"/><circle cx="24" cy="7.4" r="1.4" fill="#fff3cf"/><circle cx="42.6" cy="11.6" r="3" fill="#d67cf6"/><circle cx="42.6" cy="11.6" r="1.2" fill="#f0d4ff"/><path fill="#8b7cf6" d="M24 23.4l2.7 3.6-2.7 3.6-2.7-3.6L24 23.4Z"/><path fill="#fff" opacity=".8" d="M24 23.4l2.7 3.6H21.3L24 23.4Z"/><circle cx="13.5" cy="29" r="1.9" fill="#2aa8c9"/><circle cx="34.5" cy="29" r="1.9" fill="#e85d75"/><rect x="7" y="38.6" width="34" height="4.6" rx="2.3" fill="url(#crownV2Headb)"/><circle cx="15" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="24" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="33" cy="40.9" r="1.3" fill="#fff" opacity=".9"/></svg></div>
       <div>
         <h3>开通会员</h3>
         <div class="m-sub">专属等级徽章 · 全房间可见</div>
@@ -1196,12 +1205,7 @@
     </div></div>
     <div class="m-section"><div class="m-body">
       <div class="m-left">
-        <div class="m-benefits">
-          <div class="m-benefit"><div class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 8 4.5 4L12 5l5.5 7L22 8l-1.8 10H3.8L2 8Z"/><path d="M4 21h16"/></svg></div><div><b>专属等级徽章</b><span>名字旁常驻显示，等级越高越醒目</span></div></div>
-          <div class="m-benefit"><div class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.6L18 9l-4.3 1.4L12 15l-1.7-4.6L6 9l4.3-1.4L12 3Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg></div><div><b>在线列表与资料卡标识</b><span>会员身份一眼可见</span></div></div>
-          <div class="m-benefit"><div class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 14-5v12L3 13v-2Z"/><path d="M7 13v5a2 2 0 0 0 4 0v-3.5"/><path d="M20 9a3 3 0 0 1 0 6"/></svg></div><div><b>开通全房播报</b><span>系统消息通知全房间</span></div></div>
-          <div class="m-benefit"><div class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></div><div><b>续费叠加时长</b><span>低档续费不降级，时长累加</span></div></div>
-        </div>
+        <div class="m-benefits" id="m-benefits"></div>
         <div class="m-tabs">
           <button type="button" id="m-tab-wechat"><svg class="pay-ic" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#07c160"/><path fill="#fff" d="M9.2 5.2c-3 0-5.4 2-5.4 4.5 0 1.4.8 2.7 2 3.5l-.5 1.7 1.9-1c.6.2 1.3.3 2 .3.2 0 .5 0 .7-.1a4.6 4.6 0 0 1-.2-1.3c0-2.5 2.4-4.5 5.3-4.5h.4C14.5 6.4 12.1 5.2 9.2 5.2Zm-2 3.2a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6Zm4.1 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6Z"/><path fill="#fff" opacity=".92" d="M15.1 10.1c-2.5 0-4.5 1.7-4.5 3.8 0 1.2.6 2.2 1.6 2.9l-.4 1.5 1.6-.9c.5.2 1.1.3 1.7.3 2.5 0 4.5-1.7 4.5-3.8s-2-3.8-4.5-3.8Zm-1.7 2.7a.7.7 0 1 1 0 1.4.7.7 0 0 1 0-1.4Zm3.4 0a.7.7 0 1 1 0 1.4.7.7 0 0 1 0-1.4Z"/></svg>微信支付</button>
           <button type="button" id="m-tab-alipay"><svg class="pay-ic" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#1677ff"/><text x="12" y="17.2" text-anchor="middle" font-size="13.5" font-weight="800" fill="#fff" font-family="PingFang SC, Microsoft YaHei, sans-serif">支</text></svg>支付宝</button>
@@ -1229,7 +1233,7 @@
     </div>
   </div>
   <div id="member-success">
-    <div class="ok-ic"><svg viewBox="0 0 24 24"><defs><linearGradient id="crownGradOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd97a"/><stop offset=".55" stop-color="#f0a51f"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownGradOk)" d="m2.5 7.5 4.3 3.8L12 4.6l5.2 6.7 4.3-3.8-1.7 10.2H4.2L2.5 7.5Z"/><circle cx="2.5" cy="6" r="1.7" fill="#f6c453"/><circle cx="12" cy="3.4" r="1.9" fill="#ffd97a"/><circle cx="21.5" cy="6" r="1.7" fill="#d67cf6"/><path fill="#fff" opacity=".85" d="M12 10.2l1.5 2.2-1.5 2.2-1.5-2.2L12 10.2Z"/><rect x="4" y="19.4" width="16" height="2" rx="1" fill="url(#crownGradOk)"/></svg></div>
+    <div class="ok-ic"><svg viewBox="0 0 48 48"><defs><linearGradient id="crownV2Ok" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#f6c453"/><stop offset=".8" stop-color="#e8930c"/><stop offset="1" stop-color="#c46a06"/></linearGradient><linearGradient id="crownV2Okb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8930c"/><stop offset=".5" stop-color="#ffd97a"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownV2Ok)" d="M7 34.5 4.8 15.2c-.1-1.2 1.2-2 2.2-1.3l8.6 6.1c.7.5 1.7.3 2.2-.4l5-8.6c.5-.9 1.9-.9 2.4 0l5 8.6c.5.7 1.5.9 2.2.4l8.6-6.1c1-.7 2.3.1 2.2 1.3L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z"/><path fill="#fff" opacity=".28" d="M24 10.6 18 21.6l6 3.4 6-3.4-6-11Z"/><path fill="#b97a08" opacity=".35" d="M7 34.5 4.8 15.2l9 6.4L24 25l10.2-3.4 9-6.4L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z" transform="translate(0 1.6)"/><circle cx="5.4" cy="11.6" r="3" fill="#f6c453"/><circle cx="5.4" cy="11.6" r="1.2" fill="#ffe9a8"/><circle cx="24" cy="7.4" r="3.4" fill="#ffd97a"/><circle cx="24" cy="7.4" r="1.4" fill="#fff3cf"/><circle cx="42.6" cy="11.6" r="3" fill="#d67cf6"/><circle cx="42.6" cy="11.6" r="1.2" fill="#f0d4ff"/><path fill="#8b7cf6" d="M24 23.4l2.7 3.6-2.7 3.6-2.7-3.6L24 23.4Z"/><path fill="#fff" opacity=".8" d="M24 23.4l2.7 3.6H21.3L24 23.4Z"/><circle cx="13.5" cy="29" r="1.9" fill="#2aa8c9"/><circle cx="34.5" cy="29" r="1.9" fill="#e85d75"/><rect x="7" y="38.6" width="34" height="4.6" rx="2.3" fill="url(#crownV2Okb)"/><circle cx="15" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="24" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="33" cy="40.9" r="1.3" fill="#fff" opacity=".9"/></svg></div>
     <h3>支付成功</h3>
     <div class="m-hint" id="m-success-text">会员徽章已点亮</div>
     <div class="m-actions"><button type="button" id="m-done">太好了</button></div>
@@ -1557,7 +1561,7 @@
     lastRendered = { name: m.name, ts: m.ts };
     const row = document.createElement("div");
     const isSys = m.name === "系统";
-    row.className = "row" + (m.name === myName() ? " mine" : "") + (grouped ? " grouped" : "") + (isSys ? " sys-msg" : "");
+    row.className = "row" + (m.name === myName() ? " mine" : "") + (grouped ? " grouped" : "") + (isSys ? " sys-msg" : "") + (m.member ? " lv" + m.member : "");
     const avatar = document.createElement("div");
     avatar.className = "avatar";
     avatar.style.background = avatarColor(m.name);
@@ -1585,7 +1589,10 @@
     if (isSys) {
       meta.innerHTML = '系统<span class="sys-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>官方</span>';
     } else if (m.member) {
-      meta.textContent = m.name;
+      const nm = document.createElement("span");
+      nm.className = "m-name-text";
+      nm.textContent = m.name;
+      meta.append(nm);
       meta.insertAdjacentHTML("beforeend", memberBadge(m.member));
     } else {
       meta.textContent = m.name;
@@ -2085,7 +2092,7 @@
       <li>进房自动分配昵称；点左下角资料卡可改昵称、上传头像（可拖动裁剪）、写个性签名</li>
       <li>Enter 发送，Shift+Enter 换行；输入 @ 可补全在线用户，被 @ 的人标题栏会提醒</li>
       <li>悬停（手机长按）消息出现工具条：表情回应、引用回复、复制、撤回自己的消息</li>
-      <li>图片和视频（限 5MB）可粘贴、拖拽或点按钮发送，发送前预览确认；点麦克风可发语音消息（最长 60 秒）</li>
+      <li>图片和视频（限 5MB）可粘贴、拖拽或点按钮发送，发送前预览确认；点麦克风可发语音消息（最长 60 秒，铂金/钻石会员 120 秒）</li>
       <li>@哆啦A梦 可和机器人聊天；违规试探会被警告、禁言、移出</li>
       <li>刷屏会被警告，警告 3 次会被移出并禁入 10 分钟</li>
     </ul>
@@ -2104,7 +2111,7 @@
     </ul>
     <h4>会员</h4>
     <ul>
-      <li>点左侧皇冠开通会员：黄金 ¥128/30天、铂金 ¥328/90天、钻石 ¥648/365天，微信/支付宝扫码支付，名字旁点亮专属等级徽章</li>
+      <li>点左侧皇冠开通会员：黄金 ¥128/30天、铂金 ¥328/90天、钻石 ¥648/365天，微信/支付宝扫码支付；三档都有等级徽章与开通播报，铂金起加渐变名字、气泡光晕和 120 秒语音，钻石另有进场播报</li>
     </ul>
     <h4>外观</h4>
     <ul>
@@ -2418,7 +2425,26 @@
   let memberTier = 2;
   const MEMBER_TIER_META = { 1: ["黄金会员", 128, 30], 2: ["铂金会员", 328, 90], 3: ["钻石会员", 648, 365] };
   let memberCountdown = null;
+  const MEMBER_BENEFITS = [
+    ["专属等级徽章", "名字旁常驻显示，等级越高越醒目", 1],
+    ["在线列表与资料卡标识", "会员身份一眼可见", 1],
+    ["开通全房播报", "系统消息通知全房间", 1],
+    ["渐变名字与气泡光晕", "铂金银蓝、钻石紫蓝，头像描边", 2],
+    ["语音消息 120 秒", "普通与黄金为 60 秒", 2],
+    ["钻石专属进场播报", "进入聊天室时全房通知", 3],
+  ];
+  function renderMemberBenefits() {
+    $("m-benefits").innerHTML = MEMBER_BENEFITS.map(([title, sub, need]) => {
+      const has = memberTier >= need;
+      return '<div class="m-benefit' + (has ? "" : " off") + '"><div class="b-ic">' +
+        (has
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14"/></svg>') +
+        '</div><div><b>' + title + '</b><span>' + sub + '</span></div></div>';
+    }).join("");
+  }
   function syncMemberSummary() {
+    renderMemberBenefits();
     const [name, price, days] = MEMBER_TIER_META[memberTier];
     $("m-amount").textContent = "¥" + price;
     $("m-sum-plan").textContent = name + " · " + days + " 天";
@@ -2699,7 +2725,7 @@
       };
       recorder.start();
       $("mic-btn").style.color = "#e5484d";
-      recTimer = setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, 60000);
+      recTimer = setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, selfMemberLevel >= 2 ? 120000 : 60000);
     } catch { addSys("无法使用麦克风，请检查浏览器权限"); }
   };
 
@@ -2979,7 +3005,10 @@
           const nm = document.createElement("div");
           nm.className = "o-name";
           nm.textContent = n;
-          if (onlineMembers.has(n)) nm.insertAdjacentHTML("beforeend", memberBadge(onlineMembers.get(n)));
+          if (onlineMembers.has(n)) {
+          nm.classList.add("lv" + onlineMembers.get(n));
+          nm.insertAdjacentHTML("beforeend", memberBadge(onlineMembers.get(n)));
+        }
           if (m.sigs && m.sigs[n]) {
             const sg = document.createElement("span");
             sg.className = "o-sig"; sg.textContent = m.sigs[n];

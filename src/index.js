@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.142";
+const VERSION = "2026-12-29.143";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -473,8 +473,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       ws.serializeAttachment(att);
       const until = this.memberUntil(myClient);
       if (until) this.sql.exec("UPDATE members SET name = ? WHERE client_id = ?", name, myClient);
-      ws.send(JSON.stringify({ type: "you", name, member: this.memberLevel(myClient), memberUntil: until || null }));
+      const myLevel = this.memberLevel(myClient);
+      ws.send(JSON.stringify({ type: "you", name, member: myLevel, memberUntil: until || null }));
       this.broadcastPresence();
+      if (myLevel === 3) {
+        const already = this.state.getWebSockets().some((other) => other !== ws && other.readyState === 1 &&
+          (other.deserializeAttachment() || {}).name === name);
+        if (!already) this.sysMessage("💎 钻石会员 " + name + " 进入了聊天室");
+      }
       return;
     }
 
