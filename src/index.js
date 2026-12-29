@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.175";
+const VERSION = "2026-12-29.176";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -543,15 +543,15 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const g = this.sql.exec("SELECT total, rod, bait, spot FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
       const prow = this.pointsRow(att.clientId);
       let points = prow ? prow.points : 0;
-      const ROD_COST = [0, 80, 180, 360, 620];
-      if (msg.action === "buy_rod" && g.rod < 5) {
+      const ROD_COST = [0, 80, 180, 360, 620, 1000, 1600, 2500];
+      if (msg.action === "buy_rod" && g.rod < 8) {
         const cost = ROD_COST[g.rod];
         if (points < cost) { ws.send(JSON.stringify({ type: "error", text: "积分不够，升级鱼竿还差 " + (cost - points) + " 分" })); return; }
         points -= cost;
         this.sql.exec("UPDATE points SET points = ? WHERE client_id = ?", points, att.clientId);
         this.sql.exec("UPDATE fishers SET rod = rod + 1 WHERE client_id = ?", att.clientId);
       } else if (msg.action === "buy_bait") {
-        const BAIT = { 1: 30, 2: 80 };
+        const BAIT = { 1: 30, 2: 80, 3: 150, 4: 300 };
         const cost = BAIT[msg.bait];
         if (!cost) return;
         if (points < cost) { ws.send(JSON.stringify({ type: "error", text: "积分不够，买鱼饵还差 " + (cost - points) + " 分" })); return; }
@@ -559,7 +559,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         this.sql.exec("UPDATE points SET points = ? WHERE client_id = ?", points, att.clientId);
         this.sql.exec("UPDATE fishers SET bait = ? WHERE client_id = ?", msg.bait, att.clientId);
       } else if (msg.action === "set_spot") {
-        const need = [0, 30, 100][msg.spot];
+        const need = [0, 30, 100, 200, 400][msg.spot];
         if (need === undefined) return;
         if (g.total < need) { ws.send(JSON.stringify({ type: "error", text: "累计钓满 " + need + " 条才能去这个钓点（当前 " + g.total + " 条）" })); return; }
         this.sql.exec("UPDATE fishers SET spot = ? WHERE client_id = ?", msg.spot, att.clientId);
@@ -601,11 +601,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       }
       const quality = reaction < 350 ? "perfect" : reaction < 700 ? "good" : "normal";
       const FISH = [
-        { rarity: 0, label: "普通", pts: 2, names: ["小鲫鱼", "小鲤鱼", "泥鳅", "小虾米", "河蚌"] },
-        { rarity: 1, label: "优良", pts: 5, names: ["鲈鱼", "草鱼", "黑鱼", "鲶鱼", "黄鳝"] },
-        { rarity: 2, label: "稀有", pts: 12, names: ["锦鲤", "银龙鱼", "娃娃鱼", "金钱龟"] },
-        { rarity: 3, label: "史诗", pts: 30, names: ["长江白鲟", "中华鲟", "金龙鱼"] },
-        { rarity: 4, label: "传说", pts: 100, names: ["龙王的胡须", "千年锦鲤王", "任意门漂流瓶"] },
+        { rarity: 0, label: "普通", pts: 2, names: ["小鲫鱼", "小鲤鱼", "泥鳅", "小虾米", "河蚌", "小金鱼"] },
+        { rarity: 1, label: "优良", pts: 5, names: ["鲈鱼", "草鱼", "黑鱼", "鲶鱼", "黄鳝", "鳜鱼", "河豚"] },
+        { rarity: 2, label: "稀有", pts: 12, names: ["锦鲤", "银龙鱼", "娃娃鱼", "金钱龟", "六角恐龙", "孔雀鲈", "帝王蟹"] },
+        { rarity: 3, label: "史诗", pts: 30, names: ["长江白鲟", "中华鲟", "金龙鱼", "蓝光水母", "金海马"] },
+        { rarity: 4, label: "传说", pts: 100, names: ["龙王的胡须", "千年锦鲤王", "任意门漂流瓶", "鲸鲨", "凤凰鱼"] },
       ];
       const gear = this.sql.exec("SELECT rod, bait, spot, combo FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] || { rod: 1, bait: 0, spot: 0, combo: 0 };
       const wx = fishWeather();
