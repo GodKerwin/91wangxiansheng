@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.257";
+const VERSION = "2026-12-29.258";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -63,6 +63,32 @@ export class ChatRoom {
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_fish_ts ON fish_catches(ts)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS cosmetics (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT, frame TEXT, owned TEXT NOT NULL DEFAULT '[]')");
     this.sql.exec("CREATE TABLE IF NOT EXISTS member_orders (token TEXT PRIMARY KEY, client_id TEXT NOT NULL, name TEXT NOT NULL, channel TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, claimed INTEGER NOT NULL DEFAULT 0)");
+    // 索引全覆盖（2026-12-29 用户定规：每表有索引、查询走索引、少连表、能缓存走缓存）
+    for (const ix of [
+      "idx_messages_ts ON messages(ts)",
+      "idx_images_ts ON images(ts)",
+      "idx_reactions_name ON reactions(name)",
+      "idx_mutes_until ON mutes(until)",
+      "idx_bans_until ON bans(until)",
+      "idx_feedback_done ON feedback(done, ts)",
+      "idx_song_log_ts ON song_log(ts)",
+      "idx_song_log_name ON song_log(name)",
+      "idx_battles_ts ON battles(ts)",
+      "idx_members_name ON members(name)",
+      "idx_members_until ON members(until)",
+      "idx_points_points ON points(points DESC)",
+      "idx_points_name ON points(name)",
+      "idx_polls_ends ON polls(ends)",
+      "idx_poll_votes_poll ON poll_votes(poll_id)",
+      "idx_fishers_name ON fishers(name)",
+      "idx_fish_name ON fish_catches(name)",
+      "idx_fish_rarity ON fish_catches(rarity)",
+      "idx_fish_fish ON fish_catches(fish)",
+      "idx_fish_weight ON fish_catches(weight DESC)",
+      "idx_cosmetics_name ON cosmetics(name)",
+      "idx_orders_client ON member_orders(client_id)",
+      "idx_orders_expires ON member_orders(expires)",
+    ]) this.sql.exec("CREATE INDEX IF NOT EXISTS " + ix);
     const cols = this.sql.exec("PRAGMA table_info(messages)").toArray().map((r) => r.name);
     if (!cols.includes("kind")) this.sql.exec("ALTER TABLE messages ADD COLUMN kind TEXT DEFAULT 'text'");
     if (!cols.includes("image_id")) this.sql.exec("ALTER TABLE messages ADD COLUMN image_id INTEGER");
