@@ -4567,7 +4567,7 @@
     try { localStorage.setItem("fish-auto", on ? "1" : "0"); } catch (e) {}
     $("fish-auto").classList.toggle("on", fishAuto);
     $("fish-auto").setAttribute("aria-checked", fishAuto ? "true" : "false");
-    $("fish-auto-state").textContent = fishAuto ? "开 · 关掉窗口也会继续" : "关";
+    $("fish-auto-state").textContent = fishAuto ? "开" : "关";
     clearTimeout(fishAutoTimer);
     if (fishAuto) fishAutoLoop();
   }
@@ -4716,7 +4716,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=236").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=237").then((r) => r.update()).catch(() => {});
 </script>
 
 
