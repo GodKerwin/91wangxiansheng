@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.179";
+const VERSION = "2026-12-29.180";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -535,7 +535,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const hour = d.getUTCHours();
       const night = hour >= 19 || hour < 6;
       const dawnDusk = (hour >= 5 && hour < 8) || (hour >= 17 && hour < 20);
-      return { w, night, dawnDusk };
+      const kingHour = 8 + (seed * 7) % 13; const king = hour === kingHour; return { w, night, dawnDusk, king, kingHour };
     };
     if (msg.type === "fish_gear") {
       if (!att.clientId) return;
@@ -612,7 +612,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const boost = (gear.rod - 1) * 2 + gear.bait * 3 + gear.spot * 4
         + (wx.w === "小雨" ? 4 : wx.w === "雾" ? 2 : wx.w === "大风" ? -2 : 0)
         + (wx.night ? 3 : wx.dawnDusk ? 2 : 0)
-        + Math.min(gear.combo || 0, 5);
+        + Math.min(gear.combo || 0, 5) + (wx.king ? 8 : 0);
       const baseCuts = quality === "perfect" ? [30, 58, 80, 94] : quality === "good" ? [42, 70, 86, 96] : [52, 78, 91, 98];
       const cuts = baseCuts.map((c) => Math.max(5, c - boost));
       const roll = Math.random() * 100;
