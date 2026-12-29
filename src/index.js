@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.206";
+const VERSION = "2026-12-29.207";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -90,6 +90,14 @@ export class ChatRoom {
 
   beijingDay(offset = 0) {
     return new Date(Date.now() + 8 * 3600e3 + offset * 86400e3).toISOString().slice(0, 10);
+  }
+  addPoints(clientId, name, delta) {
+    const row = this.pointsRow(clientId);
+    const points = (row ? row.points : 0) + delta;
+    this.sql.exec(
+      "INSERT INTO points (client_id, name, points, streak, last_day) VALUES (?, ?, ?, 0, NULL) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, points = excluded.points",
+      clientId, name, points);
+    return points;
   }
   pointsRow(clientId) {
     if (!clientId) return null;
