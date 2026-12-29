@@ -1779,9 +1779,20 @@
   .dex-cell .d-traits { display:flex; gap:3px; justify-content:center; margin-top:4px; flex-wrap:wrap; }
   .d-trait { font-size:10px; padding:1px 6px; border-radius:999px; border:1px solid var(--tc,#999); color:var(--muted); opacity:.55; }
   .d-trait.got { background:var(--tc); color:#fff; opacity:1; font-weight:700; }
-  .dex-cell.trait-alt svg { filter:hue-rotate(300deg) saturate(1.6); }
-  .dex-cell.trait-glow svg { filter:brightness(1.25) drop-shadow(0 0 8px #f0a81c); }
-  .dex-cell.trait-prism svg { filter:hue-rotate(90deg) saturate(1.8) drop-shadow(0 0 8px #8b5cf6); }
+  .dex-cell.trait-alt, .dex-cell.trait-glow, .dex-cell.trait-prism { position:relative; overflow:hidden; }
+  .dex-cell.trait-alt { background:linear-gradient(160deg,#ffe3f0,#ffd1e8 55%,#fff0f7); border-color:#e85d9e; }
+  .dex-cell.trait-alt svg, .dex-cell.trait-alt img { filter:hue-rotate(285deg) saturate(2) brightness(1.08); animation:traitFloat 2.6s ease-in-out infinite; }
+  .dex-cell.trait-glow { background:radial-gradient(circle at 50% 38%,#fff3c4,#ffe08a 55%,#fff8e1); border-color:#f0a81c; }
+  .dex-cell.trait-glow svg, .dex-cell.trait-glow img { filter:brightness(1.3) saturate(1.5) drop-shadow(0 0 10px #f0a81c); animation:traitGlow 1.8s ease-in-out infinite; }
+  .dex-cell.trait-prism { background:linear-gradient(135deg,#f3e8ff,#e0f2fe 35%,#fce7f3 65%,#fef9c3); background-size:220% 220%; border-color:#8b5cf6; animation:prismBg 4s ease infinite; }
+  .dex-cell.trait-prism svg, .dex-cell.trait-prism img { filter:saturate(1.9) drop-shadow(0 0 9px #8b5cf6); animation:prismHue 3.2s linear infinite; }
+  .dex-cell.trait-alt::after, .dex-cell.trait-glow::after, .dex-cell.trait-prism::after { content:"✦ ✧ ✦"; position:absolute; top:4px; right:7px; font-size:11px; letter-spacing:3px; animation:sparkle 1.6s ease-in-out infinite; pointer-events:none; }
+  .dex-cell.trait-alt::after { color:#e85d9e; } .dex-cell.trait-glow::after { color:#e8930c; } .dex-cell.trait-prism::after { color:#8b5cf6; }
+  @keyframes traitFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-3px)} }
+  @keyframes traitGlow { 0%,100%{filter:brightness(1.22) saturate(1.5) drop-shadow(0 0 6px #f0a81c)} 50%{filter:brightness(1.45) saturate(1.7) drop-shadow(0 0 14px #f0a81c)} }
+  @keyframes prismHue { from{filter:hue-rotate(0) saturate(1.9) drop-shadow(0 0 9px #8b5cf6)} to{filter:hue-rotate(360deg) saturate(1.9) drop-shadow(0 0 9px #8b5cf6)} }
+  @keyframes prismBg { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+  @keyframes sparkle { 0%,100%{opacity:.25; transform:scale(.85)} 50%{opacity:1; transform:scale(1.15)} }
 </style>
 <link rel="stylesheet" href="sweetalert2.min.css">
 <script src="sweetalert2.min.js"></script>
@@ -4668,7 +4679,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=217").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=218").then((r) => r.update()).catch(() => {});
 </script>
 
 
