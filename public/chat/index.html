@@ -2270,7 +2270,10 @@
     while (tmp.firstChild) frag.append(tmp.firstChild);
     log.insertBefore(frag, keep);
     oldestId = messages[0].id;
-    log.scrollTop = prevTop + (log.scrollHeight - prevH);
+    const restore = () => { log.scrollTop = prevTop + (log.scrollHeight - prevH); };
+    restore();
+    requestAnimationFrame(restore);
+    setTimeout(restore, 60); setTimeout(restore, 300);
     requestAnimationFrame(() => log.classList.remove("no-anim"));
   }
 
