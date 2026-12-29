@@ -1078,6 +1078,23 @@
   .gift-star { position:fixed; z-index:118; pointer-events:none; color:#ffd34d; text-shadow:0 0 12px #ffb703; animation:giftStar 2.2s ease-out forwards; }
   @keyframes giftStar { 0%{transform:translateY(30px) scale(.4) rotate(0);opacity:0} 25%{opacity:1} 100%{transform:translateY(-150px) scale(1.25) rotate(160deg);opacity:0} }
   .gift-banner { top:86px !important; z-index:122; }
+
+  /* v151 深色主题表面兜底：所有写死白底的卡片/按钮在深夜与赛博下改深底 */
+  html[data-theme="night"] #help-card, html[data-theme="night"] #invite-card,
+  html[data-theme="night"] #battle-history, html[data-theme="night"] #profile-card,
+  html[data-theme="cyber"] #invite-card, html[data-theme="cyber"] #battle-history {
+    background:#16233a; color:var(--ink); }
+  html[data-theme="cyber"] #help-card, html[data-theme="cyber"] #invite-card,
+  html[data-theme="cyber"] #battle-history { background:#0d1220; }
+  html[data-theme="night"] #help-head .tab, html[data-theme="night"] #invite-decline,
+  html[data-theme="cyber"] #help-head .tab, html[data-theme="cyber"] #invite-decline {
+    background:rgba(127,160,190,.18); color:var(--ink); }
+  html[data-theme="night"] .o-duel, html[data-theme="night"] #side-toggle,
+  html[data-theme="night"] #side-arrow, html[data-theme="cyber"] .o-duel,
+  html[data-theme="cyber"] #side-arrow {
+    background:var(--card); color:var(--ink); border-color:var(--line); }
+  html[data-theme="night"] #composer, html[data-theme="cyber"] #composer {
+    background:var(--card); color:var(--ink); }
 </style>
 </head>
 <body>
