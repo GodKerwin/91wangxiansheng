@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.244";
+const VERSION = "2026-12-29.246";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -57,6 +57,7 @@ export class ChatRoom {
     for (const col of ["rod INTEGER DEFAULT 1", "bait INTEGER DEFAULT 0", "spot INTEGER DEFAULT 0", "combo INTEGER DEFAULT 0", "quest_day TEXT", "quest_count INTEGER DEFAULT 0", "quest_claimed INTEGER DEFAULT 0", "rod_trait TEXT DEFAULT ''", "bait_owned INTEGER DEFAULT 0"]) {
       try { this.sql.exec("ALTER TABLE fishers ADD COLUMN " + col); } catch (e) {}
     }
+    this.sql.exec("CREATE TABLE IF NOT EXISTS treasures (client_id TEXT NOT NULL, item TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (client_id, item))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS fish_catches (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, name TEXT NOT NULL, fish TEXT NOT NULL, rarity INTEGER NOT NULL, weight REAL NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS cosmetics (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT, frame TEXT, owned TEXT NOT NULL DEFAULT '[]')");
     this.sql.exec("CREATE TABLE IF NOT EXISTS member_orders (token TEXT PRIMARY KEY, client_id TEXT NOT NULL, name TEXT NOT NULL, channel TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, claimed INTEGER NOT NULL DEFAULT 0)");
@@ -666,7 +667,13 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       this.sql.exec(
         "INSERT INTO points (client_id, name, points, streak, last_day) VALUES (?, ?, ?, 0, NULL) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, points = excluded.points",
         att.clientId, att.name, points);
-      ws.send(JSON.stringify({ type: "fish_result", fish, rarity: tier.rarity, label: tier.label,
+      let treasure = null;
+      if (fish.replace(/^(棱彩|发光|异色)/, "") === "漂流瓶") {
+        const TREASURES = ["青花瓷片","铜钱","玉佩","珍珠","金币","银锭","玛瑙","珊瑚枝","夜明珠","藏宝图碎片"];
+        treasure = TREASURES[Math.floor(Math.random() * TREASURES.length)];
+        this.sql.exec("INSERT INTO treasures (client_id, item, n) VALUES (?, ?, 1) ON CONFLICT(client_id, item) DO UPDATE SET n = n + 1", att.clientId, treasure);
+      }
+      ws.send(JSON.stringify({ type: "fish_result", treasure, fish, rarity: tier.rarity, label: tier.label,
         weight, pts, points, total: this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ?", att.clientId).toArray()[0].n + gain, quest: questNow, cooldown: luck === "blessing" ? 0 : 30, luck, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
       if (tier.rarity >= 2 || trait === "glow" || trait === "prismatic") {
         this.sysMessage(att.name + " 钓到了【" + tier.label + "】" + fish + "（" + weight + " 斤），+" + pts + " 积分", "poke");
@@ -707,6 +714,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         const weight = Math.round((0.1 + Math.random() * (tier.rarity + 1) * 1.8) * 10) / 10;
         this.sql.exec("INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts) VALUES (?, ?, ?, ?, ?, ?)",
           att.clientId, att.name, fish, tier.rarity, weight, since + (i + 1) * 30000);
+        if (fish.replace(/^(棱彩|发光|异色)/, "") === "漂流瓶") {
+          const TREASURES = ["青花瓷片","铜钱","玉佩","珍珠","金币","银锭","玛瑙","珊瑚枝","夜明珠","藏宝图碎片"];
+          const item = TREASURES[Math.floor(Math.random() * TREASURES.length)];
+          this.sql.exec("INSERT INTO treasures (client_id, item, n) VALUES (?, ?, 1) ON CONFLICT(client_id, item) DO UPDATE SET n = n + 1", att.clientId, item);
+        }
       }
       const points = this.addPoints(att.clientId, att.name, totalPts);
       this.sql.exec("UPDATE fishers SET last_cast = ?, total = total + ? WHERE client_id = ?", now, casts, att.clientId);
@@ -747,7 +759,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const todayCount = att.clientId ? this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ? AND ts >= ?", att.clientId, dayStart2).toArray()[0].n : 0;
       const quest = { count: todayCount, claimed: qrow && qrow.quest_day === qday2 ? (qrow.quest_claimed || 0) : 0 };
       const prowB = att.clientId ? this.pointsRow(att.clientId) : null;
-      ws.send(JSON.stringify({ type: "fish_board", top, recent, me: me || null, collection, species, globalSpecies, gear: gearRow || null, weather: fishWeather(), quest, points: prowB ? prowB.points : 0, boards }));
+      const treasures = att.clientId ? this.sql.exec("SELECT item, n FROM treasures WHERE client_id = ?", att.clientId).toArray() : [];
+      ws.send(JSON.stringify({ type: "fish_board", treasures, top, recent, me: me || null, collection, species, globalSpecies, gear: gearRow || null, weather: fishWeather(), quest, points: prowB ? prowB.points : 0, boards }));
       return;
     }
     if (msg.type === "fish_trait") {
@@ -1672,7 +1685,13 @@ function botViolation(q) {
 }function pickSpecies(names, spot) {
   const UP = [["小鲫鱼","小鲤鱼","金鱼","锦鲤"],["鲶鱼","鳜鱼","大鲵","中华鲟"],["银龙鱼","海月水母","大海马","鲸鲨"],["泥鳅","黄鳝","金钱龟","美西螈"],["帝王蟹","孔雀鲈","达氏鲟","半月斗鱼"]];
   const up = UP[spot] || [];
-  let total = 0; const weights = names.map((n) => { const w = up.includes(n) ? 3 : 1; total += w; return w; });
+  const month = new Date(Date.now() + 8 * 3600e3).getUTCMonth();
+  const SEASON = [["鲶鱼","鳜鱼","中华鲟","长江白鲟"],["鲶鱼","鳜鱼","中华鲟","长江白鲟"],["小鲫鱼","小鲤鱼","锦鲤","金鱼"],
+    ["小鲫鱼","小鲤鱼","锦鲤","金鱼"],["小鲫鱼","小鲤鱼","锦鲤","金鱼"],["鲈鱼","草鱼","黑鱼","黄鳝"],
+    ["鲈鱼","草鱼","黑鱼","黄鳝"],["鲈鱼","草鱼","黑鱼","黄鳝"],["银龙鱼","金龙鱼","昭和锦鲤","半月斗鱼"],
+    ["银龙鱼","金龙鱼","昭和锦鲤","半月斗鱼"],["银龙鱼","金龙鱼","昭和锦鲤","半月斗鱼"],["鲶鱼","鳜鱼","中华鲟","长江白鲟"]];
+  const seasonUp = SEASON[month] || [];
+  let total = 0; const weights = names.map((n) => { const w = (up.includes(n) ? 3 : 1) * (seasonUp.includes(n) ? 2 : 1); total += w; return w; });
   let r = Math.random() * total;
   for (let i = 0; i < names.length; i++) { r -= weights[i]; if (r < 0) return names[i]; }
   return names[names.length - 1];
