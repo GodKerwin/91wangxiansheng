@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.143";
+const VERSION = "2026-12-29.144";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -337,7 +337,7 @@ export class ChatRoom {
 h1{font-size:24px;margin:0 0 10px}p{color:#8a6d1a;line-height:1.7;margin:0 0 22px;font-size:14.5px}
 a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;text-decoration:none;font-weight:700;padding:14px;border-radius:14px}
 .note{font-size:12px;color:#b39b5e;margin-top:14px}</style></head>
-<body><div class="card"><div class="ic">${ok ? "👑" : "⏰"}</div><h1>${title}</h1><p>${body}</p>
+<body><div class="card"><div class="ic">${ok ? `<svg viewBox="0 0 48 48" width="72" height="72"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".5" stop-color="#f6c453"/><stop offset="1" stop-color="#c46a06"/></linearGradient></defs><path fill="url(#cg)" d="M7 34.5 4.8 15.2c-.1-1.2 1.2-2 2.2-1.3l8.6 6.1c.7.5 1.7.3 2.2-.4l5-8.6c.5-.9 1.9-.9 2.4 0l5 8.6c.5.7 1.5.9 2.2.4l8.6-6.1c1-.7 2.3.1 2.2 1.3L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z"/><circle cx="5.4" cy="11.6" r="3" fill="#f6c453"/><circle cx="24" cy="7.4" r="3.4" fill="#ffd97a"/><circle cx="42.6" cy="11.6" r="3" fill="#d67cf6"/><path fill="#8b7cf6" d="M24 23.4l2.7 3.6-2.7 3.6-2.7-3.6L24 23.4Z"/><rect x="7" y="38.6" width="34" height="4.6" rx="2.3" fill="#e8930c"/></svg>` : `<svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#b97a08" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>`}</div><h1>${title}</h1><p>${body}</p>
 <a href="https://chat.91wangjian.com">回到聊天室</a></div></body></html>`,
       { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
     const order = token
@@ -357,7 +357,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     this.sql.exec("UPDATE member_orders SET claimed = 1 WHERE token = ?", token);
     this.broadcast({ type: "member", version: VERSION, name: order.name, until, level, token });
     this.broadcastPresence();
-    this.sysMessage("👑 " + order.name + " 开通了" + MEMBER_TIERS[level].name + "，徽章已点亮");
+    this.sysMessage(order.name + " 开通了" + MEMBER_TIERS[level].name + "，徽章已点亮");
     const untilText = new Date(until).toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
     return page("支付成功", `${MEMBER_TIERS[level].name}已开通，有效期至 ${untilText}。<br>回到聊天室，你的名字旁已经有会员徽章了。`, true);
   }
@@ -479,7 +479,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (myLevel === 3) {
         const already = this.state.getWebSockets().some((other) => other !== ws && other.readyState === 1 &&
           (other.deserializeAttachment() || {}).name === name);
-        if (!already) this.sysMessage("💎 钻石会员 " + name + " 进入了聊天室");
+        if (!already) this.sysMessage("钻石会员 " + name + " 进入了聊天室");
       }
       return;
     }
@@ -583,7 +583,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
             cid, target, now, until);
           this.broadcast({ type: "member", version: VERSION, name: target, until, level: 3 });
           this.broadcastPresence();
-          this.sysMessage("👑 管理员为 " + target + " 开通了会员");
+          this.sysMessage("管理员为 " + target + " 开通了会员");
         } else {
           ws.send(JSON.stringify({ type: "error", text: target + " 不在线，无法开通会员" }));
         }

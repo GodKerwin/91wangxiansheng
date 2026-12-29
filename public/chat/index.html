@@ -2919,7 +2919,7 @@
           if (m.memberUntil && m.memberUntil > Date.now()) {
             $("pc-name").textContent = m.name;
             $("pc-name").insertAdjacentHTML("beforeend", memberBadge(m.memberLevel));
-            $("pc-status").innerHTML += " · 👑 " + (MEMBER_NAMES[m.memberLevel] || "") + "会员至 " + new Date(m.memberUntil).toLocaleDateString("zh-CN");
+            $("pc-status").innerHTML += " · " + (MEMBER_NAMES[m.memberLevel] || "") + "会员至 " + new Date(m.memberUntil).toLocaleDateString("zh-CN");
           }
           $("pc-msgs").textContent = m.msgCount;
           $("pc-imgs").textContent = m.imageCount;
