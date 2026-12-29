@@ -3851,6 +3851,10 @@
         }
       } else if (m.type === "fish_wait") {
         onFishWait(m);
+      } else if (m.type === "fish_catchup_result") {
+        syncPoints(m.points);
+        toast("后台垂钓收获：" + m.casts + " 条鱼，+" + m.pts + " 积分" + (m.best ? "，最佳【" + RARITY_LABELS[m.best.rarity] + "】" + m.best.fish : ""));
+        if (!$("fish-modal").hidden) sendFishBoard();
       } else if (m.type === "fish_result") {
         onFishResult(m);
       } else if (m.type === "fish_gear") {
@@ -4531,6 +4535,7 @@
   let fishPhaseSince = Date.now();
   function fishAutoLoop() {
     if (!fishAuto) return;
+    try { localStorage.setItem("fish-auto-ts", String(Date.now())); } catch (e) {}
     if (fishPhase !== "idle" && Date.now() - fishPhaseSince > 15000) { fishPhase = "idle"; $("fish-cast").disabled = false; }
     if (fishPhase === "idle" && Date.now() >= fishCooldownUntil) { const b = $("fish-cast"); b.disabled = false; fishPhaseSince = Date.now(); b.click(); }
     fishAutoTimer = setTimeout(fishAutoLoop, 1200);
@@ -4545,6 +4550,12 @@
     if (fishAuto) fishAutoLoop();
   }
   $("fish-auto").onclick = () => setFishAuto(!fishAuto);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !fishAuto) return;
+    const ts = Number(localStorage.getItem("fish-auto-ts") || 0);
+    if (ts && Date.now() - ts > 90000 && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "fish_catchup", since: ts }));
+    try { localStorage.setItem("fish-auto-ts", String(Date.now())); } catch (e) {}
+  });
   try { if (localStorage.getItem("fish-auto") === "1") setFishAuto(true); } catch (e) {}
   const SHOP_ITEMS = [
     { id: "color_rose", name: "樱花粉昵称", price: 50, kind: "color", value: "#e85d9e", bg: "linear-gradient(140deg,#ffe3f0,#ffc2dc)" },
@@ -4683,7 +4694,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=225").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=226").then((r) => r.update()).catch(() => {});
 </script>
 
 

@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.225";
+const VERSION = "2026-12-29.226";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -671,6 +671,46 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (tier.rarity >= 2 || trait === "glow" || trait === "prismatic") {
         this.sysMessage(att.name + " 钓到了【" + tier.label + "】" + fish + "（" + weight + " 斤），+" + pts + " 积分", "poke");
       }
+      return;
+    }
+    if (msg.type === "fish_catchup") {
+      if (!att.clientId) return;
+      const now = Date.now();
+      const since = Math.min(Number(msg.since) || now, now);
+      const casts = Math.min(480, Math.floor((now - since) / 30000));
+      if (casts < 2) return;
+      const gear = this.sql.exec("SELECT rod, bait, spot, rod_trait, last_cast FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      if (!gear) return;
+      const FISH = [
+        { rarity: 0, pts: 2, names: ["小鲫鱼", "小鲤鱼", "泥鳅", "青虾", "三角帆蚌", "金鱼"] },
+        { rarity: 1, pts: 5, names: ["鲈鱼", "草鱼", "黑鱼", "鲶鱼", "黄鳝", "鳜鱼", "河豚"] },
+        { rarity: 2, pts: 12, names: ["锦鲤", "银龙鱼", "大鲵", "金钱龟", "美西螈", "孔雀鲈", "帝王蟹"] },
+        { rarity: 3, pts: 30, names: ["长江白鲟", "中华鲟", "金龙鱼", "海月水母", "大海马"] },
+        { rarity: 4, pts: 100, names: ["达氏鲟", "昭和锦鲤", "漂流瓶", "鲸鲨", "半月斗鱼"] },
+      ];
+      const wx = fishWeather();
+      const boost = (gear.rod - 1) * 2 + gear.bait * 3 + gear.spot * 4 + (wx.w === "小雨" ? 4 : wx.w === "雾" ? 2 : wx.w === "大风" ? -2 : 0) + (wx.night ? 3 : wx.dawnDusk ? 2 : 0) + (wx.king ? 8 : 0);
+      const effBoost = boost > 0 ? 15 * (1 - Math.exp(-boost / 20)) : boost;
+      const cuts = [52, 78, 91, 98].map((c) => Math.max(5, c - effBoost));
+      const tm = (gear.rod_trait || "").includes("magnet") ? 1.8 : 1;
+      let totalPts = 0, bestFish = null;
+      for (let i = 0; i < casts; i++) {
+        const roll = Math.random() * 100;
+        const tier = roll < cuts[0] ? FISH[0] : roll < cuts[1] ? FISH[1] : roll < cuts[2] ? FISH[2] : roll < cuts[3] ? FISH[3] : FISH[4];
+        const tr = Math.random() * 100;
+        const trait = tr < 3 * tm ? "prismatic" : tr < 12 * tm ? "glow" : tr < 30 * tm ? "alternate" : "normal";
+        const traitName = { prismatic: "棱彩", glow: "发光", alternate: "异色", normal: "" }[trait];
+        const fish = traitName + tier.names[Math.floor(Math.random() * tier.names.length)];
+        const pts = Math.round(tier.pts * { prismatic: 4, glow: 2, alternate: 1.5, normal: 1 }[trait]);
+        totalPts += pts;
+        if (!bestFish || tier.rarity > bestFish.rarity) bestFish = { fish, rarity: tier.rarity };
+        const weight = Math.round((0.1 + Math.random() * (tier.rarity + 1) * 1.8) * 10) / 10;
+        this.sql.exec("INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts) VALUES (?, ?, ?, ?, ?, ?)",
+          att.clientId, att.name, fish, tier.rarity, weight, since + (i + 1) * 30000);
+      }
+      const points = this.addPoints(att.clientId, att.name, totalPts);
+      this.sql.exec("UPDATE fishers SET last_cast = ?, total = total + ? WHERE client_id = ?", now, casts, att.clientId);
+      ws.send(JSON.stringify({ type: "fish_catchup_result", casts, pts: totalPts, points, best: bestFish }));
       return;
     }
     if (msg.type === "fish_board") {
