@@ -4253,7 +4253,9 @@
     fishSpecies = m.species || {};
     renderDex();
     const total = m.me ? m.me.total : 0, best = m.me ? m.me.best : 0;
-    const distinct = new Set(Object.keys(fishSpecies).map((n) => n.replace(/^(棱彩|发光|异色)/, ""))).size;
+    const REV = {"娃娃鱼":"大鲵","六角恐龙":"美西螈","蓝光水母":"海月水母","金海马":"大海马","凤凰鱼":"半月斗鱼","千年锦鲤王":"昭和锦鲤","龙王的胡须":"达氏鲟","任意门漂流瓶":"漂流瓶","小虾米":"青虾","河蚌":"三角帆蚌","小金鱼":"金鱼"};
+    const dexNames = new Set(FISH_DEX.map((f) => f[0]));
+    const distinct = new Set(Object.keys(fishSpecies).map((n) => { const b = n.replace(/^(棱彩|发光|异色|闪光)/, ""); return REV[b] || b; }).filter((n) => dexNames.has(n))).size;
     const prismatic = Object.keys(fishSpecies).some((n) => n.startsWith("棱彩"));
     const glow = Object.keys(fishSpecies).some((n) => n.startsWith("发光"));
     const ACH = [
@@ -4498,7 +4500,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=193").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=194").then((r) => r.update()).catch(() => {});
 </script>
 
 
