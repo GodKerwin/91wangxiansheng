@@ -4261,7 +4261,7 @@
       card.querySelector(".c-name").textContent = m.fish;
       requestAnimationFrame(() => card.classList.add("show"));
       setTimeout(() => card.classList.remove("show"), 3400);
-      myFishTotal = m.total; syncPoints(m.points); renderGear();
+      myFishTotal = m.total; if (m.quest) fishQuest = m.quest; if (fishGear && m.combo != null) fishGear.combo = m.combo; syncPoints(m.points); renderGear();
 
       send({ type: "fish_board" });
     }
@@ -4679,7 +4679,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=218").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=219").then((r) => r.update()).catch(() => {});
 </script>
 
 

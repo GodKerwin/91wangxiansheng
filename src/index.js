@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.218";
+const VERSION = "2026-12-29.219";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -651,8 +651,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       this.sql.exec("UPDATE fishers SET combo = ? WHERE client_id = ?", combo, att.clientId);
       const qday = new Date(now + 8*3600e3).toISOString().slice(0,10);
       const qr = this.sql.exec("SELECT quest_day, quest_count FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
-      if (!qr || qr.quest_day !== qday) this.sql.exec("UPDATE fishers SET quest_day = ?, quest_count = 1, quest_claimed = 0 WHERE client_id = ?", qday, att.clientId);
-      else this.sql.exec("UPDATE fishers SET quest_count = quest_count + 1 WHERE client_id = ?", att.clientId);
+      const gain = luck === "split" ? 3 : 1;
+      if (!qr || qr.quest_day !== qday) this.sql.exec("UPDATE fishers SET quest_day = ?, quest_count = ?, quest_claimed = 0 WHERE client_id = ?", qday, gain, att.clientId);
+      else this.sql.exec("UPDATE fishers SET quest_count = quest_count + ? WHERE client_id = ?", gain, att.clientId);
+      const qrow2 = this.sql.exec("SELECT quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      const questNow = { count: qrow2 ? qrow2.quest_count : gain, claimed: qrow2 ? qrow2.quest_claimed : 0 };
       this.sql.exec("INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts) VALUES (?, ?, ?, ?, ?, ?)",
         att.clientId, att.name, fish, tier.rarity, weight, now);
       const prow = this.pointsRow(att.clientId);
@@ -661,7 +664,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         "INSERT INTO points (client_id, name, points, streak, last_day) VALUES (?, ?, ?, 0, NULL) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, points = excluded.points",
         att.clientId, att.name, points);
       ws.send(JSON.stringify({ type: "fish_result", fish, rarity: tier.rarity, label: tier.label,
-        weight, pts, points, total, cooldown: luck === "blessing" ? 0 : 30, luck, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
+        weight, pts, points, total, quest: questNow, cooldown: luck === "blessing" ? 0 : 30, luck, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
       if (tier.rarity >= 2 || trait === "glow" || trait === "prismatic") {
         this.sysMessage(att.name + " 钓到了【" + tier.label + "】" + fish + "（" + weight + " 斤），+" + pts + " 积分", "poke");
       }
