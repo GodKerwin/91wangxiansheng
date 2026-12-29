@@ -1862,6 +1862,7 @@
   .pond[data-rod="7"] #rod-img{filter:hue-rotate(60deg) saturate(1.7) drop-shadow(0 3px 5px rgba(0,20,50,.35))}
   .pond[data-rod="8"] #rod-img{filter:sepia(.7) saturate(2.2) hue-rotate(-12deg) drop-shadow(0 0 9px rgba(245,179,1,.55))}
 </style>
+<style>.gear-label{flex:none;width:auto;min-width:52px}.gear-row>span{white-space:normal}</style>
 </head>
 <body>
 <div id="layout">
@@ -4403,7 +4404,7 @@
       + '<div class="gear-row"><span class="gear-label">钓点</span>' + SPOTS.map((n, i) =>
           '<button type="button" class="gear-chip' + (g.spot === i ? " on" : "") + '" data-spot="' + i + '">' + n
           + (i && g.total < [0, 30, 100, 200, 400][i] ? "（" + [0, 30, 100, 200, 400][i] + "条解锁）" : "") + '</button>').join("") + '</div>'
-      + '<div class="gear-row"><span class="gear-label">UP鱼群、四季鱼汛、宝物收藏</span><span style="font-size:13px">' + SPOT_UP[g.spot].join("、") + ' 概率×3</span></div>'
+      + '<div class="gear-row"><span class="gear-label">UP鱼群</span><span style="font-size:13px">' + SPOT_UP[g.spot].join("、") + ' 概率×3</span></div>'
       + '<div class="gear-row"><span class="gear-label">当季鱼汛</span><span style="font-size:13px">' + SEASON_NAMES[new Date().getMonth()] + ' · ' + SEASON_UP[new Date().getMonth()].join("、") + ' 概率×2</span></div>'
       + '<div class="gear-row"><span class="gear-label">鱼饵</span>' + BAITS.map((n, i) =>
           '<button type="button" class="gear-chip' + (g.bait === i ? " on" : "") + '" data-bait="' + i + '">' + BAIT_ICONS[i] + n
@@ -4802,7 +4803,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=247").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=248").then((r) => r.update()).catch(() => {});
 </script>
 
 
