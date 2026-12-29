@@ -3802,7 +3802,8 @@
         if (m.ok) toast("每日钓鱼任务完成，+" + m.reward + " 积分（共 " + m.points + "）");
       } else if (m.type === "fish_board") {
         fishQuest = m.quest || fishQuest;
-        if (m.gear) { fishGear = m.gear; if (m.points != null) fishGear.points = m.points; fishWeatherInfo = m.weather; renderGear(); }
+        if (m.gear) { const keepPts = fishGear && fishGear.points; fishGear = m.gear; fishGear.points = m.points != null ? m.points : keepPts; fishWeatherInfo = m.weather; renderGear(); }
+        if (m.me) $("fish-meta").textContent = "共钓 " + m.me.total + " 条 · 积分余额 " + (m.points || 0) + " 分 · 稀有以上全房播报";
         renderFishBoard(m);
       } else if (m.type === "shop_state") {
         renderShop(m);
@@ -4562,7 +4563,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=201").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=202").then((r) => r.update()).catch(() => {});
 </script>
 
 
