@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.222";
+const VERSION = "2026-12-29.223";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -682,7 +682,9 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         week: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE ts > ? GROUP BY client_id ORDER BY n DESC LIMIT 10", weekAgo).toArray().map((r) => ({ name: r.name, v: "本周 " + r.n + " 条" })),
         score: this.sql.exec("SELECT name, SUM(CASE rarity WHEN 0 THEN 2 WHEN 1 THEN 5 WHEN 2 THEN 12 WHEN 3 THEN 30 ELSE 100 END) AS n FROM fish_catches GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: "渔获价值 " + r.n + " 分" })),
       };
-      const recent = this.sql.exec("SELECT name, fish, rarity, weight, ts FROM fish_catches ORDER BY id DESC LIMIT 8").toArray();
+      const recentRaw = this.sql.exec("SELECT name, fish, rarity, weight, ts FROM fish_catches ORDER BY id DESC LIMIT 24").toArray();
+      const recent = [];
+      for (const r of recentRaw) { const last = recent[recent.length-1]; if (last && last.name===r.name && last.fish===r.fish && last.weight===r.weight && Math.abs(last.ts-r.ts)<2000) last.n=(last.n||1)+1; else recent.push({...r, n:1}); if (recent.length>=8) break; }
       const meRow = att.clientId
         ? this.sql.exec("SELECT total, best, last_cast FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
       const meCount = att.clientId ? this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ?", att.clientId).toArray()[0].n : 0;

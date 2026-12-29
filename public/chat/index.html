@@ -4307,7 +4307,7 @@
     const QT = [[5,20],[15,50],[30,120]];
     const q = fishQuest || { count: 0, claimed: 0 };
     const qNext = QT[q.claimed];
-    const qHtml = '<div class="gear-row"><span class="gear-label">今日任务</span><span style="font-size:13px">已钓 ' + q.count + ' 条'
+    const qHtml = '<div class="gear-row"><span class="gear-label">今日任务</span><span style="font-size:13px">今日已钓 ' + q.count + ' 条'
       + (qNext ? ' · 下一档 ' + qNext[0] + ' 条得 ' + qNext[1] + ' 分' : ' · 全部完成')
       + '</span>' + (qNext && q.count >= qNext[0] ? '<button type="button" class="gear-chip on" id="quest-claim">领取 ' + qNext[1] + ' 分</button>' : '') + '</div>';
     box.innerHTML = qHtml +
@@ -4471,7 +4471,7 @@
       left.textContent = r.name + " · ";
       const f = document.createElement("span");
       f.className = "rarity-" + r.rarity;
-      f.textContent = "【" + RARITY_LABELS[r.rarity] + "】" + r.fish;
+      f.textContent = "【" + RARITY_LABELS[r.rarity] + "】" + r.fish + (r.n > 1 ? " ×" + r.n : "");
       left.append(f);
       const right = document.createElement("span");
       right.textContent = r.weight + " 斤";
@@ -4683,7 +4683,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=222").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=223").then((r) => r.update()).catch(() => {});
 </script>
 
 
