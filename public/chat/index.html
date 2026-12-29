@@ -1768,8 +1768,8 @@
   .swal2-toast .swal2-icon .swal2-icon-content { font-size:15px !important; }
   .swal2-container { z-index:10000 !important; }
 
-  .fish-auto-row { display:flex; align-items:center; gap:10px; margin-top:12px; font-weight:700; }
-  .switch { width:56px; height:32px; border-radius:999px; border:2px solid #d9c491; background:#e8e2d2; position:relative; cursor:pointer; transition:background .25s; padding:0; }
+  .fish-auto-row { display:flex; white-space:nowrap; align-items:center; gap:10px; margin-top:12px; font-weight:700; }
+  .switch { flex:0 0 56px; width:56px !important; height:32px; border-radius:999px; border:2px solid #d9c491; background:#e8e2d2; position:relative; cursor:pointer; transition:background .25s; padding:0; }
   .switch .switch-knob { position:absolute; top:2px; left:2px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); transition:left .25s; }
   .switch.on { background:linear-gradient(135deg,#37c3a5,#1593d6); border-color:transparent; }
   .switch.on .switch-knob { left:26px; }
@@ -4269,7 +4269,18 @@
     const sp = $("shop-points"); if (sp && sp.textContent !== "加载中…") sp.textContent = pts + " 积分";
     if (myFishTotal != null) $("fish-meta").textContent = "共钓 " + myFishTotal + " 条 · 积分余额 " + pts + " 分 · 稀有以上全房播报";
   }
+  function applySpotArt() {
+    if (!window.CHAT_ART || !fishGear) return;
+    const img = fishGear.spot ? window.CHAT_ART["spot" + fishGear.spot] : window.CHAT_ART.pond;
+    if (!img) return;
+    let st = $("pond-art-style");
+    if (!st) { st = document.createElement("style"); st.id = "pond-art-style"; document.head.append(st); }
+    st.textContent = ".pond{background:url(" + img + ") center/cover no-repeat}"
+      + ".fs-head.fish{background:url(" + img + ") center 30%/cover no-repeat}"
+      + (window.CHAT_ART.shop ? ".fs-head.shop{background:url(" + window.CHAT_ART.shop + ") center 38%/cover no-repeat}" : "");
+  }
   function renderGear() {
+    applySpotArt();
     const box = $("fish-gear");
     if (!fishGear) { box.innerHTML = ""; return; }
     const g = fishGear;
@@ -4621,6 +4632,7 @@
     sc.onload = () => {
       if (!window.CHAT_ART) return;
       const st = document.createElement("style");
+      st.id = "pond-art-style";
       st.textContent = ".pond{background:url(" + window.CHAT_ART.pond + ") center/cover no-repeat}"
         + ".fs-head.fish{background:url(" + window.CHAT_ART.pond + ") center 30%/cover no-repeat}"
         + ".fs-head.shop{background:url(" + window.CHAT_ART.shop + ") center 38%/cover no-repeat}";
@@ -4655,7 +4667,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=212").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=213").then((r) => r.update()).catch(() => {});
 </script>
 
 
