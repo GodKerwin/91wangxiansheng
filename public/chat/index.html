@@ -396,6 +396,13 @@
     flex: 1; padding: 12px 6px; border-radius: 13px; border: 1.5px solid var(--line);
     background: transparent; color: var(--ink); font-weight: 800; cursor: pointer; font-size: 14.5px; white-space: nowrap;
   }
+  #member-modal .m-tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  #member-modal .pay-ic { width: 21px; height: 21px; flex: none; }
+  #member-modal .tier-ic { width: 19px; height: 19px; vertical-align: -3.5px; margin-right: 5px; }
+  #member-modal .m-benefit .b-ic { color: #d98a06; }
+  #member-modal .m-benefit .b-ic svg { width: 15px; height: 15px; }
+  #member-success .ok-ic svg { width: 64px; height: 64px; }
+  #rail-member svg { width: 23px; height: 23px; }
   #member-modal .m-tabs button.sel-wechat { border-color: #07c160; background: rgba(7,193,96,.12); color: #07a050; }
   #member-modal .m-tabs button.sel-alipay { border-color: #1677ff; background: rgba(22,119,255,.12); color: #1677ff; }
   #member-modal .m-qr-card {
@@ -1081,7 +1088,7 @@
   <button type="button" class="rail-ic on" id="rail-home" title="会客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg></button>
   <button type="button" class="rail-ic" id="rail-music" title="一起听歌"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
   <button type="button" class="rail-ic" id="rail-arena" title="擂台"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="13" y2="19"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 17.5 21 11 21 3 13 3 6.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/></svg></button>
-  <button type="button" class="rail-ic" id="rail-member" title="开通会员" style="color:#e8930c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 8 4.5 4L12 5l5.5 7L22 8l-1.8 10H3.8L2 8Z"/><path d="M4 21h16"/></svg></button>
+  <button type="button" class="rail-ic" id="rail-member" title="开通会员"><svg viewBox="0 0 24 24"><defs><linearGradient id="crownGradRail" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd97a"/><stop offset=".55" stop-color="#f0a51f"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownGradRail)" d="m2.5 7.5 4.3 3.8L12 4.6l5.2 6.7 4.3-3.8-1.7 10.2H4.2L2.5 7.5Z"/><circle cx="2.5" cy="6" r="1.7" fill="#f6c453"/><circle cx="12" cy="3.4" r="1.9" fill="#ffd97a"/><circle cx="21.5" cy="6" r="1.7" fill="#d67cf6"/><path fill="#fff" opacity=".85" d="M12 10.2l1.5 2.2-1.5 2.2-1.5-2.2L12 10.2Z"/><rect x="4" y="19.4" width="16" height="2" rx="1" fill="url(#crownGradRail)"/></svg></button>
   <div class="rail-sp"></div>
   <button type="button" class="rail-ic" id="rail-settings" title="主题与设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </nav>
@@ -1162,7 +1169,7 @@
 <div id="member-modal">
   <div id="member-main">
     <div class="m-head">
-      <div class="m-crown"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m2 8 4.5 4L12 5l5.5 7L22 8l-1.8 10H3.8L2 8Z"/><path d="M4 20h16v1.6H4z"/></svg></div>
+      <div class="m-crown"><svg viewBox="0 0 24 24"><defs><linearGradient id="crownGradHead" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd97a"/><stop offset=".55" stop-color="#f0a51f"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownGradHead)" d="m2.5 7.5 4.3 3.8L12 4.6l5.2 6.7 4.3-3.8-1.7 10.2H4.2L2.5 7.5Z"/><circle cx="2.5" cy="6" r="1.7" fill="#f6c453"/><circle cx="12" cy="3.4" r="1.9" fill="#ffd97a"/><circle cx="21.5" cy="6" r="1.7" fill="#d67cf6"/><path fill="#fff" opacity=".85" d="M12 10.2l1.5 2.2-1.5 2.2-1.5-2.2L12 10.2Z"/><rect x="4" y="19.4" width="16" height="2" rx="1" fill="url(#crownGradHead)"/></svg></div>
       <div>
         <h3>开通会员</h3>
         <div class="m-sub">专属等级徽章 · 全房间可见</div>
@@ -1172,32 +1179,32 @@
     <div class="m-section"><div class="m-tiers">
       <button type="button" class="m-tier" data-tier="1">
         <span class="t-check">✓</span>
-        <div class="t-name">🥇 黄金会员</div><div class="t-price"><small>¥</small>128<span class="t-orig">¥198</span></div><div class="t-days">30 天</div>
-        <span class="member-badge lv1">👑 黄金</span><div class="t-per">约 ¥4.3/天</div>
+        <div class="t-name"><svg class="tier-ic" viewBox="0 0 24 24"><path d="M8.5 2h7l-1.8 5.2H10.3L8.5 2Z" fill="#d67cf6"/><circle cx="12" cy="14.5" r="6.5" fill="#f0a51f"/><circle cx="12" cy="14.5" r="4.6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.2"/><path d="m12 11.6.9 1.8 2 .3-1.45 1.4.35 2L12 16.2l-1.8.9.35-2L9.1 13.7l2-.3.9-1.8Z" fill="#fff"/></svg>黄金会员</div><div class="t-price"><small>¥</small>128<span class="t-orig">¥198</span></div><div class="t-days">30 天</div>
+        <span class="member-badge lv1"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m2 8 4.5 4L12 5l5.5 7L22 8l-1.8 10H3.8L2 8Z"/></svg>黄金</span><div class="t-per">约 ¥4.3/天</div>
       </button>
       <button type="button" class="m-tier" data-tier="2">
         <span class="t-tag">推荐</span>
         <span class="t-check">✓</span>
-        <div class="t-name">🥈 铂金会员</div><div class="t-price"><small>¥</small>328<span class="t-orig">¥498</span></div><div class="t-days">90 天</div>
-        <span class="member-badge lv2">👑 铂金</span><div class="t-per">约 ¥3.6/天</div>
+        <div class="t-name"><svg class="tier-ic" viewBox="0 0 24 24"><path d="M8.5 2h7l-1.8 5.2H10.3L8.5 2Z" fill="#5b7ba6"/><circle cx="12" cy="14.5" r="6.5" fill="#93a9c9"/><circle cx="12" cy="14.5" r="4.6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.2"/><path d="m12 11.6.9 1.8 2 .3-1.45 1.4.35 2L12 16.2l-1.8.9.35-2L9.1 13.7l2-.3.9-1.8Z" fill="#fff"/></svg>铂金会员</div><div class="t-price"><small>¥</small>328<span class="t-orig">¥498</span></div><div class="t-days">90 天</div>
+        <span class="member-badge lv2"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m2 8 4.5 4L12 5l5.5 7L22 8l-1.8 10H3.8L2 8Z"/></svg>铂金</span><div class="t-per">约 ¥3.6/天</div>
       </button>
       <button type="button" class="m-tier" data-tier="3">
         <span class="t-check">✓</span>
-        <div class="t-name">💎 钻石会员</div><div class="t-price"><small>¥</small>648<span class="t-orig">¥998</span></div><div class="t-days">365 天</div>
-        <span class="member-badge lv3">👑 钻石</span><div class="t-per">约 ¥1.8/天</div>
+        <div class="t-name"><svg class="tier-ic" viewBox="0 0 24 24"><path d="M7 3h10l4 6-9 12L3 9l4-6Z" fill="#8b7cf6"/><path d="M3 9h18M7 3l5 6 5-6M12 9v12" stroke="#fff" stroke-opacity=".65" fill="none" stroke-width="1.1"/></svg>钻石会员</div><div class="t-price"><small>¥</small>648<span class="t-orig">¥998</span></div><div class="t-days">365 天</div>
+        <span class="member-badge lv3"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m2 8 4.5 4L12 5l5.5 7L22 8l-1.8 10H3.8L2 8Z"/></svg>钻石</span><div class="t-per">约 ¥1.8/天</div>
       </button>
     </div></div>
     <div class="m-section"><div class="m-body">
       <div class="m-left">
         <div class="m-benefits">
-          <div class="m-benefit"><div class="b-ic">👑</div><div><b>专属等级徽章</b><span>名字旁常驻显示，等级越高越醒目</span></div></div>
-          <div class="m-benefit"><div class="b-ic">✨</div><div><b>在线列表与资料卡标识</b><span>会员身份一眼可见</span></div></div>
-          <div class="m-benefit"><div class="b-ic">🎉</div><div><b>开通全房播报</b><span>系统消息通知全房间</span></div></div>
-          <div class="m-benefit"><div class="b-ic">🔄</div><div><b>续费叠加时长</b><span>低档续费不降级，时长累加</span></div></div>
+          <div class="m-benefit"><div class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 8 4.5 4L12 5l5.5 7L22 8l-1.8 10H3.8L2 8Z"/><path d="M4 21h16"/></svg></div><div><b>专属等级徽章</b><span>名字旁常驻显示，等级越高越醒目</span></div></div>
+          <div class="m-benefit"><div class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.6L18 9l-4.3 1.4L12 15l-1.7-4.6L6 9l4.3-1.4L12 3Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg></div><div><b>在线列表与资料卡标识</b><span>会员身份一眼可见</span></div></div>
+          <div class="m-benefit"><div class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 14-5v12L3 13v-2Z"/><path d="M7 13v5a2 2 0 0 0 4 0v-3.5"/><path d="M20 9a3 3 0 0 1 0 6"/></svg></div><div><b>开通全房播报</b><span>系统消息通知全房间</span></div></div>
+          <div class="m-benefit"><div class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></div><div><b>续费叠加时长</b><span>低档续费不降级，时长累加</span></div></div>
         </div>
         <div class="m-tabs">
-          <button type="button" id="m-tab-wechat">💚 微信支付</button>
-          <button type="button" id="m-tab-alipay">💙 支付宝</button>
+          <button type="button" id="m-tab-wechat"><svg class="pay-ic" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#07c160"/><path fill="#fff" d="M9.2 5.2c-3 0-5.4 2-5.4 4.5 0 1.4.8 2.7 2 3.5l-.5 1.7 1.9-1c.6.2 1.3.3 2 .3.2 0 .5 0 .7-.1a4.6 4.6 0 0 1-.2-1.3c0-2.5 2.4-4.5 5.3-4.5h.4C14.5 6.4 12.1 5.2 9.2 5.2Zm-2 3.2a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6Zm4.1 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6Z"/><path fill="#fff" opacity=".92" d="M15.1 10.1c-2.5 0-4.5 1.7-4.5 3.8 0 1.2.6 2.2 1.6 2.9l-.4 1.5 1.6-.9c.5.2 1.1.3 1.7.3 2.5 0 4.5-1.7 4.5-3.8s-2-3.8-4.5-3.8Zm-1.7 2.7a.7.7 0 1 1 0 1.4.7.7 0 0 1 0-1.4Zm3.4 0a.7.7 0 1 1 0 1.4.7.7 0 0 1 0-1.4Z"/></svg>微信支付</button>
+          <button type="button" id="m-tab-alipay"><svg class="pay-ic" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#1677ff"/><text x="12" y="17.2" text-anchor="middle" font-size="13.5" font-weight="800" fill="#fff" font-family="PingFang SC, Microsoft YaHei, sans-serif">支</text></svg>支付宝</button>
         </div>
       </div>
       <div class="m-qr-card">
@@ -1222,7 +1229,7 @@
     </div>
   </div>
   <div id="member-success">
-    <div class="ok-ic">👑</div>
+    <div class="ok-ic"><svg viewBox="0 0 24 24"><defs><linearGradient id="crownGradOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd97a"/><stop offset=".55" stop-color="#f0a51f"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownGradOk)" d="m2.5 7.5 4.3 3.8L12 4.6l5.2 6.7 4.3-3.8-1.7 10.2H4.2L2.5 7.5Z"/><circle cx="2.5" cy="6" r="1.7" fill="#f6c453"/><circle cx="12" cy="3.4" r="1.9" fill="#ffd97a"/><circle cx="21.5" cy="6" r="1.7" fill="#d67cf6"/><path fill="#fff" opacity=".85" d="M12 10.2l1.5 2.2-1.5 2.2-1.5-2.2L12 10.2Z"/><rect x="4" y="19.4" width="16" height="2" rx="1" fill="url(#crownGradOk)"/></svg></div>
     <h3>支付成功</h3>
     <div class="m-hint" id="m-success-text">会员徽章已点亮</div>
     <div class="m-actions"><button type="button" id="m-done">太好了</button></div>
