@@ -1863,6 +1863,7 @@
   .pond[data-rod="8"] #rod-img{filter:sepia(.7) saturate(2.2) hue-rotate(-12deg) drop-shadow(0 0 9px rgba(245,179,1,.55))}
 </style>
 <style>.gear-label{flex:none;width:auto;min-width:52px}.gear-row>span{white-space:normal}</style>
+<style>.gear-chip{display:inline-flex;align-items:center;gap:5px}.gear-chip svg{flex:none;display:block}</style>
 </head>
 <body>
 <div id="layout">
@@ -4803,7 +4804,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=249").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=250").then((r) => r.update()).catch(() => {});
 </script>
 
 
