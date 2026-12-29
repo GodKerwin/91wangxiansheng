@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.242";
+const VERSION = "2026-12-29.243";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
