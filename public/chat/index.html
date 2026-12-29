@@ -4278,6 +4278,7 @@
     syncFishBtn();
   }
   const SPOTS = ["村口池塘", "江边深潭", "月光海湾", "芦苇浅滩", "深渊海沟"];
+  const SPOT_UP = [["小鲫鱼","小鲤鱼","金鱼","锦鲤"],["鲶鱼","鳜鱼","大鲵","中华鲟"],["银龙鱼","海月水母","大海马","鲸鲨"],["泥鳅","黄鳝","金钱龟","美西螈"],["帝王蟹","孔雀鲈","达氏鲟","半月斗鱼"]];
   const BAITS = ["商品面饵", "蚯蚓", "活虾饵", "红虫", "沙蚕"];
   const ROD_COST = [0, 80, 180, 360, 620, 1000, 1600, 2500];
   const ROD_NAMES = ["", "竹木手竿", "玻璃钢竿", "低碳素竿", "中碳素竿", "高碳素竿", "超高碳竿", "纳米硼纤维竿", "钛合金竿"];
@@ -4319,6 +4320,7 @@
       + '<div class="gear-row"><span class="gear-label">钓点</span>' + SPOTS.map((n, i) =>
           '<button type="button" class="gear-chip' + (g.spot === i ? " on" : "") + '" data-spot="' + i + '">' + n
           + (i && g.total < [0, 30, 100, 200, 400][i] ? "（" + [0, 30, 100, 200, 400][i] + "条解锁）" : "") + '</button>').join("") + '</div>'
+      + '<div class="gear-row"><span class="gear-label">UP鱼群</span><span style="font-size:13px">' + SPOT_UP[g.spot].join("、") + ' 概率×3</span></div>'
       + '<div class="gear-row"><span class="gear-label">鱼饵</span>' + BAITS.map((n, i) =>
           '<button type="button" class="gear-chip' + (g.bait === i ? " on" : "") + '" data-bait="' + i + '">' + n
           + (i && !(((g.bait_owned || 0) | (g.bait ? (1 << g.bait) : 0)) & (1 << i)) ? " " + [0, 30, 80, 150, 300][i] + "分" : i ? " 已购" : " 免费") + '</button>').join("") + '</div>'
@@ -4695,7 +4697,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=228").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=229").then((r) => r.update()).catch(() => {});
 </script>
 
 

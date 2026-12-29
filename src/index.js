@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.228";
+const VERSION = "2026-12-29.229";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -635,7 +635,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const tm = (gear.rod_trait||"").includes("magnet") ? 1.8 : 1;
       const trait = traitRoll < 3 * tm ? "prismatic" : traitRoll < 12 * tm ? "glow" : traitRoll < 30 * tm ? "alternate" : "normal";
       const traitName = { prismatic: "棱彩", glow: "发光", alternate: "异色", normal: "" }[trait];
-      const fish = traitName + tier.names[Math.floor(Math.random() * tier.names.length)];
+      const fish = traitName + pickSpecies(tier.names, gear.spot);
       let pts = Math.round(tier.pts * { prismatic: 4, glow: 2, alternate: 1.5, normal: 1 }[trait]);
       const luckRoll = Math.random() * 100;
       const lm = (gear.rod_trait||"").includes("lucky") ? 2 : 1;
@@ -700,7 +700,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         const tr = Math.random() * 100;
         const trait = tr < 3 * tm ? "prismatic" : tr < 12 * tm ? "glow" : tr < 30 * tm ? "alternate" : "normal";
         const traitName = { prismatic: "棱彩", glow: "发光", alternate: "异色", normal: "" }[trait];
-        const fish = traitName + tier.names[Math.floor(Math.random() * tier.names.length)];
+        const fish = traitName + pickSpecies(tier.names, gear.spot);
         const pts = Math.round(tier.pts * { prismatic: 4, glow: 2, alternate: 1.5, normal: 1 }[trait]);
         totalPts += pts;
         if (!bestFish || tier.rarity > bestFish.rarity) bestFish = { fish, rarity: tier.rarity };
@@ -1669,4 +1669,12 @@ function botViolation(q) {
   ];
   for (const [re, why] of rules) if (re.test(q)) return why;
   return null;
+}function pickSpecies(names, spot) {
+  const UP = [["小鲫鱼","小鲤鱼","金鱼","锦鲤"],["鲶鱼","鳜鱼","大鲵","中华鲟"],["银龙鱼","海月水母","大海马","鲸鲨"],["泥鳅","黄鳝","金钱龟","美西螈"],["帝王蟹","孔雀鲈","达氏鲟","半月斗鱼"]];
+  const up = UP[spot] || [];
+  let total = 0; const weights = names.map((n) => { const w = up.includes(n) ? 3 : 1; total += w; return w; });
+  let r = Math.random() * total;
+  for (let i = 0; i < names.length; i++) { r -= weights[i]; if (r < 0) return names[i]; }
+  return names[names.length - 1];
 }
+
