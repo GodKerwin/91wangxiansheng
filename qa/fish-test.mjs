@@ -29,8 +29,12 @@ const a = await client("钓鱼测试甲", "qa-fish-a");
 await a.wait((m) => m.type === "you");
 
 a.send({ type: "fish_cast" });
+const fw = await a.wait((m) => m.type === "fish_wait");
+ok("抛竿等咬钩", fw.biteMs >= 1800 && fw.biteMs <= 4200);
+await new Promise((r) => setTimeout(r, fw.biteMs + 120));
+a.send({ type: "fish_reel" });
 const r1 = await a.wait((m) => m.type === "fish_result" && m.fish);
-ok("抛竿上鱼得积分", !!r1.fish && r1.pts >= 2 && r1.points >= r1.pts && r1.total === 1);
+ok("咬钩提竿上鱼得积分", !!r1.fish && r1.pts >= 2 && r1.points >= r1.pts && r1.total === 1 && r1.quality === "perfect");
 
 a.send({ type: "fish_cast" });
 const r2 = await a.wait((m) => m.type === "fish_result" && m.cooldown && !m.fish);

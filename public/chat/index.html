@@ -1395,6 +1395,18 @@
     .pond { height:210px; }
     .pond .bobber { left:58%; } .pond .ripple { left:calc(58% - 14px); }
   }
+
+  /* v158 咬钩时机 */
+  .pond .bite-mark { position:absolute; left:calc(61% + 6px); bottom:calc(34% + 26px); z-index:3;
+    width:34px; height:34px; border-radius:50%; background:#e85d75; color:#fff; font-size:22px; font-weight:900;
+    display:none; place-items:center; box-shadow:0 8px 22px rgba(232,93,117,.55);
+    animation:bitePop .3s cubic-bezier(.25,1.6,.45,1) both; }
+  .pond.biting .bite-mark { display:grid; }
+  .pond.biting .bobber { bottom:29%; animation:bob .18s ease-in-out infinite; }
+  @keyframes bitePop { from { transform:scale(.3) translateY(10px); opacity:0; } }
+  #fish-cast.reel { background:linear-gradient(135deg,#e85d75,#f0a81c); animation:reelPulse .45s ease-in-out infinite alternate; }
+  @keyframes reelPulse { from { transform:scale(1); } to { transform:scale(1.035); } }
+  .catch-card .c-quality { font-size:12px; font-weight:800; opacity:.92; margin-top:2px; }
 </style>
 </head>
 <body>
@@ -1632,7 +1644,7 @@
         <div class="swim s1"><svg viewBox="0 0 64 40"><path d="M4 20c8-11 20-16 32-16 9 0 16 5 20 16-4 11-11 16-20 16C24 36 12 31 4 20Z" fill="rgba(20,70,110,.55)"/><path d="M52 20l10-9v18L52 20Z" fill="rgba(20,70,110,.55)"/><circle cx="17" cy="17" r="3" fill="#fff"/></svg></div><div class="swim s2"><svg viewBox="0 0 64 40"><path d="M4 20c8-11 20-16 32-16 9 0 16 5 20 16-4 11-11 16-20 16C24 36 12 31 4 20Z" fill="rgba(20,70,110,.55)"/><path d="M52 20l10-9v18L52 20Z" fill="rgba(20,70,110,.55)"/><circle cx="17" cy="17" r="3" fill="#fff"/></svg></div>
         <div class="dock"></div><div class="rod"></div><div class="line"></div>
         <div class="ripple"></div><div class="ripple r2"></div>
-        <div class="bobber"></div>
+        <div class="bobber"></div><div class="bite-mark">!</div>
         <div class="catch-card" id="catch-card"></div>
         <div class="fish-result" id="fish-result"></div>
       </div>
@@ -3417,6 +3429,8 @@
             : "还没点过歌";
           if (m.firstSeen) $("pc-songs").textContent += " · 首次发言 " + new Date(m.firstSeen).toLocaleDateString("zh-CN");
         }
+      } else if (m.type === "fish_wait") {
+        onFishWait(m);
       } else if (m.type === "fish_result") {
         onFishResult(m);
       } else if (m.type === "fish_board") {
@@ -3787,8 +3801,13 @@
     else { btn.disabled = false; btn.textContent = "抛竿钓鱼"; clearInterval(fishTimer); }
   }
   function onFishResult(m) {
-    $("pond").classList.remove("casting");
-    if (m.cooldown && !m.fish) {
+    $("pond").classList.remove("casting", "biting");
+    $("fish-cast").classList.remove("reel");
+    fishPhase = "idle";
+    if (m.escaped) {
+      fishCooldownUntil = Date.now() + m.cooldown * 1000;
+      $("fish-result").textContent = m.early ? "提早了，鱼被吓跑了…" : "慢了半拍，鱼脱钩跑了…";
+    } else if (m.cooldown && !m.fish) {
       fishCooldownUntil = Date.now() + m.cooldown * 1000;
       $("fish-result").textContent = "鱼还没上钩，再等 " + m.cooldown + " 秒";
     } else if (m.fish) {
@@ -3798,7 +3817,9 @@
       card.className = "catch-card r" + m.rarity;
       card.innerHTML = '<div class="c-rarity">' + m.label + ' · +' + m.pts + ' 积分</div>'
         + '<div class="c-fish">' + fishSvg("#ffffff") + '</div>'
-        + '<div class="c-name"></div><div class="c-meta">' + m.weight + ' 斤</div>';
+        + '<div class="c-name"></div><div class="c-meta">' + m.weight + ' 斤</div>'
+        + '<div class="c-quality">' + (m.quality === "perfect" ? "完美提竿" : m.quality === "good" ? "漂亮提竿" : "稳稳上鱼")
+        + " · 反应 " + m.reaction + "ms" + (m.shiny ? " · 闪光双倍" : "") + "</div>";
       card.querySelector(".c-name").textContent = m.fish;
       requestAnimationFrame(() => card.classList.add("show"));
       setTimeout(() => card.classList.remove("show"), 3400);
@@ -3870,12 +3891,39 @@
   };
   $("fish-close").onclick = closeFish;
   $("fish-mask").onclick = closeFish;
+  let fishPhase = "idle", fishBiteTimer = null;
   $("fish-cast").onclick = () => {
+    if (fishPhase === "waiting" || fishPhase === "biting") {
+      clearTimeout(fishBiteTimer);
+      fishPhase = "idle";
+      $("pond").classList.remove("biting");
+      $("fish-cast").classList.remove("reel");
+      send({ type: "fish_reel" });
+      return;
+    }
     $("catch-card").classList.remove("show");
     $("pond").classList.add("casting");
-    $("fish-result").textContent = "等待上钩…";
-    setTimeout(() => send({ type: "fish_cast" }), 1100);
+    $("fish-result").textContent = "抛竿中…";
+    $("fish-cast").disabled = true;
+    setTimeout(() => send({ type: "fish_cast" }), 700);
   };
+  function onFishWait(m) {
+    fishPhase = "waiting";
+    const btn = $("fish-cast");
+    btn.disabled = false;
+    btn.textContent = "盯着浮漂…";
+    $("fish-result").textContent = "浮漂沉下去的瞬间点提竿，反应越快鱼越稀有";
+    clearTimeout(fishBiteTimer);
+    fishBiteTimer = setTimeout(() => {
+      fishPhase = "biting";
+      $("pond").classList.add("biting");
+      btn.classList.add("reel");
+      btn.textContent = "提竿！";
+      fishBiteTimer = setTimeout(() => {
+        if (fishPhase === "biting") btn.click();
+      }, 1300);
+    }, m.biteMs);
+  }
   const SHOP_ITEMS = [
     { id: "color_rose", name: "樱花粉昵称", price: 50, kind: "color", value: "#e85d9e", bg: "linear-gradient(140deg,#ffe3f0,#ffc2dc)" },
     { id: "color_ocean", name: "海洋蓝昵称", price: 50, kind: "color", value: "#1e9be0", bg: "linear-gradient(140deg,#dff3ff,#b3e0fb)" },

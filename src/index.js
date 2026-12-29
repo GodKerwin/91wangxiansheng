@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.157";
+const VERSION = "2026-12-29.158";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -528,12 +528,34 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (msg.type === "fish_cast") {
       if (!att.clientId) return;
       const now = Date.now();
-      const f = this.sql.exec("SELECT last_cast, total, best FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      const f = this.sql.exec("SELECT last_cast FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
       const wait = f ? 30000 - (now - f.last_cast) : 0;
       if (wait > 0) {
         ws.send(JSON.stringify({ type: "fish_result", cooldown: Math.ceil(wait / 1000) }));
         return;
       }
+      if (!this.fishPending) this.fishPending = new Map();
+      const biteMs = 1800 + Math.floor(Math.random() * 2400);
+      this.fishPending.set(att.clientId, { biteAt: now + biteMs });
+      ws.send(JSON.stringify({ type: "fish_wait", biteMs }));
+      return;
+    }
+    if (msg.type === "fish_reel") {
+      if (!att.clientId) return;
+      const now = Date.now();
+      const pending = this.fishPending && this.fishPending.get(att.clientId);
+      if (!pending) return;
+      this.fishPending.delete(att.clientId);
+      const reaction = now - pending.biteAt;
+      const f = this.sql.exec("SELECT total, best FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      if (reaction < -150 || reaction > 1200) {
+        this.sql.exec(
+          "INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, ?, 0, 0) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, last_cast = excluded.last_cast",
+          att.clientId, att.name, now - 20000);
+        ws.send(JSON.stringify({ type: "fish_result", escaped: true, early: reaction < -150, cooldown: 10 }));
+        return;
+      }
+      const quality = reaction < 350 ? "perfect" : reaction < 700 ? "good" : "normal";
       const FISH = [
         { rarity: 0, label: "普通", pts: 2, names: ["小鲫鱼", "小鲤鱼", "泥鳅", "小虾米", "河蚌"] },
         { rarity: 1, label: "优良", pts: 5, names: ["鲈鱼", "草鱼", "黑鱼", "鲶鱼", "黄鳝"] },
@@ -541,9 +563,12 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         { rarity: 3, label: "史诗", pts: 30, names: ["长江白鲟", "中华鲟", "金龙鱼"] },
         { rarity: 4, label: "传说", pts: 100, names: ["龙王的胡须", "千年锦鲤王", "任意门漂流瓶"] },
       ];
+      const cuts = quality === "perfect" ? [30, 58, 80, 94] : quality === "good" ? [42, 70, 86, 96] : [52, 78, 91, 98];
       const roll = Math.random() * 100;
-      const tier = roll < 52 ? FISH[0] : roll < 78 ? FISH[1] : roll < 91 ? FISH[2] : roll < 98 ? FISH[3] : FISH[4];
-      const fish = tier.names[Math.floor(Math.random() * tier.names.length)];
+      const tier = roll < cuts[0] ? FISH[0] : roll < cuts[1] ? FISH[1] : roll < cuts[2] ? FISH[2] : roll < cuts[3] ? FISH[3] : FISH[4];
+      const shiny = Math.random() < 0.05;
+      const fish = (shiny ? "闪光" : "") + tier.names[Math.floor(Math.random() * tier.names.length)];
+      const pts = tier.pts * (shiny ? 2 : 1);
       const weight = Math.round((0.1 + Math.random() * (tier.rarity + 1) * 1.8) * 10) / 10;
       const total = (f ? f.total : 0) + 1;
       const best = Math.max(f ? f.best : 0, tier.rarity);
@@ -553,14 +578,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       this.sql.exec("INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts) VALUES (?, ?, ?, ?, ?, ?)",
         att.clientId, att.name, fish, tier.rarity, weight, now);
       const prow = this.pointsRow(att.clientId);
-      const points = (prow ? prow.points : 0) + tier.pts;
+      const points = (prow ? prow.points : 0) + pts;
       this.sql.exec(
         "INSERT INTO points (client_id, name, points, streak, last_day) VALUES (?, ?, ?, 0, NULL) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, points = excluded.points",
         att.clientId, att.name, points);
       ws.send(JSON.stringify({ type: "fish_result", fish, rarity: tier.rarity, label: tier.label,
-        weight, pts: tier.pts, points, total, cooldown: 30 }));
-      if (tier.rarity >= 2) {
-        this.sysMessage(att.name + " 钓到了【" + tier.label + "】" + fish + "（" + weight + " 斤），+" + tier.pts + " 积分", "poke");
+        weight, pts, points, total, cooldown: 30, quality, reaction: Math.max(0, reaction), shiny }));
+      if (tier.rarity >= 2 || shiny) {
+        this.sysMessage(att.name + " 钓到了【" + tier.label + "】" + fish + "（" + weight + " 斤），+" + pts + " 积分", "poke");
       }
       return;
     }
