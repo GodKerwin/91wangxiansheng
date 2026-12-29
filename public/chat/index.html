@@ -1705,6 +1705,11 @@
   html[data-theme="night"] .dex-cell.r4, html[data-theme="cyber"] .dex-cell.r4 { background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04)); }
   #dex-desc { background:rgba(21,147,214,.07); border-radius:12px; padding:10px 12px; font-size:13px; }
   .catch-card { border-radius:18px; box-shadow:0 16px 40px rgba(0,0,0,.3); }
+
+  .d-traits { display:flex; gap:4px; justify-content:center; margin-top:4px; }
+  .d-trait { width:18px; height:18px; line-height:18px; border-radius:50%; font-size:10px; font-weight:800;
+    color:#b9c6cf; border:1.5px solid #d5e0e7; background:#fff; }
+  .d-trait.got { color:#fff; background:var(--tc); border-color:var(--tc); box-shadow:0 2px 6px rgba(0,0,0,.18); }
 </style>
 </head>
 <body>
@@ -4230,15 +4235,17 @@
     grid.innerHTML = "";
     for (const [name, rarity] of [...FISH_DEX].sort((a, b) => a[1] - b[1])) {
       const ALIAS = {"大鲵":"娃娃鱼","美西螈":"六角恐龙","海月水母":"蓝光水母","大海马":"金海马","半月斗鱼":"凤凰鱼","昭和锦鲤":"千年锦鲤王","达氏鲟":"龙王的胡须","漂流瓶":"任意门漂流瓶","青虾":"小虾米","三角帆蚌":"河蚌","金鱼":"小金鱼"};
-      let n = 0;
+      let n = 0; const traitN = {};
       for (const base of [name, ALIAS[name]].filter(Boolean))
-        for (const pre of ["", "棱彩", "发光", "异色", "闪光"]) n += fishSpecies[pre + base] || 0;
+        for (const pre of ["", "棱彩", "发光", "异色", "闪光"]) { const c = fishSpecies[pre + base] || 0; n += c; if (pre) traitN[pre] = (traitN[pre] || 0) + c; }
+      const traitHtml = n ? '<div class="d-traits">' + [["异色","#e85d9e"],["发光","#f0a81c"],["棱彩","#8b5cf6"]].map(([t,c]) =>
+        '<span class="d-trait' + (traitN[t] ? " got" : "") + '" style="--tc:' + c + '" title="' + t + (traitN[t] ? " ×" + traitN[t] : " 未钓到") + '">' + t[0] + '</span>').join("") + '</div>' : "";
       const cell = document.createElement("div");
       cell.className = "dex-cell r" + rarity + (n ? "" : " locked");
       cell.innerHTML = fishArt(name, rarity)
         + '<div class="d-name">' + (n ? name : "???") + '</div>'
-        + '<div class="d-count">' + RARITY_LABELS[rarity] + (n ? " · ×" + n : "") + '</div>';
-      cell.onclick = () => { $("dex-desc").textContent = n ? name + "：" + (FISH_DESC[name] || "") : "还没钓到它，继续抛竿吧"; };
+        + '<div class="d-count">' + RARITY_LABELS[rarity] + (n ? " · ×" + n : "") + '</div>' + traitHtml;
+      cell.onclick = () => { $("dex-desc").textContent = n ? name + "：" + (FISH_DESC[name] || "") + "（异色 ×" + (traitN["异色"]||0) + " · 发光 ×" + (traitN["发光"]||0) + " · 棱彩 ×" + (traitN["棱彩"]||0) + "）" : "还没钓到它，继续抛竿吧"; };
       grid.append(cell);
     }
   }
@@ -4491,7 +4498,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=191").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=192").then((r) => r.update()).catch(() => {});
 </script>
 
 
