@@ -1750,6 +1750,8 @@
   .toast.out { opacity:0; transform:translateY(-8px); transition:all .3s ease; }
   @keyframes toastIn { from { opacity:0; transform:translateY(-12px) scale(.96); } to { opacity:1; transform:none; } }
 </style>
+<link rel="stylesheet" href="sweetalert2.min.css">
+<script src="sweetalert2.min.js"></script>
 </head>
 <body>
 <div id="layout">
@@ -2497,7 +2499,7 @@
       const delBtn = document.createElement("button");
       delBtn.type = "button"; delBtn.title = "管理员删除";
       delBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#d33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
-      delBtn.onclick = () => { if (confirm("删除这条消息？")) adminAction("delete_msg", { msgId: m.id }); };
+      delBtn.onclick = async () => { if (await uiConfirm("删除这条消息？", "删除")) adminAction("delete_msg", { msgId: m.id }); };
       toolbar.append(delBtn);
     }
     if (m.name === myName()) {
@@ -2551,7 +2553,9 @@
     el.className = "sys"; el.textContent = text;
     log.append(el); log.scrollTop = log.scrollHeight;
   }
+  const swalToast = window.Swal ? Swal.mixin({ toast: true, position: "top", showConfirmButton: false, timer: 3200, timerProgressBar: true }) : null;
   function toast(text, kind) {
+    if (swalToast) { swalToast.fire({ icon: kind === "ok" ? "success" : kind === "err" ? "error" : "info", title: text }); return; }
     let wrap = $("toast-wrap");
     if (!wrap) { wrap = document.createElement("div"); wrap.id = "toast-wrap"; document.body.append(wrap); }
     const el = document.createElement("div");
@@ -2560,6 +2564,16 @@
     wrap.append(el);
     while (wrap.children.length > 3) wrap.firstChild.remove();
     setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 320); }, 3200);
+  }
+  async function uiConfirm(text, okText) {
+    if (!window.Swal) return confirm(text);
+    const r = await Swal.fire({ title: text, icon: "question", showCancelButton: true, confirmButtonText: okText || "确定", cancelButtonText: "取消", confirmButtonColor: "#1593d6", reverseButtons: true });
+    return r.isConfirmed;
+  }
+  async function uiPrompt(title, value, inputType) {
+    if (!window.Swal) return prompt(title, value || "");
+    const r = await Swal.fire({ title, input: inputType || "text", inputValue: value || "", showCancelButton: true, confirmButtonText: "确定", cancelButtonText: "取消", confirmButtonColor: "#1593d6" });
+    return r.isConfirmed ? r.value : null;
   }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) { unread = 0; document.title = "聊天室 · 91wangjian"; }
@@ -2758,9 +2772,9 @@
       sigBtn = document.createElement("button");
       sigBtn.type = "button"; sigBtn.id = "pc-sig-edit"; sigBtn.className = "ghost";
       sigBtn.textContent = "改签名";
-      sigBtn.onclick = () => {
+      sigBtn.onclick = async () => {
         const cur = localStorage.getItem("chat-sig") || "";
-        const sig = prompt("个性签名（40 字以内，清空则删除）", cur);
+        const sig = await uiPrompt("个性签名（40 字以内，清空则删除）", cur);
         if (sig === null) return;
         localStorage.setItem("chat-sig", sig.trim());
         send({ type: "set_poke_text", txt: $("me-edit-poke").value.trim() });
@@ -2799,19 +2813,19 @@
     if (profileTarget && profileTarget !== myName()) send({ type: "poke", target: profileTarget });
     closeProfile();
   };
-  $("pc-mute").onclick = () => {
+  $("pc-mute").onclick = async () => {
     if (!profileTarget) return;
-    const mins = prompt("禁言 " + profileTarget + " 多少分钟？", "10");
+    const mins = await uiPrompt("禁言 " + profileTarget + " 多少分钟？", "10", "number");
     if (mins) adminAction("mute", { target: profileTarget, minutes: Number(mins) });
     closeProfile();
   };
   $("pc-unmute").onclick = () => { if (profileTarget) adminAction("unmute", { target: profileTarget }); closeProfile(); };
-  $("pc-kick").onclick = () => {
-    if (profileTarget && confirm("把 " + profileTarget + " 移出聊天室？")) adminAction("kick", { target: profileTarget });
+  $("pc-kick").onclick = async () => {
+    if (profileTarget && await uiConfirm("把 " + profileTarget + " 移出聊天室？", "移出")) adminAction("kick", { target: profileTarget });
     closeProfile();
   };
   $("pc-grant-member").onclick = () => { if (profileTarget) adminAction("grant_member", { target: profileTarget }); closeProfile(); };
-  $("pc-revoke-member").onclick = () => { if (profileTarget && confirm("撤销 " + profileTarget + " 的会员？")) adminAction("revoke_member", { target: profileTarget }); closeProfile(); };
+  $("pc-revoke-member").onclick = async () => { if (profileTarget && await uiConfirm("撤销 " + profileTarget + " 的会员？", "撤销")) adminAction("revoke_member", { target: profileTarget }); closeProfile(); };
   $("pc-at").onclick = () => {
     if (profileTarget) {
       const tx = $("text"); tx.value = "@" + profileTarget + " " + tx.value; tx.focus();
@@ -3162,7 +3176,7 @@
       $("crop-wrap").style.display = "block";
       applyCrop();
     };
-    img.onerror = () => alert("这张图读不了，换一张试试（建议 jpg/png）");
+    img.onerror = () => toast("这张图读不了，换一张试试（建议 jpg/png）", "err");
     img.src = url;
   });
   function applyCrop() {
@@ -3251,7 +3265,7 @@
   $("fb-mask").onclick = closeFb;
   $("fb-send").onclick = () => {
     const text = $("fb-text").value.trim();
-    if (!text) { alert("先写点内容吧"); return; }
+    if (!text) { toast("先写点内容吧", "err"); return; }
     send({ type: "feedback", kind: fbKind, text });
     $("fb-text").value = "";
     closeFb();
@@ -3694,11 +3708,11 @@
     }
   }
   let adminRetried = false;
-  function adminLogin() {
+  async function adminLogin() {
     if (!adminMode) return;
     let token = sessionStorage.getItem("chat-admin-token");
     if (!token) {
-      token = prompt("输入管理员口令");
+      token = await uiPrompt("输入管理员口令", "", "password");
       if (!token) return;
       sessionStorage.setItem("chat-admin-token", token);
     }
@@ -3707,11 +3721,11 @@
   function adminAction(action, extra = {}) {
     send({ type: "admin", action, ...extra });
   }
-  $("adm-clear-music").onclick = () => { if (confirm("清空当前歌单？")) adminAction("clear_music"); };
+  $("adm-clear-music").onclick = async () => { if (await uiConfirm("清空当前歌单？", "清空")) adminAction("clear_music"); };
   $("adm-skip").onclick = () => adminAction("skip");
   $("adm-pause").onclick = () => adminAction(musicState.playing ? "pause" : "resume");
-  $("adm-announce").onclick = () => {
-    const text = prompt("公告内容（留空清除公告）");
+  $("adm-announce").onclick = async () => {
+    const text = await uiPrompt("公告内容（留空清除公告）");
     if (text !== null) adminAction("announce", { text });
   };
 
@@ -3754,7 +3768,7 @@
         toast("已进入管理员模式", "ok");
       } else if (m.type === "kicked") {
         addSys(m.text);
-        alert(m.text);
+        toast(m.text, "err");
       } else if (m.type === "music") {
 
         musicState = m.music;
@@ -3792,9 +3806,11 @@
       } else if (m.type === "fish_result") {
         onFishResult(m);
       } else if (m.type === "fish_gear") {
+        const prevPts = fishGear && fishGear.points;
         fishGear = m.gear; if (m.points != null) fishGear.points = m.points; fishWeatherInfo = m.weather; renderGear();
+        if (prevPts != null && m.points != null && m.points < prevPts) toast("购买成功，扣除 " + (prevPts - m.points) + " 分，余额 " + m.points + " 分", "ok");
       } else if (m.type === "fish_trait") {
-        if (m.ok) { if (fishGear) fishGear.rod_trait = m.trait; renderGear(); toast("鱼竿已改装为" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait]); }
+        if (m.ok) { if (fishGear) { fishGear.rod_trait = m.trait; if (m.points != null) fishGear.points = m.points; } renderGear(); toast("鱼竿已改装为" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait] + (m.points != null ? "，余额 " + m.points + " 分" : ""), "ok"); }
         else toast(m.error || "改装失败", "err");
       } else if (m.type === "fish_quest") {
         fishQuest = m.quest; renderGear();
@@ -3945,7 +3961,7 @@
           adminLogin();
         }
 
-        addSys(m.text);
+        toast(m.text, "err");
       }
     };
     ws.onclose = () => {
@@ -4250,10 +4266,10 @@
     if (qc) qc.onclick = () => send({ type: "fish_quest_claim" });
     const up = $("rod-up");
     if (up) up.onclick = () => send({ type: "fish_gear", action: "buy_rod" });
-    box.querySelectorAll("[data-trait]").forEach((b) => b.onclick = () => {
+    box.querySelectorAll("[data-trait]").forEach((b) => b.onclick = async () => {
       if (fishGear.rod_trait && fishGear.rod_trait !== b.dataset.trait) {
-        if ((fishGear.points || 0) < 200) { alert("积分不足：改装需 200 分，当前余额 " + (fishGear.points || 0) + " 分，还差 " + (200 - (fishGear.points || 0)) + " 分"); return; }
-        if (!confirm("改装为" + b.textContent.split(" · ")[0] + "将扣除 200 分（余额 " + fishGear.points + " → " + (fishGear.points - 200) + "），确认？")) return;
+        if ((fishGear.points || 0) < 200) { toast("积分不足：改装需 200 分，当前余额 " + (fishGear.points || 0) + " 分，还差 " + (200 - (fishGear.points || 0)) + " 分", "err"); return; }
+        if (!await uiConfirm("改装为" + b.textContent.split(" · ")[0] + "将扣除 200 分（余额 " + fishGear.points + " → " + (fishGear.points - 200) + "）", "确认改装")) return;
       }
       send({ type: "fish_trait", trait: b.dataset.trait });
     });
@@ -4545,7 +4561,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=203").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=204").then((r) => r.update()).catch(() => {});
 </script>
 
 

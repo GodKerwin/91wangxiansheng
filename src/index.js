@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.203";
+const VERSION = "2026-12-29.204";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -687,7 +687,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         this.addPoints(att.clientId, att.name, -200);
       }
       this.sql.exec("UPDATE fishers SET rod_trait = ? WHERE client_id = ?", msg.trait, att.clientId);
-      ws.send(JSON.stringify({ type: "fish_trait", ok: true, trait: msg.trait }));
+      const prowT = this.pointsRow(att.clientId);
+      ws.send(JSON.stringify({ type: "fish_trait", ok: true, trait: msg.trait, points: prowT ? prowT.points : 0 }));
       return;
     }
     if (msg.type === "fish_quest_claim") {
