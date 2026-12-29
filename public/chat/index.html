@@ -1773,6 +1773,14 @@
   .switch .switch-knob { position:absolute; top:2px; left:2px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); transition:left .25s; }
   .switch.on { background:linear-gradient(135deg,#37c3a5,#1593d6); border-color:transparent; }
   .switch.on .switch-knob { left:26px; }
+
+  #dex-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 10px; }
+  .dex-cell .d-traits { display:flex; gap:3px; justify-content:center; margin-top:4px; flex-wrap:wrap; }
+  .d-trait { font-size:10px; padding:1px 6px; border-radius:999px; border:1px solid var(--tc,#999); color:var(--muted); opacity:.55; }
+  .d-trait.got { background:var(--tc); color:#fff; opacity:1; font-weight:700; }
+  .dex-cell.trait-alt svg { filter:hue-rotate(300deg) saturate(1.6); }
+  .dex-cell.trait-glow svg { filter:brightness(1.25) drop-shadow(0 0 8px #f0a81c); }
+  .dex-cell.trait-prism svg { filter:hue-rotate(90deg) saturate(1.8) drop-shadow(0 0 8px #8b5cf6); }
 </style>
 <link rel="stylesheet" href="sweetalert2.min.css">
 <script src="sweetalert2.min.js"></script>
@@ -2020,7 +2028,7 @@
       <div class="fish-auto-row"><span>挂机垂钓</span><button type="button" id="fish-auto" class="switch" role="switch" aria-checked="false" aria-label="挂机垂钓开关"><span class="switch-knob"></span></button><span id="fish-auto-state">关</span></div>
       <div id="fish-gear"></div>
     </div>
-    <div id="fish-pane-dex" hidden><div id="fish-ach"></div><div class="dex-grid" id="dex-grid"></div><div id="dex-desc">点一条鱼看介绍</div></div>
+    <div id="fish-pane-dex" hidden><div id="fish-ach"></div><div id="dex-tabs"></div><div class="dex-grid" id="dex-grid"></div><div id="dex-desc">点一条鱼看介绍</div></div>
     <div id="fish-pane-rank" hidden><div class="fish-recent" id="fish-recent"></div></div>
   </div>
 </div>
@@ -4325,22 +4333,47 @@
     "金龙鱼":"通体金光，鳞片大如钱币，富贵逼人。", "达氏鲟":"传说龙王打盹时垂入塘中的一根金须，绕着明珠。",
     "昭和锦鲤":"活了千年的锦鲤之王，鳍如火焰，须如龙髯。", "漂流瓶":"瓶中藏着一扇小门，打开能去任何地方。", "金鱼":"橙红小团子，尾巴像裙摆一样飘。", "鳜鱼":"青绿斑纹的淡水贵族，肉质鲜美。", "河豚":"圆滚滚带小刺，受惊就鼓成球。", "美西螈":"粉色羽鳃的微笑天使，其实是蝾螈。", "孔雀鲈":"尾鳍带眼斑，开屏时像孔雀。", "帝王蟹":"深海霸主，钳子能夹碎贝壳。", "海月水母":"通体发蓝光，像一盏漂流的灯。", "大海马":"金色小海马，尾巴卷成问号。", "鲸鲨":"温柔的巨人，身上洒满星星斑点。", "半月斗鱼":"传说中凤凰落羽化成的鱼，鳍如火焰。"
   };
+  let dexView = "all";
   function renderDex() {
-    const grid = $("dex-grid");
-    grid.innerHTML = "";
-    for (const [name, rarity] of [...FISH_DEX].sort((a, b) => a[1] - b[1])) {
-      const ALIAS = {"大鲵":"娃娃鱼","美西螈":"六角恐龙","海月水母":"蓝光水母","大海马":"金海马","半月斗鱼":"凤凰鱼","昭和锦鲤":"千年锦鲤王","达氏鲟":"龙王的胡须","漂流瓶":"任意门漂流瓶","青虾":"小虾米","三角帆蚌":"河蚌","金鱼":"小金鱼"};
+    const ALIAS = {"大鲵":"娃娃鱼","美西螈":"六角恐龙","海月水母":"蓝光水母","大海马":"金海马","半月斗鱼":"凤凰鱼","昭和锦鲤":"千年锦鲤王","达氏鲟":"龙王的胡须","漂流瓶":"任意门漂流瓶","青虾":"小虾米","三角帆蚌":"河蚌","金鱼":"小金鱼"};
+    const counts = {};
+    for (const [name] of FISH_DEX) {
       let n = 0; const traitN = {};
       for (const base of [name, ALIAS[name]].filter(Boolean))
         for (const pre of ["", "棱彩", "发光", "异色", "闪光"]) { const c = fishSpecies[pre + base] || 0; n += c; if (pre) traitN[pre] = (traitN[pre] || 0) + c; }
-      const traitHtml = n ? '<div class="d-traits">' + [["异色","#e85d9e"],["发光","#f0a81c"],["棱彩","#8b5cf6"]].map(([t,c]) =>
-        '<span class="d-trait' + (traitN[t] ? " got" : "") + '" style="--tc:' + c + '" title="' + t + (traitN[t] ? " ×" + traitN[t] : " 未钓到") + '">' + t[0] + '</span>').join("") + '</div>' : "";
+      counts[name] = { n, traitN };
+    }
+    const traitGot = (t) => FISH_DEX.filter(([name]) => counts[name].traitN[t]).length;
+    const tabs = $("dex-tabs");
+    tabs.innerHTML = "";
+    for (const [key, label] of [["all","全部鱼种"],["异色","异色 " + traitGot("异色") + "/30"],["发光","发光 " + traitGot("发光") + "/30"],["棱彩","棱彩 " + traitGot("棱彩") + "/30"]]) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "gear-chip" + (dexView === key ? " on" : ""); b.textContent = label;
+      b.onclick = () => { dexView = key; renderDex(); };
+      tabs.append(b);
+    }
+    const grid = $("dex-grid");
+    grid.innerHTML = "";
+    const traitCls = { "异色": "trait-alt", "发光": "trait-glow", "棱彩": "trait-prism" };
+    for (const [name, rarity] of [...FISH_DEX].sort((a, b) => a[1] - b[1])) {
+      const { n, traitN } = counts[name];
       const cell = document.createElement("div");
-      cell.className = "dex-cell r" + rarity + (n ? "" : " locked");
-      cell.innerHTML = fishArt(name, rarity)
-        + '<div class="d-name">' + (n ? name : "???") + '</div>'
-        + '<div class="d-count">' + RARITY_LABELS[rarity] + (n ? " · ×" + n : "") + '</div>' + traitHtml;
-      cell.onclick = () => { $("dex-desc").textContent = n ? name + "：" + (FISH_DESC[name] || "") + "（异色 ×" + (traitN["异色"]||0) + " · 发光 ×" + (traitN["发光"]||0) + " · 棱彩 ×" + (traitN["棱彩"]||0) + "）" : "还没钓到它，继续抛竿吧"; };
+      if (dexView === "all") {
+        const traitHtml = n ? '<div class="d-traits">' + [["异色","#e85d9e"],["发光","#f0a81c"],["棱彩","#8b5cf6"]].map(([t,c]) =>
+          '<span class="d-trait' + (traitN[t] ? " got" : "") + '" style="--tc:' + c + '" title="' + t + (traitN[t] ? " ×" + traitN[t] : " 未钓到") + '">' + t + '</span>').join("") + '</div>' : "";
+        cell.className = "dex-cell r" + rarity + (n ? "" : " locked");
+        cell.innerHTML = fishArt(name, rarity)
+          + '<div class="d-name">' + (n ? name : "???") + '</div>'
+          + '<div class="d-count">' + RARITY_LABELS[rarity] + (n ? " · ×" + n : "") + '</div>' + traitHtml;
+        cell.onclick = () => { $("dex-desc").textContent = n ? name + "：" + (FISH_DESC[name] || "") + "（异色 ×" + (traitN["异色"]||0) + " · 发光 ×" + (traitN["发光"]||0) + " · 棱彩 ×" + (traitN["棱彩"]||0) + "）" : "还没钓到它，继续抛竿吧"; };
+      } else {
+        const tn = traitN[dexView] || 0;
+        cell.className = "dex-cell r" + rarity + (tn ? " " + traitCls[dexView] : " locked");
+        cell.innerHTML = fishArt(name, rarity)
+          + '<div class="d-name">' + (tn ? dexView + name : "???") + '</div>'
+          + '<div class="d-count">' + dexView + (tn ? " ×" + tn : " 未钓到") + '</div>';
+        cell.onclick = () => { $("dex-desc").textContent = tn ? dexView + name + "：已钓到 " + tn + " 次。" + (FISH_DESC[name] || "") : "还没钓到" + dexView + name + "，磁吸型竿型能提高词条鱼概率"; };
+      }
       grid.append(cell);
     }
   }
@@ -4622,7 +4655,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=211").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=212").then((r) => r.update()).catch(() => {});
 </script>
 
 
