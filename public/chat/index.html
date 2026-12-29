@@ -4196,7 +4196,7 @@
   function renderDex() {
     const grid = $("dex-grid");
     grid.innerHTML = "";
-    for (const [name, rarity] of FISH_DEX) {
+    for (const [name, rarity] of [...FISH_DEX].sort((a, b) => a[1] - b[1])) {
       const ALIAS = {"大鲵":"娃娃鱼","美西螈":"六角恐龙","海月水母":"蓝光水母","大海马":"金海马","半月斗鱼":"凤凰鱼","昭和锦鲤":"千年锦鲤王","达氏鲟":"龙王的胡须","漂流瓶":"任意门漂流瓶","青虾":"小虾米","三角帆蚌":"河蚌","金鱼":"小金鱼"};
       let n = 0;
       for (const base of [name, ALIAS[name]].filter(Boolean))
@@ -4459,7 +4459,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=186").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=187").then((r) => r.update()).catch(() => {});
 </script>
 
 
