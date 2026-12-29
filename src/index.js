@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.162";
+const VERSION = "2026-12-29.163";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -566,9 +566,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const cuts = quality === "perfect" ? [30, 58, 80, 94] : quality === "good" ? [42, 70, 86, 96] : [52, 78, 91, 98];
       const roll = Math.random() * 100;
       const tier = roll < cuts[0] ? FISH[0] : roll < cuts[1] ? FISH[1] : roll < cuts[2] ? FISH[2] : roll < cuts[3] ? FISH[3] : FISH[4];
-      const shiny = Math.random() < 0.05;
-      const fish = (shiny ? "闪光" : "") + tier.names[Math.floor(Math.random() * tier.names.length)];
-      const pts = tier.pts * (shiny ? 2 : 1);
+      const traitRoll = Math.random() * 100;
+      const trait = traitRoll < 3 ? "prismatic" : traitRoll < 12 ? "glow" : traitRoll < 30 ? "alternate" : "normal";
+      const traitName = { prismatic: "棱彩", glow: "发光", alternate: "异色", normal: "" }[trait];
+      const fish = traitName + tier.names[Math.floor(Math.random() * tier.names.length)];
+      const pts = Math.round(tier.pts * { prismatic: 4, glow: 2, alternate: 1.5, normal: 1 }[trait]);
       const weight = Math.round((0.1 + Math.random() * (tier.rarity + 1) * 1.8) * 10) / 10;
       const total = (f ? f.total : 0) + 1;
       const best = Math.max(f ? f.best : 0, tier.rarity);
@@ -583,8 +585,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         "INSERT INTO points (client_id, name, points, streak, last_day) VALUES (?, ?, ?, 0, NULL) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, points = excluded.points",
         att.clientId, att.name, points);
       ws.send(JSON.stringify({ type: "fish_result", fish, rarity: tier.rarity, label: tier.label,
-        weight, pts, points, total, cooldown: 30, quality, reaction: Math.max(0, reaction), shiny }));
-      if (tier.rarity >= 2 || shiny) {
+        weight, pts, points, total, cooldown: 30, quality, reaction: Math.max(0, reaction), trait }));
+      if (tier.rarity >= 2 || trait === "glow" || trait === "prismatic") {
         this.sysMessage(att.name + " 钓到了【" + tier.label + "】" + fish + "（" + weight + " 斤），+" + pts + " 积分", "poke");
       }
       return;

@@ -1464,6 +1464,44 @@
   .catch-card .c-fish { width:170px; }
   .catch-card .c-fish img { width:100%; display:block; }
   .catch-card.shiny .c-fish img { filter:hue-rotate(38deg) saturate(1.5) drop-shadow(0 0 16px rgba(255,215,80,.9)); }
+
+  /* v163 四词条 + 挂机垂钓（借鉴 thank-you-for-the-fish） */
+  .catch-card.t-alternate .c-fish img { filter:hue-rotate(115deg) saturate(1.35); }
+  .catch-card.t-glow .c-fish img { filter:saturate(1.6) brightness(1.12) drop-shadow(0 0 18px rgba(90,220,255,.95));
+    animation:glowBreath 1.6s ease-in-out infinite; }
+  .catch-card.t-prismatic .c-fish img { animation:prismHue 2.4s linear infinite;
+    filter:saturate(1.7) drop-shadow(0 0 20px rgba(255,170,240,.95)); }
+  @keyframes glowBreath { 50% { filter:saturate(1.9) brightness(1.25) drop-shadow(0 0 26px rgba(90,220,255,1)); } }
+  @keyframes prismHue { from { filter:hue-rotate(0deg) saturate(1.7) drop-shadow(0 0 20px rgba(255,170,240,.95)); }
+    to { filter:hue-rotate(360deg) saturate(1.7) drop-shadow(0 0 20px rgba(140,220,255,.95)); } }
+  #fish-auto { margin-top:10px; width:100%; border:1px solid var(--line); background:transparent; color:var(--ink);
+    border-radius:999px; padding:9px; font-size:13.5px; font-weight:700; cursor:pointer; }
+  #fish-auto.on { background:linear-gradient(135deg,#37c3a5,#1593d6); color:#fff; border-color:transparent; }
+  .dex-cell { cursor:pointer; }
+  #dex-desc { min-height:20px; text-align:center; font-size:13px; color:var(--muted); margin-top:10px; }
+
+  /* v164 Fluent 3D 图标 + 玩法面板美术 */
+  .rail-ic img.ic3d { width:27px; height:27px; display:block; filter:drop-shadow(0 3px 5px rgba(10,50,90,.3)); }
+  .rail-ic.on { background:linear-gradient(150deg,#2ea8ec,#14719f); }
+  #apps-panel { padding:0; overflow:hidden; }
+  #apps-panel .apps-head { padding:16px 20px 13px; color:#fff;
+    background:linear-gradient(115deg,#14719f,#37c3a5 55%,#7b5ce8); position:relative; }
+  #apps-panel .apps-head h3 { margin:0; font-size:17px; text-shadow:0 2px 8px rgba(0,40,70,.35); }
+  #apps-panel .apps-head::after { content:""; position:absolute; right:-26px; top:-42px; width:120px; height:120px;
+    border-radius:50%; background:rgba(255,255,255,.16); }
+  .apps-grid { padding:16px; }
+  .app-tile { border:0; }
+  .app-tile[data-app="rail-fish"] { background:linear-gradient(160deg,#e2f4fd,#cdeefb); }
+  .app-tile[data-app="rail-shop"] { background:linear-gradient(160deg,#fde7f3,#f6ddfb); }
+  .app-tile[data-app="rail-checkin"] { background:linear-gradient(160deg,#fff1dd,#ffe3d9); }
+  .app-tile[data-app="rail-poll"] { background:linear-gradient(160deg,#e3ecfd,#dcf5ec); }
+  .app-tile[data-app="rail-board"] { background:linear-gradient(160deg,#fff6da,#ffeec2); }
+  .app-tile[data-app="help-btn"] { background:linear-gradient(160deg,#e8eef7,#dde7f3); }
+  html[data-theme="night"] .app-tile, html[data-theme="cyber"] .app-tile { background:rgba(255,255,255,.07); }
+  .app-tile .a-ic { background:transparent !important; box-shadow:none; width:56px; height:56px; }
+  .app-tile .a-ic img { width:54px; height:54px; display:block; filter:drop-shadow(0 7px 10px rgba(10,50,90,.3)); }
+  .app-tile:hover .a-ic img { transform:scale(1.12) rotate(-4deg); }
+  .app-tile .a-ic img { transition:transform .2s cubic-bezier(.25,1.5,.45,1); }
 </style>
 </head>
 <body>
@@ -1670,7 +1708,7 @@
 </div>
 <div id="apps-mask"></div>
 <div id="apps-panel">
-  <h3>玩法</h3>
+  <div class="apps-head"><h3>玩法</h3></div>
   <div class="a-sub">投票、签到、钓鱼、商城都在这里</div>
   <div class="apps-grid">
     <button type="button" class="app-tile" data-app="rail-fish"><span class="a-ic" style="background:linear-gradient(140deg,#1593d6,#37c3a5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/></svg></span><span class="a-name">钓鱼塘</span><span class="a-desc">抛竿得积分</span></button>
@@ -1707,7 +1745,7 @@
       </div>
       <button type="button" class="fish-cast-btn" id="fish-cast">抛竿钓鱼</button>
     </div>
-    <div id="fish-pane-dex" hidden><div class="dex-grid" id="dex-grid"></div></div>
+    <div id="fish-pane-dex" hidden><div class="dex-grid" id="dex-grid"></div><div id="dex-desc">点一条鱼看介绍</div></div>
     <div id="fish-pane-rank" hidden><div class="fish-recent" id="fish-recent"></div></div>
   </div>
 </div>
@@ -3851,7 +3889,7 @@
       + '<path d="M8 25c2 1.6 4.6 2 7 1.4" stroke="rgba(20,50,80,.45)" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
   }
   function fishArt(name, rarity) {
-    const base = name.replace(/^闪光/, "");
+    const base = name.replace(/^(棱彩|发光|异色|闪光)/, "");
     const src = window.CHAT_ART && window.CHAT_ART.fish && window.CHAT_ART.fish[base];
     return src ? '<img alt="" src="' + src + '">' : fishSvg(RARITY_COLORS[rarity] || "#ffffff");
   }
@@ -3876,12 +3914,12 @@
       fishCooldownUntil = Date.now() + 30000;
       $("fish-result").textContent = "";
       const card = $("catch-card");
-      card.className = "catch-card r" + m.rarity + (m.shiny ? " shiny" : "");
+      card.className = "catch-card r" + m.rarity + (m.trait && m.trait !== "normal" ? " t-" + m.trait : "");
       card.innerHTML = '<div class="c-rarity">' + m.label + ' · +' + m.pts + ' 积分</div>'
         + '<div class="c-fish">' + fishArt(m.fish, m.rarity) + '</div>'
         + '<div class="c-name"></div><div class="c-meta">' + m.weight + ' 斤</div>'
         + '<div class="c-quality">' + (m.quality === "perfect" ? "完美提竿" : m.quality === "good" ? "漂亮提竿" : "稳稳上鱼")
-        + " · 反应 " + m.reaction + "ms" + (m.shiny ? " · 闪光双倍" : "") + "</div>";
+        + " · 反应 " + m.reaction + "ms" + ({prismatic:" · 棱彩 ×4",glow:" · 发光 ×2",alternate:" · 异色 ×1.5"}[m.trait] || "") + "</div>";
       card.querySelector(".c-name").textContent = m.fish;
       requestAnimationFrame(() => card.classList.add("show"));
       setTimeout(() => card.classList.remove("show"), 3400);
@@ -3892,6 +3930,18 @@
     fishTimer = setInterval(syncFishBtn, 500);
     syncFishBtn();
   }
+  const FISH_DESC = {
+    "小鲫鱼":"塘里最常见的居民，银鳞在阳光下闪闪发亮。", "小鲤鱼":"红得像一团小火苗，游起来尾巴摇个不停。",
+    "泥鳅":"滑溜溜的钻泥高手，抓它全靠手速。", "小虾米":"个头不大，弹跳力惊人，一受惊就倒着飞。",
+    "河蚌":"壳里藏着一颗圆润的珍珠，是塘底的宝藏。", "鲈鱼":"条纹利落的猎手，咬钩又准又狠。",
+    "草鱼":"金鳞大个子，力气大得能把浮漂拖进水里。", "黑鱼":"一身墨纹，潜伏在水草边等猎物路过。",
+    "鲶鱼":"长须探路，夜里最活跃，什么都吃。", "黄鳝":"金黄滑腻，钻洞本事一流。",
+    "锦鲤":"红白花纹如锦缎，钓到它的人运气都不差。", "银龙鱼":"银鳞如甲，游动时像一条小龙巡塘。",
+    "娃娃鱼":"粉嫩憨厚，叫声像婴儿，是塘里的团宠。", "金钱龟":"龟壳上天生铜钱纹，寓意招财进宝。",
+    "长江白鲟":"长吻如剑的远古来客，罕见至极。", "中华鲟":"披甲带刺的江中巨兽，气场十足。",
+    "金龙鱼":"通体金光，鳞片大如钱币，富贵逼人。", "龙王的胡须":"传说龙王打盹时垂入塘中的一根金须，绕着明珠。",
+    "千年锦鲤王":"活了千年的锦鲤之王，鳍如火焰，须如龙髯。", "任意门漂流瓶":"瓶中藏着一扇小门，打开能去任何地方。"
+  };
   function renderDex() {
     const grid = $("dex-grid");
     grid.innerHTML = "";
@@ -3902,6 +3952,7 @@
       cell.innerHTML = fishArt(name, rarity)
         + '<div class="d-name">' + (n ? name : "???") + '</div>'
         + '<div class="d-count">' + RARITY_LABELS[rarity] + (n ? " · ×" + n : "") + '</div>';
+      cell.onclick = () => { $("dex-desc").textContent = n ? name + "：" + (FISH_DESC[name] || "") : "还没钓到它，继续抛竿吧"; };
       grid.append(cell);
     }
   }
@@ -3983,9 +4034,22 @@
       btn.textContent = "提竿！";
       fishBiteTimer = setTimeout(() => {
         if (fishPhase === "biting") btn.click();
-      }, 1300);
+      }, fishAuto ? 260 : 1300);
     }, m.biteMs);
   }
+  let fishAuto = false, fishAutoTimer = null;
+  function fishAutoLoop() {
+    if (!fishAuto) return;
+    if (fishPhase === "idle" && Date.now() >= fishCooldownUntil) $("fish-cast").click();
+    fishAutoTimer = setTimeout(fishAutoLoop, 1200);
+  }
+  $("fish-auto").onclick = () => {
+    fishAuto = !fishAuto;
+    $("fish-auto").classList.toggle("on", fishAuto);
+    $("fish-auto").textContent = "挂机垂钓：" + (fishAuto ? "开（关掉窗口也会继续）" : "关");
+    clearTimeout(fishAutoTimer);
+    if (fishAuto) fishAutoLoop();
+  };
   const SHOP_ITEMS = [
     { id: "color_rose", name: "樱花粉昵称", price: 50, kind: "color", value: "#e85d9e", bg: "linear-gradient(140deg,#ffe3f0,#ffc2dc)" },
     { id: "color_ocean", name: "海洋蓝昵称", price: 50, kind: "color", value: "#1e9be0", bg: "linear-gradient(140deg,#dff3ff,#b3e0fb)" },
@@ -4097,6 +4161,29 @@
     document.head.append(sc);
   }
   $("rail-apps").addEventListener("click", loadArt);
+  // Fluent 3D 图标（微软开源，MIT）
+  (function loadIcons() {
+    const sc = document.createElement("script");
+    sc.src = "/chat/icons.js";
+    sc.onload = () => {
+      const I = window.CHAT_ICONS || {};
+      const railMap = { "rail-home":"house", "rail-music":"musical_note", "rail-arena":"crossed_swords",
+        "rail-member":"crown", "rail-apps":"video_game", "rail-settings":"gear" };
+      for (const [id, key] of Object.entries(railMap)) {
+        const el = $(id); if (!el || !I[key]) continue;
+        const svg = el.querySelector("svg");
+        if (svg) svg.outerHTML = '<img class="ic3d" alt="" src="' + I[key] + '">';
+      }
+      const tileMap = { "rail-fish":"fishing_pole", "rail-shop":"shopping_bags", "rail-checkin":"calendar",
+        "rail-poll":"bar_chart", "rail-board":"trophy", "help-btn":"red_question_mark" };
+      document.querySelectorAll("[data-app]").forEach((tile) => {
+        const key = tileMap[tile.dataset.app];
+        const box = tile.querySelector(".a-ic");
+        if (box && I[key]) box.innerHTML = '<img alt="" src="' + I[key] + '">';
+      });
+    };
+    document.head.append(sc);
+  })();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=152").then((r) => r.update()).catch(() => {});
 </script>
 
