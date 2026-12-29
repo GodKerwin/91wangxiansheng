@@ -1502,6 +1502,16 @@
   .app-tile .a-ic img { width:54px; height:54px; display:block; filter:drop-shadow(0 7px 10px rgba(10,50,90,.3)); }
   .app-tile:hover .a-ic img { transform:scale(1.12) rotate(-4deg); }
   .app-tile .a-ic img { transition:transform .2s cubic-bezier(.25,1.5,.45,1); }
+
+  /* v165 装备/钓点/天气 */
+  #fish-gear { margin-top:12px; display:flex; flex-direction:column; gap:8px; }
+  .gear-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .gear-label { font-size:12px; color:var(--muted); width:34px; flex:none; }
+  .gear-chip { border:1px solid var(--line); background:transparent; color:var(--ink); border-radius:999px;
+    padding:6px 12px; font-size:13px; font-weight:700; cursor:pointer; }
+  .gear-chip.on { background:linear-gradient(135deg,#1593d6,#37c3a5); color:#fff; border-color:transparent; }
+  .gear-chip:disabled { opacity:.45; cursor:default; }
+  #fish-weather { font-size:12.5px; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -1744,6 +1754,7 @@
         <div class="fish-result" id="fish-result"></div>
       </div>
       <button type="button" class="fish-cast-btn" id="fish-cast">抛竿钓鱼</button>
+      <div id="fish-gear"></div>
     </div>
     <div id="fish-pane-dex" hidden><div class="dex-grid" id="dex-grid"></div><div id="dex-desc">点一条鱼看介绍</div></div>
     <div id="fish-pane-rank" hidden><div class="fish-recent" id="fish-recent"></div></div>
@@ -3528,7 +3539,10 @@
         onFishWait(m);
       } else if (m.type === "fish_result") {
         onFishResult(m);
+      } else if (m.type === "fish_gear") {
+        fishGear = m.gear; fishWeatherInfo = m.weather; renderGear();
       } else if (m.type === "fish_board") {
+        if (m.gear) { fishGear = m.gear; fishWeatherInfo = m.weather; renderGear(); }
         renderFishBoard(m);
       } else if (m.type === "shop_state") {
         renderShop(m);
@@ -3919,7 +3933,7 @@
         + '<div class="c-fish">' + fishArt(m.fish, m.rarity) + '</div>'
         + '<div class="c-name"></div><div class="c-meta">' + m.weight + ' 斤</div>'
         + '<div class="c-quality">' + (m.quality === "perfect" ? "完美提竿" : m.quality === "good" ? "漂亮提竿" : "稳稳上鱼")
-        + " · 反应 " + m.reaction + "ms" + ({prismatic:" · 棱彩 ×4",glow:" · 发光 ×2",alternate:" · 异色 ×1.5"}[m.trait] || "") + "</div>";
+        + " · 反应 " + m.reaction + "ms" + (m.combo > 1 ? " · 连击×" + m.combo : "") + ({prismatic:" · 棱彩 ×4",glow:" · 发光 ×2",alternate:" · 异色 ×1.5"}[m.trait] || "") + "</div>";
       card.querySelector(".c-name").textContent = m.fish;
       requestAnimationFrame(() => card.classList.add("show"));
       setTimeout(() => card.classList.remove("show"), 3400);
@@ -3929,6 +3943,36 @@
     clearInterval(fishTimer);
     fishTimer = setInterval(syncFishBtn, 500);
     syncFishBtn();
+  }
+  const SPOTS = ["村口池塘", "江边深潭", "月光海湾"];
+  const BAITS = ["面团饵", "蚯蚓饵", "秘制虾饵"];
+  const ROD_COST = [0, 80, 180, 360, 620];
+  let fishGear = null, fishWeatherInfo = null;
+  function renderGear() {
+    const box = $("fish-gear");
+    if (!fishGear) { box.innerHTML = ""; return; }
+    const g = fishGear;
+    const wx = fishWeatherInfo;
+    const wxText = wx ? "今日天气 " + wx.w + (wx.night ? " · 夜钓时段，稀有鱼更活跃" : wx.dawnDusk ? " · 晨昏窗口，鱼口正好" : "")
+      + (wx.w === "小雨" ? "，雨天鱼口大开" : wx.w === "大风" ? "，大风天鱼口差" : "") : "";
+    box.innerHTML =
+      '<div id="fish-weather">' + wxText + (g.combo ? " · 完美连击 ×" + g.combo : "") + '</div>'
+      + '<div class="gear-row"><span class="gear-label">钓点</span>' + SPOTS.map((n, i) =>
+          '<button type="button" class="gear-chip' + (g.spot === i ? " on" : "") + '" data-spot="' + i + '">' + n
+          + (i && g.total < [0, 30, 100][i] ? "（" + [0, 30, 100][i] + "条解锁）" : "") + '</button>').join("") + '</div>'
+      + '<div class="gear-row"><span class="gear-label">鱼饵</span>' + BAITS.map((n, i) =>
+          '<button type="button" class="gear-chip' + (g.bait === i ? " on" : "") + '" data-bait="' + i + '">' + n
+          + (i ? " " + [0, 30, 80][i] + "分" : " 免费") + '</button>').join("") + '</div>'
+      + '<div class="gear-row"><span class="gear-label">鱼竿</span><button type="button" class="gear-chip" id="rod-up">'
+      + (g.rod >= 5 ? "传说鱼竿 · 已满级" : "Lv." + g.rod + " 鱼竿 → 升级 " + ROD_COST[g.rod] + " 分") + '</button></div>';
+    box.querySelectorAll("[data-spot]").forEach((b) => b.onclick = () => send({ type: "fish_gear", action: "set_spot", spot: +b.dataset.spot }));
+    box.querySelectorAll("[data-bait]").forEach((b) => b.onclick = () => {
+      const bait = +b.dataset.bait;
+      if (bait === 0) { fishGear.bait = 0; renderGear(); return; }
+      send({ type: "fish_gear", action: "buy_bait", bait });
+    });
+    const up = $("rod-up");
+    if (up) up.onclick = () => send({ type: "fish_gear", action: "buy_rod" });
   }
   const FISH_DESC = {
     "小鲫鱼":"塘里最常见的居民，银鳞在阳光下闪闪发亮。", "小鲤鱼":"红得像一团小火苗，游起来尾巴摇个不停。",
