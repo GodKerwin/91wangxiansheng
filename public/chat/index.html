@@ -1738,6 +1738,17 @@
     #fish-modal .fs-body { padding:14px 14px 18px; }
     #fish-modal .dex-grid { grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); }
   }
+
+  /* v200 Toast 提示：顶部居中浮层，高于所有弹窗 */
+  #toast-wrap { position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:9999;
+    display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; width:max-content; max-width:92vw; }
+  .toast { background:rgba(20,32,48,.94); color:#fff; padding:11px 20px; border-radius:999px;
+    font-size:14px; font-weight:600; box-shadow:0 10px 30px rgba(0,0,0,.3); text-align:center;
+    animation:toastIn .25s ease; max-width:92vw; }
+  .toast.ok { background:linear-gradient(135deg,#0f9d76,#0b7a5c); }
+  .toast.err { background:linear-gradient(135deg,#e05252,#c0392b); }
+  .toast.out { opacity:0; transform:translateY(-8px); transition:all .3s ease; }
+  @keyframes toastIn { from { opacity:0; transform:translateY(-12px) scale(.96); } to { opacity:1; transform:none; } }
 </style>
 </head>
 <body>
@@ -2541,6 +2552,16 @@
     el.className = "sys"; el.textContent = text;
     log.append(el); log.scrollTop = log.scrollHeight;
   }
+  function toast(text, kind) {
+    let wrap = $("toast-wrap");
+    if (!wrap) { wrap = document.createElement("div"); wrap.id = "toast-wrap"; document.body.append(wrap); }
+    const el = document.createElement("div");
+    el.className = "toast" + (kind ? " " + kind : "");
+    el.textContent = text;
+    wrap.append(el);
+    while (wrap.children.length > 3) wrap.firstChild.remove();
+    setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 320); }, 3200);
+  }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) { unread = 0; document.title = "聊天室 · 91wangjian"; }
   });
@@ -2647,7 +2668,7 @@
     if (musicState.current) send({ type: "music_ended", songId: musicState.current.id });
   });
   audio.addEventListener("error", () => {
-    if (loadedSongId) addSys("这首歌加载失败（可能是格式不支持），可以点下一首");
+    if (loadedSongId) toast("这首歌加载失败（可能是格式不支持），可以点下一首", "err");
   });
   $("p-toggle").onclick = () => {
     if (!joinedMusic) {
@@ -2868,7 +2889,7 @@
     if (!battleState) return;
     const opp = myName() === battleState.from ? battleState.to : battleState.from;
     send({ type: "battle_invite", target: opp });
-    addSys("已向 " + opp + " 发起再战邀约，等对方同意…");
+    toast("已向 " + opp + " 发起再战邀约，等对方同意…");
   };
   $("arena-cheer").append(rematchBtn);
   for (const e of ["👍", "🔥", "🎉", "👏", "💪"]) {
@@ -3189,7 +3210,7 @@
     pv.classList.add("has-img"); pv.textContent = "";
     pv.style.backgroundImage = "url(data:image/jpeg;base64," + pendingAvatarData + ")";
     $("crop-wrap").style.display = "none";
-    addSys("头像已选好，点保存生效");
+    toast("头像已选好，点保存生效");
   };
   $("me-save").onclick = () => {
     const newName = $("me-edit-name").value.trim().slice(0, 20);
@@ -3211,7 +3232,7 @@
     }
     syncMeChip();
     closeMeEditor();
-    addSys("资料已保存");
+    toast("资料已保存", "ok");
   };
 
   let fbKind = "bug";
@@ -3563,7 +3584,7 @@
       recorder.start();
       $("mic-btn").style.color = "#e5484d";
       recTimer = setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, selfMemberLevel >= 2 ? 120000 : 60000);
-    } catch { addSys("无法使用麦克风，请检查浏览器权限"); }
+    } catch { toast("无法使用麦克风，请检查浏览器权限", "err"); }
   };
 
   // 礼物特效：Canvas 粒子 + 横幅队列（参考直播间飘屏：分层、队列、连击合并）
@@ -3715,13 +3736,13 @@
       } else if (m.type === "battle_list") {
         renderBattleHistory(m.rows || [], m.offset || 0, m.done);
       } else if (m.type === "feedback_ok") {
-        addSys("反馈已提交，谢谢！房主会看的");
+        toast("反馈已提交，谢谢！房主会看的", "ok");
       } else if (m.type === "feedback_list") {
         renderFeedback(m.rows || []);
       } else if (m.type === "avatar_ok") {
-        addSys("头像已更新");
+        toast("头像已更新", "ok");
       } else if (m.type === "poke_text_ok") { /* saved */ } else if (m.type === "sig_ok") {
-        addSys(m.sig ? "签名已更新" : "签名已删除");
+        toast(m.sig ? "签名已更新" : "签名已删除", "ok");
       } else if (m.type === "battle_cheer") {
         floatCheer(m.emoji);
       } else if (m.type === "battle") {
@@ -3731,7 +3752,7 @@
         isAdmin = true;
         document.body.classList.add("admin");
         $("admin-bar").classList.add("open");
-        addSys("已进入管理员模式");
+        toast("已进入管理员模式", "ok");
       } else if (m.type === "kicked") {
         addSys(m.text);
         alert(m.text);
@@ -3774,11 +3795,11 @@
       } else if (m.type === "fish_gear") {
         fishGear = m.gear; if (m.points != null) fishGear.points = m.points; fishWeatherInfo = m.weather; renderGear();
       } else if (m.type === "fish_trait") {
-        if (m.ok) { if (fishGear) fishGear.rod_trait = m.trait; renderGear(); addSys("鱼竿已改装为" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait]); }
-        else alert(m.error || "改装失败");
+        if (m.ok) { if (fishGear) fishGear.rod_trait = m.trait; renderGear(); toast("鱼竿已改装为" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait]); }
+        else toast(m.error || "改装失败", "err");
       } else if (m.type === "fish_quest") {
         fishQuest = m.quest; renderGear();
-        if (m.ok) addSys("每日钓鱼任务完成，+" + m.reward + " 积分（共 " + m.points + "）");
+        if (m.ok) toast("每日钓鱼任务完成，+" + m.reward + " 积分（共 " + m.points + "）");
       } else if (m.type === "fish_board") {
         fishQuest = m.quest || fishQuest;
         if (m.gear) { fishGear = m.gear; if (m.points != null) fishGear.points = m.points; fishWeatherInfo = m.weather; renderGear(); }
@@ -3796,7 +3817,7 @@
         });
       } else if (m.type === "checkin_result") {
         $("rail-checkin").classList.remove("todo");
-        addSys(m.already ? "今天已经签到过了，连续 " + m.streak + " 天，共 " + m.points + " 积分"
+        toast(m.already ? "今天已经签到过了，连续 " + m.streak + " 天，共 " + m.points + " 积分"
           : "签到成功 +" + m.reward + " 积分，连续 " + m.streak + " 天，共 " + m.points + " 积分");
         if ($("board-modal").classList.contains("open")) send({ type: "points_board" });
       } else if (m.type === "points_board") {
@@ -3902,7 +3923,7 @@
           if (n !== myName()) {
             const duel = document.createElement("button");
             duel.type = "button"; duel.className = "o-duel"; duel.textContent = "邀战";
-            duel.onclick = (ev) => { ev.stopPropagation(); send({ type: "battle_invite", target: n }); addSys("已向 " + n + " 发起邀战，等对方同意…"); };
+            duel.onclick = (ev) => { ev.stopPropagation(); send({ type: "battle_invite", target: n }); toast("已向 " + n + " 发起邀战，等对方同意…"); };
             row.append(duel);
           }
           row.onclick = () => { openProfile(n); $("sidebar").classList.remove("open"); };
@@ -4000,7 +4021,7 @@
         mime = "image/jpeg";
       }
     }
-    if (!blob || blob.size > 440000) { addSys("图片太大了，换一张小一点的"); return; }
+    if (!blob || blob.size > 440000) { toast("图片太大了，换一张小一点的", "err"); return; }
     const buf = new Uint8Array(await blob.arrayBuffer());
     let bin = "";
     for (let i = 0; i < buf.length; i += 32768) bin += String.fromCharCode(...buf.subarray(i, i + 32768));
@@ -4009,7 +4030,7 @@
     clearReply();
   }
   async function sendVideo(file) {
-    addSys("视频上传中…");
+    toast("视频上传中…");
     const buf = new Uint8Array(await file.arrayBuffer());
     let bin = "";
     for (let i = 0; i < buf.length; i += 32768) bin += String.fromCharCode(...buf.subarray(i, i + 32768));
@@ -4021,7 +4042,7 @@
   function confirmImage(file) {
     if (!file || !(file.type.startsWith("image/") || file.type.startsWith("video/"))) return;
     if (file.type.startsWith("video/") && file.size > 5 * 1024 * 1024) {
-      addSys("视频太大了，限 5MB 以内"); return;
+      toast("视频太大了，限 5MB 以内", "err"); return;
     }
     pendingImage = file;
     if (pendingImageUrl) URL.revokeObjectURL(pendingImageUrl);
@@ -4104,7 +4125,7 @@
   $("poll-send").onclick = () => {
     const question = $("poll-question").value.trim();
     const options = [...document.querySelectorAll(".poll-option")].map((i) => i.value.trim()).filter(Boolean);
-    if (!question || options.length < 2) { addSys("投票要有问题和至少两个选项"); return; }
+    if (!question || options.length < 2) { toast("投票要有问题和至少两个选项", "err"); return; }
     send({ type: "poll_create", question, options, hours: pollHours });
     $("poll-question").value = "";
     document.querySelectorAll(".poll-option").forEach((i) => { i.value = ""; });
@@ -4539,7 +4560,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=199").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=200").then((r) => r.update()).catch(() => {});
 </script>
 
 
