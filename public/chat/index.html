@@ -1561,6 +1561,51 @@
   html[data-theme="night"] #online-list > *:hover, html[data-theme="cyber"] #online-list > *:hover { background:rgba(255,255,255,.08); }
   html[data-theme="night"] .sys, html[data-theme="night"] .date-sep,
   html[data-theme="cyber"] .sys, html[data-theme="cyber"] .date-sep { background:rgba(255,255,255,.09); border-color:rgba(255,255,255,.12); }
+
+  /* v169 手机端适配 */
+  @media (max-width:820px) {
+    body { height:100dvh; }
+    header { padding:calc(8px + env(safe-area-inset-top)) 12px 8px; gap:8px; }
+    header h1 { font-size:17px; }
+    header .sub { display:none; }
+    .bell { width:34px; height:34px; }
+    #presence { max-width:38%; font-size:11.5px; }
+    #presence .names { display:none; }
+    #log { padding:10px 8px 12px; }
+    .row { padding:4px 6px; gap:9px; }
+    .row .avatar { width:34px; height:34px; }
+    .bubble { font-size:15.5px; }
+    .bubble img.chat-img { max-width:68vw; }
+    #composer { margin:8px 10px calc(8px + env(safe-area-inset-bottom)); }
+    #text { font-size:16px !important; }
+    input, textarea, select { font-size:16px !important; }
+    #send { min-height:44px; padding:0 18px; }
+    .icon-btn, #emoji-btn, #img-btn, #mic-btn { min-width:40px; min-height:40px; }
+    #player { margin:8px 10px 0; padding:10px 12px; }
+    #announce-bar, #update-bar { margin:8px 10px 0; font-size:13px; }
+    #fish-modal, #shop-modal, #poll-modal, #board-modal, #member-modal, #help-card,
+    #profile-card, #invite-card, #fb-modal, #arena, #battle-history {
+      width:94vw !important; max-width:94vw !important; max-height:88dvh !important;
+      overflow-y:auto !important; -webkit-overflow-scrolling:touch; }
+    .pond { height:190px; }
+    .dex-grid, #dex-grid { grid-template-columns:repeat(3,1fr) !important; }
+    .shop-grid, #shop-grid { grid-template-columns:repeat(2,1fr) !important; }
+    .gear-row { flex-wrap:wrap; }
+    .gear-row button { min-height:38px; }
+    #fish-cast { min-height:50px; font-size:16px; }
+    #fish-share button, #fish-auto { min-height:44px; }
+    .app-tile { min-height:84px; }
+    #emoji-panel { width:min(340px,94vw) !important; }
+    .toolbar button { padding:6px 5px; }
+    #sidebar { width:min(300px,84vw); }
+    #apps-panel { bottom:calc(70px + env(safe-area-inset-bottom)); max-height:76dvh; overflow-y:auto; }
+    #rail { padding-bottom:calc(5px + env(safe-area-inset-bottom)); }
+  }
+  @media (max-width:380px) {
+    .dex-grid, #dex-grid { grid-template-columns:repeat(3,1fr) !important; }
+    .catch-card .c-fish { width:140px; }
+    header h1 { font-size:16px; }
+  }
 </style>
 </head>
 <body>
@@ -4297,7 +4342,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=168").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=169").then((r) => r.update()).catch(() => {});
 </script>
 
 
