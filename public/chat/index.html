@@ -4146,7 +4146,7 @@
     const wx = fishWeatherInfo;
     const wxText = wx ? "今日天气 " + wx.w + (wx.night ? " · 夜钓时段，稀有鱼更活跃" : wx.dawnDusk ? " · 晨昏窗口，鱼口正好" : "")
       + (wx.w === "小雨" ? "，雨天鱼口大开" : wx.w === "大风" ? "，大风天鱼口差" : "")
-      + (wx.king ? " · 👑 鱼王时段进行中，稀有鱼大幅活跃！" : " · 今日鱼王时段 " + wx.kingHour + ":00–" + (wx.kingHour + 1) + ":00") : "";
+      + (wx.king ? " · 👑 鱼王时段进行中，稀有鱼大幅活跃！" :  · 鱼王时段每小时10分钟（9:00–19:00），本小时 " + String(wx.kingStart).padStart(2, "0") + "–" + String(wx.kingStart + 10).padStart(2, "0") + " 分") : "";
     const QT = [[5,20],[15,50],[30,120]];
     const q = fishQuest || { count: 0, claimed: 0 };
     const qNext = QT[q.claimed];
@@ -4449,7 +4449,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=180").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=181").then((r) => r.update()).catch(() => {});
 </script>
 
 
