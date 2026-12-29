@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.174";
+const VERSION = "2026-12-29.175";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -54,7 +54,7 @@ export class ChatRoom {
     this.sql.exec("CREATE TABLE IF NOT EXISTS polls (id INTEGER PRIMARY KEY AUTOINCREMENT, creator TEXT NOT NULL, question TEXT NOT NULL, options TEXT NOT NULL, created INTEGER NOT NULL, ends INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS poll_votes (poll_id INTEGER NOT NULL, client_id TEXT NOT NULL, choice INTEGER NOT NULL, PRIMARY KEY (poll_id, client_id))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS fishers (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, last_cast INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0)");
-    for (const col of ["rod INTEGER DEFAULT 1", "bait INTEGER DEFAULT 0", "spot INTEGER DEFAULT 0", "combo INTEGER DEFAULT 0"]) {
+    for (const col of ["rod INTEGER DEFAULT 1", "bait INTEGER DEFAULT 0", "spot INTEGER DEFAULT 0", "combo INTEGER DEFAULT 0", "quest_day TEXT", "quest_count INTEGER DEFAULT 0", "quest_claimed INTEGER DEFAULT 0"]) {
       try { this.sql.exec("ALTER TABLE fishers ADD COLUMN " + col); } catch (e) {}
     }
     this.sql.exec("CREATE TABLE IF NOT EXISTS fish_catches (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, name TEXT NOT NULL, fish TEXT NOT NULL, rarity INTEGER NOT NULL, weight REAL NOT NULL, ts INTEGER NOT NULL)");
@@ -630,6 +630,10 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         "INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, ?, ?, ?) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, last_cast = excluded.last_cast, total = excluded.total, best = excluded.best",
         att.clientId, att.name, now, total, best);
       this.sql.exec("UPDATE fishers SET combo = ? WHERE client_id = ?", combo, att.clientId);
+      const qday = new Date(now + 8*3600e3).toISOString().slice(0,10);
+      const qr = this.sql.exec("SELECT quest_day, quest_count FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      if (!qr || qr.quest_day !== qday) this.sql.exec("UPDATE fishers SET quest_day = ?, quest_count = 1, quest_claimed = 0 WHERE client_id = ?", qday, att.clientId);
+      else this.sql.exec("UPDATE fishers SET quest_count = quest_count + 1 WHERE client_id = ?", att.clientId);
       this.sql.exec("INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts) VALUES (?, ?, ?, ?, ?, ?)",
         att.clientId, att.name, fish, tier.rarity, weight, now);
       const prow = this.pointsRow(att.clientId);
@@ -656,7 +660,25 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         for (const r of this.sql.exec("SELECT fish, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY fish", att.clientId).toArray()) species[r.fish] = r.n;
       }
       const gearRow = att.clientId ? this.sql.exec("SELECT total, rod, bait, spot, combo FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
-      ws.send(JSON.stringify({ type: "fish_board", top, recent, me: me || null, collection, species, gear: gearRow || null, weather: fishWeather() }));
+      const qday2 = new Date(Date.now() + 8*3600e3).toISOString().slice(0,10);
+      const qrow = att.clientId ? this.sql.exec("SELECT quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
+      const quest = qrow && qrow.quest_day === qday2 ? { count: qrow.quest_count || 0, claimed: qrow.quest_claimed || 0 } : { count: 0, claimed: 0 };
+      ws.send(JSON.stringify({ type: "fish_board", top, recent, me: me || null, collection, species, gear: gearRow || null, weather: fishWeather(), quest }));
+      return;
+    }
+    if (msg.type === "fish_quest_claim") {
+      const TIERS = [[5,20],[15,50],[30,120]];
+      const qday = new Date(Date.now() + 8*3600e3).toISOString().slice(0,10);
+      const qr = att.clientId ? this.sql.exec("SELECT quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
+      const count = qr && qr.quest_day === qday ? (qr.quest_count||0) : 0;
+      const claimed = qr && qr.quest_day === qday ? (qr.quest_claimed||0) : 0;
+      const idx = TIERS.findIndex((t,i)=> i===claimed && count>=t[0]);
+      if (idx < 0) { ws.send(JSON.stringify({type:"fish_quest", ok:false, quest:{count,claimed}})); return; }
+      const reward = TIERS[idx][1];
+      this.sql.exec("UPDATE fishers SET quest_claimed = ? WHERE client_id = ?", claimed+1, att.clientId);
+      const prow = this.pointsRow(att.clientId); const points = (prow?prow.points:0)+reward;
+      this.sql.exec("INSERT INTO points (client_id, name, points, streak, last_day) VALUES (?, ?, ?, 0, NULL) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, points = excluded.points", att.clientId, att.name, points);
+      ws.send(JSON.stringify({type:"fish_quest", ok:true, reward, points, quest:{count, claimed:claimed+1}}));
       return;
     }
     if (msg.type === "shop_state" || msg.type === "shop_buy" || msg.type === "shop_equip") {

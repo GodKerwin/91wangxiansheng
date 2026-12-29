@@ -3706,7 +3706,11 @@
         onFishResult(m);
       } else if (m.type === "fish_gear") {
         fishGear = m.gear; fishWeatherInfo = m.weather; renderGear();
+      } else if (m.type === "fish_quest") {
+        fishQuest = m.quest; renderGear();
+        if (m.ok) addSys("每日钓鱼任务完成，+" + m.reward + " 积分（共 " + m.points + "）");
       } else if (m.type === "fish_board") {
+        fishQuest = m.quest || fishQuest;
         if (m.gear) { fishGear = m.gear; fishWeatherInfo = m.weather; renderGear(); }
         renderFishBoard(m);
       } else if (m.type === "shop_state") {
@@ -4130,7 +4134,7 @@
   const SPOTS = ["村口池塘", "江边深潭", "月光海湾"];
   const BAITS = ["面团饵", "蚯蚓饵", "秘制虾饵"];
   const ROD_COST = [0, 80, 180, 360, 620];
-  let fishGear = null, fishWeatherInfo = null;
+  let fishGear = null, fishWeatherInfo = null, fishQuest = null;
   function renderGear() {
     const box = $("fish-gear");
     if (!fishGear) { box.innerHTML = ""; return; }
@@ -4138,7 +4142,13 @@
     const wx = fishWeatherInfo;
     const wxText = wx ? "今日天气 " + wx.w + (wx.night ? " · 夜钓时段，稀有鱼更活跃" : wx.dawnDusk ? " · 晨昏窗口，鱼口正好" : "")
       + (wx.w === "小雨" ? "，雨天鱼口大开" : wx.w === "大风" ? "，大风天鱼口差" : "") : "";
-    box.innerHTML =
+    const QT = [[5,20],[15,50],[30,120]];
+    const q = fishQuest || { count: 0, claimed: 0 };
+    const qNext = QT[q.claimed];
+    const qHtml = '<div class="gear-row"><span class="gear-label">今日任务</span><span style="font-size:13px">已钓 ' + q.count + ' 条'
+      + (qNext ? ' · 下一档 ' + qNext[0] + ' 条得 ' + qNext[1] + ' 分' : ' · 全部完成')
+      + '</span>' + (qNext && q.count >= qNext[0] ? '<button type="button" class="gear-chip on" id="quest-claim">领取 ' + qNext[1] + ' 分</button>' : '') + '</div>';
+    box.innerHTML = qHtml +
       '<div id="fish-weather">' + wxText + (g.combo ? " · 完美连击 ×" + g.combo : "") + '</div>'
       + '<div class="gear-row"><span class="gear-label">钓点</span>' + SPOTS.map((n, i) =>
           '<button type="button" class="gear-chip' + (g.spot === i ? " on" : "") + '" data-spot="' + i + '">' + n
@@ -4154,6 +4164,8 @@
       if (bait === 0) { fishGear.bait = 0; renderGear(); return; }
       send({ type: "fish_gear", action: "buy_bait", bait });
     });
+    const qc = $("quest-claim");
+    if (qc) qc.onclick = () => send({ type: "fish_quest_claim" });
     const up = $("rod-up");
     if (up) up.onclick = () => send({ type: "fish_gear", action: "buy_rod" });
   }
@@ -4413,7 +4425,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=174").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=175").then((r) => r.update()).catch(() => {});
 </script>
 
 
