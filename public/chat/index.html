@@ -1407,6 +1407,24 @@
   #fish-cast.reel { background:linear-gradient(135deg,#e85d75,#f0a81c); animation:reelPulse .45s ease-in-out infinite alternate; }
   @keyframes reelPulse { from { transform:scale(1); } to { transform:scale(1.035); } }
   .catch-card .c-quality { font-size:12px; font-weight:800; opacity:.92; margin-top:2px; }
+
+  /* v159 面板实底 + 去小字 */
+  #apps-panel, #fish-modal, #shop-modal, #poll-modal, #board-modal { background:#ffffff; }
+  html[data-theme="night"] #apps-panel, html[data-theme="night"] #fish-modal,
+  html[data-theme="night"] #shop-modal, html[data-theme="night"] #poll-modal,
+  html[data-theme="night"] #board-modal { background:#16233a; }
+  html[data-theme="cyber"] #apps-panel, html[data-theme="cyber"] #fish-modal,
+  html[data-theme="cyber"] #shop-modal, html[data-theme="cyber"] #poll-modal,
+  html[data-theme="cyber"] #board-modal { background:#0d1220; }
+  html[data-theme="paper"] #apps-panel, html[data-theme="paper"] #fish-modal,
+  html[data-theme="paper"] #shop-modal, html[data-theme="paper"] #poll-modal,
+  html[data-theme="paper"] #board-modal { background:#fffdf8; }
+  #apps-mask { background:rgba(10,25,45,.45); }
+  .app-tile .a-desc { display:none; }
+  .app-tile { padding:18px 6px 15px; }
+  .app-tile .a-name { font-size:14.5px; display:block; }
+  #apps-panel .a-sub { display:none; }
+  #apps-panel h3 { margin-bottom:14px; }
 </style>
 </head>
 <body>
