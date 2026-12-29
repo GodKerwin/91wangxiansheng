@@ -1768,7 +1768,7 @@
   .swal2-toast .swal2-icon .swal2-icon-content { font-size:15px !important; }
   .swal2-container { z-index:10000 !important; }
 
-  .fish-auto-row { display:flex; white-space:nowrap; align-items:center; gap:10px; margin-top:12px; font-weight:700; }
+  .fish-auto-row { display:flex; white-space:nowrap; flex-wrap:nowrap; align-items:center; gap:10px; margin-top:12px; font-weight:700; }
   .switch { flex:0 0 56px; width:56px !important; height:32px; border-radius:999px; border:2px solid #d9c491; background:#e8e2d2; position:relative; cursor:pointer; transition:background .25s; padding:0; }
   .switch .switch-knob { position:absolute; top:2px; left:2px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); transition:left .25s; }
   .switch.on { background:linear-gradient(135deg,#37c3a5,#1593d6); border-color:transparent; }
@@ -4524,7 +4524,7 @@
     try { localStorage.setItem("fish-auto", on ? "1" : "0"); } catch (e) {}
     $("fish-auto").classList.toggle("on", fishAuto);
     $("fish-auto").setAttribute("aria-checked", fishAuto ? "true" : "false");
-    $("fish-auto-state").textContent = fishAuto ? "开（关掉窗口也会继续）" : "关";
+    $("fish-auto-state").textContent = fishAuto ? "开 · 关掉窗口也会继续" : "关";
     clearTimeout(fishAutoTimer);
     if (fishAuto) fishAutoLoop();
   }
@@ -4667,7 +4667,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=213").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=214").then((r) => r.update()).catch(() => {});
 </script>
 
 
