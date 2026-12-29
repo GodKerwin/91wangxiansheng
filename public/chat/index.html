@@ -1834,6 +1834,18 @@
   @keyframes bitePop { from{transform:scale(.3) translateY(8px);opacity:0} to{transform:scale(1) translateY(0);opacity:1} }
   .dex-cell img { width:96px; height:72px; }
 </style>
+<style>
+  #rod-svg { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; overflow:visible; }
+  #rod-body { transition:stroke .3s; filter:drop-shadow(0 1px 2px rgba(0,20,50,.45)); }
+  .pond[data-rod="1"] #rod-body{stroke:#8a5a2b} .pond[data-rod="2"] #rod-body{stroke:#5b8a72}
+  .pond[data-rod="3"] #rod-body{stroke:#3f5a6b} .pond[data-rod="4"] #rod-body{stroke:#2e4a63}
+  .pond[data-rod="5"] #rod-body{stroke:#1f3a5f} .pond[data-rod="6"] #rod-body{stroke:#312e81}
+  .pond[data-rod="7"] #rod-body{stroke:#6d28d9} .pond[data-rod="8"] #rod-body{stroke:#d97706}
+  .pond.casting #rod-svg { animation:rodSway 3.2s ease-in-out infinite; transform-origin:8% 88%; }
+  @keyframes rodSway { 0%,100%{transform:rotate(0)} 50%{transform:rotate(-.7deg)} }
+  .pond.biting #rod-svg { animation:rodBend .32s ease-in-out infinite; }
+  @keyframes rodBend { 0%,100%{transform:rotate(1.6deg)} 50%{transform:rotate(.4deg)} }
+</style>
 </head>
 <body>
 <div id="layout">
@@ -2070,6 +2082,11 @@
         <div class="hills"></div>
         <div class="swim s1"><svg viewBox="0 0 64 40"><path d="M4 20c8-11 20-16 32-16 9 0 16 5 20 16-4 11-11 16-20 16C24 36 12 31 4 20Z" fill="rgba(20,70,110,.55)"/><path d="M52 20l10-9v18L52 20Z" fill="rgba(20,70,110,.55)"/><circle cx="17" cy="17" r="3" fill="#fff"/></svg></div><div class="swim s2"><svg viewBox="0 0 64 40"><path d="M4 20c8-11 20-16 32-16 9 0 16 5 20 16-4 11-11 16-20 16C24 36 12 31 4 20Z" fill="rgba(20,70,110,.55)"/><path d="M52 20l10-9v18L52 20Z" fill="rgba(20,70,110,.55)"/><circle cx="17" cy="17" r="3" fill="#fff"/></svg></div>
         <div class="dock"></div><div class="rod"></div><div class="line"></div>
+        <svg id="rod-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path id="rod-line" d="M42 30 Q54 44 61 63" fill="none" stroke="rgba(255,255,255,.75)" stroke-width=".45"/>
+          <path id="rod-body" d="M8 88 Q26 52 42 30" fill="none" stroke="#8a5a2b" stroke-width="1.6" stroke-linecap="round"/>
+          <circle id="rod-reel" cx="13" cy="80" r="2.6" fill="#334155" stroke="#cbd5e1" stroke-width=".5"/>
+        </svg>
         <div class="ripple"></div><div class="ripple r2"></div>
         <div class="bobber"></div><div class="bite-mark">!</div>
         <div class="catch-card" id="catch-card"></div>
@@ -4359,6 +4376,7 @@
     const qHtml = '<div class="gear-row"><span class="gear-label">今日任务</span><span style="font-size:13px">今日已钓 ' + q.count + ' 条'
       + (qNext ? ' · 下一档 ' + qNext[0] + ' 条得 ' + qNext[1] + ' 分' : ' · 全部完成')
       + '</span>' + (qNext && q.count >= qNext[0] ? '<button type="button" class="gear-chip on" id="quest-claim">领取 ' + qNext[1] + ' 分</button>' : '') + '</div>';
+    document.querySelector(".pond").dataset.rod = g.rod || 1;
     box.innerHTML = qHtml +
       '<div id="fish-weather">' + wxText + (g.combo ? " · 完美连击 ×" + g.combo : "") + '</div>'
       + '<div class="gear-row"><span class="gear-label">钓点</span>' + SPOTS.map((n, i) =>
@@ -4757,7 +4775,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=243").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=244").then((r) => r.update()).catch(() => {});
 </script>
 
 
