@@ -4530,7 +4530,7 @@
     const items = window.__fishRecent || [];
     const html = items.length ? '<div style="text-align:left;font-size:14px">' + items.map((r) =>
       '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1px solid rgba(120,140,170,.2)"><span>'
-      + esc(r.name) + ' · <span class="rarity-' + r.rarity + '">【' + RARITY_LABELS[r.rarity] + '】' + esc(r.fish) + (r.n > 1 ? ' ×' + r.n : '')
+      + String(r.name).replace(/[<>&"]/g, (c) => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c])) + ' · <span class="rarity-' + r.rarity + '">【' + RARITY_LABELS[r.rarity] + '】' + String(r.fish).replace(/[<>&"]/g, (c) => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c])) + (r.n > 1 ? ' ×' + r.n : '')
       + '</span></span><span>' + r.weight + ' 斤</span></div>').join("") + '</div>' : "暂无渔获";
     Swal.fire({ title: "最近上鱼", html, confirmButtonText: "关闭" });
   };
@@ -4739,7 +4739,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=241").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=242").then((r) => r.update()).catch(() => {});
 </script>
 
 
