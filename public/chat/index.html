@@ -1123,7 +1123,7 @@
     background:#16233a; color:var(--ink); }
 
   /* v154 投票/签到/积分榜 */
-  .poll-card { max-width:min(440px,92%); margin:10px auto; background:var(--card); color:var(--ink);
+  .poll-card { width:min(440px,92%); box-sizing:border-box; margin:10px auto; background:var(--card); color:var(--ink);
     border:1px solid var(--line); border-radius:18px; padding:16px 18px; box-shadow:0 8px 28px rgba(20,60,110,.10); }
   .poll-head { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); margin-bottom:6px; }
   .poll-head .poll-tag { background:var(--blue); color:#fff; border-radius:999px; padding:2px 9px; font-weight:700; }
@@ -4708,7 +4708,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=234").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=235").then((r) => r.update()).catch(() => {});
 </script>
 
 
