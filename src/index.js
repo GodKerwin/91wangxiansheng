@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.220";
+const VERSION = "2026-12-29.221";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -671,7 +671,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "fish_board") {
-      const top = this.sql.exec("SELECT name, total, best FROM fishers ORDER BY total DESC LIMIT 10").toArray();
+      const top = this.sql.exec("SELECT name, COUNT(*) AS total, MAX(rarity) AS best FROM fish_catches GROUP BY client_id ORDER BY total DESC LIMIT 10").toArray();
       const weekAgo = Date.now() - 7 * 86400e3;
       const boards = {
         total: top.map((r) => ({ name: r.name, v: r.total + " 条" })),
