@@ -4766,7 +4766,7 @@
     const sc = document.createElement("script");
     sc.src = "/chat/art-data.js";
     sc.onload = () => {
-      if (!window.CHAT_ART) return;
+      if (!window.CHAT_ART) return; if (CHAT_ART.rod) $("rod-img").src = CHAT_ART.rod;
       const st = document.createElement("style");
       st.id = "pond-art-style";
       st.textContent = ".pond{background:url(" + window.CHAT_ART.pond + ") center/cover no-repeat}"
@@ -4803,7 +4803,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=248").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=249").then((r) => r.update()).catch(() => {});
 </script>
 
 
