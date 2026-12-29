@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.226";
+const VERSION = "2026-12-29.227";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -734,6 +734,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const collection = att.clientId
         ? this.sql.exec("SELECT rarity, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY rarity", att.clientId).toArray() : [];
       const species = {};
+      const globalSpecies = {};
+      for (const r of this.sql.exec("SELECT fish, COUNT(*) AS n FROM fish_catches GROUP BY fish").toArray()) globalSpecies[r.fish] = r.n;
       if (att.clientId) {
         for (const r of this.sql.exec("SELECT fish, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY fish", att.clientId).toArray()) species[r.fish] = r.n;
       }
@@ -745,7 +747,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const todayCount = att.clientId ? this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ? AND ts >= ?", att.clientId, dayStart2).toArray()[0].n : 0;
       const quest = { count: todayCount, claimed: qrow && qrow.quest_day === qday2 ? (qrow.quest_claimed || 0) : 0 };
       const prowB = att.clientId ? this.pointsRow(att.clientId) : null;
-      ws.send(JSON.stringify({ type: "fish_board", top, recent, me: me || null, collection, species, gear: gearRow || null, weather: fishWeather(), quest, points: prowB ? prowB.points : 0, boards }));
+      ws.send(JSON.stringify({ type: "fish_board", top, recent, me: me || null, collection, species, globalSpecies, gear: gearRow || null, weather: fishWeather(), quest, points: prowB ? prowB.points : 0, boards }));
       return;
     }
     if (msg.type === "fish_trait") {
