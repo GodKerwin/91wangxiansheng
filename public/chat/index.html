@@ -1191,6 +1191,11 @@
     font-weight:800; font-size:17px; text-shadow:0 2px 10px rgba(0,50,100,.55); padding:0 12px; }
   .fish-meta { font-size:13px; color:var(--muted); line-height:1.7; }
   .fish-recent { margin-top:12px; font-size:13px; }
+  #fish-ticker { display:flex; align-items:center; gap:8px; height:34px; margin:0 0 10px; padding:0 14px; border-radius:999px; background:rgba(255,255,255,.65); border:1px solid var(--line); font-size:13.5px; cursor:pointer; overflow:hidden; white-space:nowrap; }
+  #fish-ticker .tk-label { font-weight:700; color:#0e7490; flex:none; }
+  #fish-ticker .tk-item { overflow:hidden; text-overflow:ellipsis; transition:opacity .35s, transform .35s; }
+  #fish-ticker .tk-item.out { opacity:0; transform:translateY(-8px); }
+  #fish-ticker .tk-more { margin-left:auto; color:var(--muted); flex:none; }
   .fish-recent > div, .fish-recent .board-row { padding:6px 2px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:10px; }
   .fish-recent > div:last-child, .fish-recent .board-row:last-child { border-bottom:0; }
   .fish-recent .board-list { display:block; padding:0; border-bottom:0; }
@@ -2035,6 +2040,7 @@
     <p id="fish-meta">30 秒一竿，稀有鱼全房播报，卖鱼得积分</p>
   </div>
   <div class="fs-body">
+    <div id="fish-ticker" title="点看最近上鱼列表"></div>
     <div class="fs-tabs">
       <button type="button" class="on" data-fish-tab="pond">钓鱼</button>
       <button type="button" data-fish-tab="dex">图鉴</button>
@@ -4489,21 +4495,29 @@
     box.append(tabs, listBox);
     drawBoard(window.__fishBoardKey || "total");
     tabs.addEventListener("click", (e) => { if (e.target.dataset.board) window.__fishBoardKey = e.target.dataset.board; });
-    const head2 = document.createElement("div");
-    head2.innerHTML = "<b>最近上鱼</b><span></span>";
-    box.append(head2);
-    for (const r of m.recent) {
-      const row = document.createElement("div");
-      const left = document.createElement("span");
-      left.textContent = r.name + " · ";
-      const f = document.createElement("span");
-      f.className = "rarity-" + r.rarity;
-      f.textContent = "【" + RARITY_LABELS[r.rarity] + "】" + r.fish + (r.n > 1 ? " ×" + r.n : "");
-      left.append(f);
-      const right = document.createElement("span");
-      right.textContent = r.weight + " 斤";
-      row.append(left, right);
-      box.append(row);
+    const tk = $("fish-ticker");
+    const items = m.recent || [];
+    window.__fishRecent = items;
+    clearInterval(window.__fishTkTimer);
+    if (items.length) {
+      let ti = 0;
+      const drawTk = () => {
+        const r = items[ti % items.length];
+        tk.innerHTML = "";
+        const lab = document.createElement("span"); lab.className = "tk-label"; lab.textContent = "最近上鱼";
+        const it = document.createElement("span"); it.className = "tk-item";
+        it.textContent = r.name + " · 【" + RARITY_LABELS[r.rarity] + "】" + r.fish + (r.n > 1 ? " ×" + r.n : "") + " · " + r.weight + " 斤";
+        const more = document.createElement("span"); more.className = "tk-more"; more.textContent = "列表 ›";
+        tk.append(lab, it, more);
+      };
+      drawTk();
+      window.__fishTkTimer = setInterval(() => {
+        const it = tk.querySelector(".tk-item");
+        if (it) it.classList.add("out");
+        setTimeout(() => { ti++; drawTk(); }, 360);
+      }, 3500);
+    } else {
+      tk.innerHTML = '<span class="tk-label">最近上鱼</span><span class="tk-item">暂无渔获，来抛第一竿</span>';
     }
   }
   document.querySelectorAll("[data-fish-tab]").forEach((b) => {
@@ -4512,6 +4526,14 @@
       for (const t of ["pond", "dex", "rank"]) $("fish-pane-" + t).hidden = t !== b.dataset.fishTab;
     };
   });
+  $("fish-ticker").onclick = () => {
+    const items = window.__fishRecent || [];
+    const html = items.length ? '<div style="text-align:left;font-size:14px">' + items.map((r) =>
+      '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1px solid rgba(120,140,170,.2)"><span>'
+      + esc(r.name) + ' · <span class="rarity-' + r.rarity + '">【' + RARITY_LABELS[r.rarity] + '】' + esc(r.fish) + (r.n > 1 ? ' ×' + r.n : '')
+      + '</span></span><span>' + r.weight + ' 斤</span></div>').join("") + '</div>' : "暂无渔获";
+    Swal.fire({ title: "最近上鱼", html, confirmButtonText: "关闭" });
+  };
   const closeFish = () => { $("fish-modal").classList.remove("open"); $("fish-mask").classList.remove("open"); };
   $("rail-fish").onclick = () => {
     $("fish-modal").classList.add("open"); $("fish-mask").classList.add("open");
@@ -4717,7 +4739,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=240").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=241").then((r) => r.update()).catch(() => {});
 </script>
 
 
