@@ -1165,6 +1165,53 @@
     background:#e85d75; display:none; }
   #rail-checkin { position:relative; }
   #rail-checkin.todo .dot { display:block; }
+
+  /* v155 钓鱼 + 积分商城 */
+  #fish-mask, #shop-mask { display:none; position:fixed; inset:0; background:rgba(10,25,45,.45); z-index:84; }
+  #fish-mask.open, #shop-mask.open { display:block; }
+  #fish-modal, #shop-modal { display:none; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+    z-index:85; width:min(440px,92vw); max-height:88dvh; overflow-y:auto; background:#fff; color:var(--ink);
+    border-radius:20px; padding:22px; box-shadow:0 24px 60px rgba(10,40,80,.28); }
+  #fish-modal.open, #shop-modal.open { display:block; }
+  html[data-theme="night"] #fish-modal, html[data-theme="night"] #shop-modal { background:#16233a; }
+  html[data-theme="cyber"] #fish-modal, html[data-theme="cyber"] #shop-modal { background:#0d1220; }
+  #fish-modal h3, #shop-modal h3 { margin:0 0 6px; font-size:17px; }
+  .pond { position:relative; height:150px; border-radius:16px; overflow:hidden; margin:12px 0;
+    background:linear-gradient(180deg,#aee3ff 0%,#5db9ec 45%,#1e7fc4 100%); }
+  .pond .wave { position:absolute; left:-10%; width:120%; height:26px; border-radius:50%;
+    background:rgba(255,255,255,.35); animation:pondWave 3.2s ease-in-out infinite alternate; }
+  .pond .wave.w1 { top:38px; } .pond .wave.w2 { top:78px; animation-delay:-1.4s; opacity:.6; }
+  @keyframes pondWave { from { transform:translateX(-2%) translateY(0); } to { transform:translateX(2%) translateY(5px); } }
+  .pond .bobber { position:absolute; left:50%; top:44px; width:16px; height:16px; margin-left:-8px;
+    border-radius:50%; background:linear-gradient(180deg,#fff 50%,#e85d75 50%);
+    box-shadow:0 3px 8px rgba(0,60,110,.35); animation:bob 1.6s ease-in-out infinite; }
+  .pond.casting .bobber { animation:bob .45s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(6px); } }
+  .pond .fish-result { position:absolute; inset:auto 0 10px; text-align:center; color:#fff;
+    font-weight:800; font-size:17px; text-shadow:0 2px 10px rgba(0,50,100,.55); padding:0 12px; }
+  .fish-meta { font-size:13px; color:var(--muted); line-height:1.7; }
+  .fish-recent { margin-top:12px; font-size:13px; }
+  .fish-recent div { padding:6px 2px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:10px; }
+  .fish-recent div:last-child { border-bottom:0; }
+  .rarity-0 { color:var(--muted); } .rarity-1 { color:#12b76a; font-weight:700; }
+  .rarity-2 { color:#1e9be0; font-weight:800; } .rarity-3 { color:#8b5cf6; font-weight:800; }
+  .rarity-4 { color:#e8930c; font-weight:900; }
+  .shop-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 0; }
+  .shop-item { border:1px solid var(--line); border-radius:14px; padding:12px; text-align:center; }
+  .shop-item .swatch { height:34px; display:grid; place-items:center; font-weight:900; font-size:16px; margin-bottom:6px; }
+  .shop-item .s-name { font-size:13px; font-weight:700; }
+  .shop-item .s-price { font-size:12px; color:var(--muted); margin:3px 0 8px; }
+  .shop-item button { border:0; border-radius:999px; padding:7px 16px; background:var(--blue); color:#fff;
+    cursor:pointer; font-size:13px; font-weight:700; }
+  .shop-item button:disabled { background:rgba(127,160,190,.35); cursor:default; }
+  .shop-item.equipped { border-color:var(--blue); box-shadow:0 0 0 1px var(--blue) inset; }
+  .frame-demo { width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
+    background:var(--blue); color:#fff; font-size:14px; margin:0 auto; }
+  .avatar.frame-gold, .o-avatar.frame-gold, .frame-demo.frame-gold { box-shadow:0 0 0 3px #f6c453, 0 0 12px rgba(246,196,83,.8); }
+  .avatar.frame-neon, .o-avatar.frame-neon, .frame-demo.frame-neon { box-shadow:0 0 0 3px #00e5ff, 0 0 14px rgba(0,229,255,.85); }
+  .avatar.frame-rose, .o-avatar.frame-rose, .frame-demo.frame-rose { box-shadow:0 0 0 3px #f78fb8, 0 0 12px rgba(247,143,184,.85); }
+  .name-rainbow { background:linear-gradient(90deg,#e85d75,#e8930c,#12b76a,#1e9be0,#8b5cf6);
+    -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent; font-weight:900; }
 </style>
 </head>
 <body>
@@ -1177,6 +1224,8 @@
   <button type="button" class="rail-ic" id="rail-poll" title="发起投票"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg></button>
   <button type="button" class="rail-ic" id="rail-checkin" title="每日签到"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg><span class="dot"></span></button>
   <button type="button" class="rail-ic" id="rail-board" title="积分榜"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></button>
+  <button type="button" class="rail-ic" id="rail-fish" title="钓鱼"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/></svg></button>
+  <button type="button" class="rail-ic" id="rail-shop" title="积分商城"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg></button>
   <div class="rail-sp"></div>
   <button type="button" class="rail-ic" id="rail-settings" title="主题与设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </nav>
@@ -1364,6 +1413,32 @@
   <div class="me-actions" style="margin-top:14px">
     <button type="button" class="ghost" id="board-close">关闭</button>
     <button type="button" id="board-checkin">今日签到</button>
+  </div>
+</div>
+<div id="fish-mask"></div>
+<div id="fish-modal">
+  <h3>钓鱼塘</h3>
+  <div class="fish-meta" id="fish-meta">抛竿钓鱼，稀有鱼全房播报，卖鱼得积分。30 秒一竿。</div>
+  <div class="pond" id="pond">
+    <div class="wave w1"></div><div class="wave w2"></div>
+    <div class="bobber"></div>
+    <div class="fish-result" id="fish-result"></div>
+  </div>
+  <div class="me-actions" style="justify-content:center;margin-top:6px">
+    <button type="button" id="fish-cast" style="padding:12px 34px;font-size:15px">抛竿</button>
+  </div>
+  <div class="fish-recent" id="fish-recent"></div>
+  <div class="me-actions"><button type="button" class="ghost" id="fish-close">关闭</button></div>
+</div>
+<div id="shop-mask"></div>
+<div id="shop-modal">
+  <h3>积分商城</h3>
+  <div class="fish-meta" id="shop-points">加载中…</div>
+  <div class="shop-grid" id="shop-grid"></div>
+  <div class="fish-meta">买下即装备，再点已拥有的可重新装备；点「卸下」恢复默认。昵称颜色与头像框全房间可见。</div>
+  <div class="me-actions">
+    <button type="button" class="ghost" id="shop-unequip">卸下全部</button>
+    <button type="button" class="ghost" id="shop-close">关闭</button>
   </div>
 </div>
 <div id="battle-history-mask"></div>
@@ -1611,6 +1686,17 @@
   let selfMemberUntil = 0;
   let selfMemberLevel = 0;
   let onlineMembers = new Map();
+  let cosmeticsMap = {};
+  function applyNameStyle(el, name) {
+    const c = cosmeticsMap[name];
+    if (!c || !c.color) return;
+    if (c.color === "rainbow") el.classList.add("name-rainbow");
+    else { el.style.color = c.color; el.style.fontWeight = "800"; }
+  }
+  function applyFrame(el, name) {
+    const c = cosmeticsMap[name];
+    if (c && c.frame) el.classList.add("frame-" + c.frame);
+  }
   const ICON_RECALL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
   const myPollChoices = new Map();
   function renderPollCard(el, poll) {
@@ -1727,6 +1813,7 @@
     } else {
       avatar.textContent = [...m.name][0] || "?";
     }
+    if (!isSys) applyFrame(avatar, m.name);
     avatar.title = "查看资料卡，双击戳一戳";
     let avatarClickTimer = null;
     avatar.onclick = () => {
@@ -1747,10 +1834,14 @@
       const nm = document.createElement("span");
       nm.className = "m-name-text";
       nm.textContent = m.name;
+      if (!m.member || m.member < 2) applyNameStyle(nm, m.name);
       meta.append(nm);
       meta.insertAdjacentHTML("beforeend", memberBadge(m.member));
     } else {
-      meta.textContent = m.name;
+      const nm = document.createElement("span");
+      nm.textContent = m.name;
+      applyNameStyle(nm, m.name);
+      meta.append(nm);
     }
     const bubble = document.createElement("div");
     bubble.className = "bubble";
@@ -2265,6 +2356,11 @@
       <li>文字对战：100 血 20 怒气，随机技能模板，暴击/斩杀/吸血/护盾/狂怒，怒气满放绝招</li>
       <li>全房间实时观战，观战者点表情助威飘字；参战双方在擂台里有专属对话区；打完擂台自动收起，点标题可展开战报</li>
     </ul>
+    <h4>钓鱼与商城</h4>
+    <ul>
+      <li>左侧鱼图标进钓鱼塘：30 秒一竿，普通到传说五档稀有度，卖鱼得积分，稀有以上全房播报，图鉴记录你的收获</li>
+      <li>左侧商店图标用积分兑换昵称颜色（50 分起，彩虹 300 分）和头像框（100 分），全房间可见，可随时卸下</li>
+    </ul>
     <h4>投票与签到</h4>
     <ul>
       <li>左侧柱状图图标发起投票：填问题和 2-4 个选项，选 1/6/24 小时，全房间点选项投票、实时看票数占比，可改票</li>
@@ -2287,6 +2383,8 @@
       <li>遇到 bug 或想要新功能，点顶部「反馈」告诉房主</li>
     </ul>`;
   const HELP_LOG = `
+    <h4>2026-12-29 · 钓鱼与积分商城</h4>
+    <ul><li>钓鱼塘上线：五档稀有度、图鉴、卖鱼得积分；积分可兑换昵称颜色与头像框</li></ul>
     <h4>2026-12-29 · 投票与签到</h4>
     <ul><li>发起投票全房间实时计票；每日签到攒积分，积分榜看排名</li></ul>
     <h4>2026-12-29 · 会员徽章</h4>
@@ -3093,6 +3191,12 @@
             : "还没点过歌";
           if (m.firstSeen) $("pc-songs").textContent += " · 首次发言 " + new Date(m.firstSeen).toLocaleDateString("zh-CN");
         }
+      } else if (m.type === "fish_result") {
+        onFishResult(m);
+      } else if (m.type === "fish_board") {
+        renderFishBoard(m);
+      } else if (m.type === "shop_state") {
+        renderShop(m);
       } else if (m.type === "poll_update") {
         document.querySelectorAll('.poll-card[data-poll-id="' + m.pollId + '"]').forEach((el) => {
           if (el._poll) { el._poll.counts = m.counts; el._poll.total = m.total; renderPollCard(el, el._poll); }
@@ -3167,6 +3271,7 @@
           });
           syncMeChip();
         }
+        cosmeticsMap = m.cosmetics || {};
         onlineNames = m.names;
         onlineMembers = Array.isArray(m.members)
           ? new Map(m.members.map((n) => [n, 1]))
@@ -3186,11 +3291,13 @@
           const av = document.createElement("div");
           av.className = "o-avatar";
           paintAvatar(av, n);
+          applyFrame(av, n);
           const nm = document.createElement("div");
           nm.className = "o-name" + (lv ? " lv" + lv : "");
           const nameText = document.createElement("span");
           nameText.className = "o-name-text";
           nameText.textContent = n;
+          if (!lv || lv < 2) applyNameStyle(nameText, n);
           nm.append(nameText);
           if (lv) nm.insertAdjacentHTML("beforeend", memberBadge(lv));
           if (m.sigs && m.sigs[n]) {
@@ -3423,6 +3530,125 @@
   $("board-close").onclick = closeBoard;
   $("board-mask").onclick = closeBoard;
   $("board-checkin").onclick = () => send({ type: "checkin" });
+  // 钓鱼 + 积分商城
+  const RARITY_LABELS = ["普通", "优良", "稀有", "史诗", "传说"];
+  let fishCooldownUntil = 0, fishTimer = null;
+  function syncFishBtn() {
+    const left = Math.ceil((fishCooldownUntil - Date.now()) / 1000);
+    const btn = $("fish-cast");
+    if (left > 0) { btn.disabled = true; btn.textContent = left + " 秒后再抛"; }
+    else { btn.disabled = false; btn.textContent = "抛竿"; clearInterval(fishTimer); }
+  }
+  function onFishResult(m) {
+    $("pond").classList.remove("casting");
+    if (m.cooldown && !m.fish) {
+      fishCooldownUntil = Date.now() + m.cooldown * 1000;
+      $("fish-result").textContent = "鱼还没上钩，再等 " + m.cooldown + " 秒";
+    } else if (m.fish) {
+      fishCooldownUntil = Date.now() + 30000;
+      $("fish-result").innerHTML = "";
+      const span = document.createElement("span");
+      span.textContent = "钓到了【" + m.label + "】" + m.fish + " " + m.weight + " 斤 · +" + m.pts + " 积分";
+      $("fish-result").append(span);
+      $("fish-meta").textContent = "共钓 " + m.total + " 条 · 当前 " + m.points + " 积分。稀有以上全房播报。";
+      send({ type: "fish_board" });
+    }
+    clearInterval(fishTimer);
+    fishTimer = setInterval(syncFishBtn, 500);
+    syncFishBtn();
+  }
+  function renderFishBoard(m) {
+    const box = $("fish-recent");
+    box.innerHTML = "";
+    const head = document.createElement("div");
+    head.innerHTML = "<b>最近上鱼</b><span>" + (m.me ? "我共钓 " + m.me.total + " 条" : "还没钓过") + "</span>";
+    box.append(head);
+    for (const r of m.recent) {
+      const row = document.createElement("div");
+      const left = document.createElement("span");
+      left.textContent = r.name + " · ";
+      const f = document.createElement("span");
+      f.className = "rarity-" + r.rarity;
+      f.textContent = "【" + RARITY_LABELS[r.rarity] + "】" + r.fish;
+      left.append(f);
+      const right = document.createElement("span");
+      right.textContent = r.weight + " 斤";
+      row.append(left, right);
+      box.append(row);
+    }
+    if (m.collection && m.collection.length) {
+      const coll = document.createElement("div");
+      coll.innerHTML = "<b>我的图鉴</b><span>" + m.collection.map((c) => RARITY_LABELS[c.rarity] + "×" + c.n).join(" · ") + "</span>";
+      box.append(coll);
+    }
+  }
+  const closeFish = () => { $("fish-modal").classList.remove("open"); $("fish-mask").classList.remove("open"); };
+  $("rail-fish").onclick = () => {
+    $("fish-modal").classList.add("open"); $("fish-mask").classList.add("open");
+    send({ type: "fish_board" });
+  };
+  $("fish-close").onclick = closeFish;
+  $("fish-mask").onclick = closeFish;
+  $("fish-cast").onclick = () => {
+    $("pond").classList.add("casting");
+    $("fish-result").textContent = "等待上钩…";
+    setTimeout(() => send({ type: "fish_cast" }), 900);
+  };
+  const SHOP_ITEMS = [
+    { id: "color_rose", name: "樱花粉昵称", price: 50, kind: "color", value: "#e85d9e" },
+    { id: "color_ocean", name: "海洋蓝昵称", price: 50, kind: "color", value: "#1e9be0" },
+    { id: "color_mint", name: "薄荷绿昵称", price: 50, kind: "color", value: "#12b76a" },
+    { id: "color_grape", name: "葡萄紫昵称", price: 50, kind: "color", value: "#8b5cf6" },
+    { id: "color_amber", name: "琥珀金昵称", price: 50, kind: "color", value: "#e8930c" },
+    { id: "color_rainbow", name: "彩虹昵称", price: 300, kind: "color", value: "rainbow" },
+    { id: "frame_gold", name: "金色头像框", price: 100, kind: "frame", value: "gold" },
+    { id: "frame_neon", name: "霓虹头像框", price: 100, kind: "frame", value: "neon" },
+    { id: "frame_rose", name: "樱花头像框", price: 100, kind: "frame", value: "rose" },
+  ];
+  function renderShop(m) {
+    $("shop-points").textContent = "我的积分：" + m.points + "（签到、钓鱼都能攒）";
+    const grid = $("shop-grid");
+    grid.innerHTML = "";
+    for (const item of SHOP_ITEMS) {
+      const owned = m.owned.includes(item.id);
+      const equipped = item.kind === "color" ? m.color === item.value : m.frame === item.value;
+      const card = document.createElement("div");
+      card.className = "shop-item" + (equipped ? " equipped" : "");
+      const sw = document.createElement("div");
+      sw.className = "swatch";
+      if (item.kind === "color") {
+        const t = document.createElement("span");
+        t.textContent = myName();
+        if (item.value === "rainbow") t.className = "name-rainbow"; else t.style.color = item.value;
+        sw.append(t);
+      } else {
+        const d = document.createElement("div");
+        d.className = "frame-demo frame-" + item.value;
+        d.textContent = [...myName()][0] || "?";
+        sw.append(d);
+      }
+      const nm = document.createElement("div"); nm.className = "s-name"; nm.textContent = item.name;
+      const pr = document.createElement("div"); pr.className = "s-price";
+      pr.textContent = owned ? (equipped ? "使用中" : "已拥有") : item.price + " 积分";
+      const btn = document.createElement("button"); btn.type = "button";
+      btn.textContent = equipped ? "使用中" : owned ? "装备" : "兑换";
+      btn.disabled = equipped || (!owned && m.points < item.price);
+      btn.onclick = () => send({ type: "shop_buy", item: item.id });
+      card.append(sw, nm, pr, btn);
+      grid.append(card);
+    }
+  }
+  const closeShop = () => { $("shop-modal").classList.remove("open"); $("shop-mask").classList.remove("open"); };
+  $("rail-shop").onclick = () => {
+    $("shop-modal").classList.add("open"); $("shop-mask").classList.add("open");
+    send({ type: "shop_state" });
+  };
+  $("shop-close").onclick = closeShop;
+  $("shop-mask").onclick = closeShop;
+  $("shop-unequip").onclick = () => {
+    send({ type: "shop_equip", kind: "color", value: null });
+    send({ type: "shop_equip", kind: "frame", value: null });
+  };
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=152").then((r) => r.update()).catch(() => {});
 </script>
 

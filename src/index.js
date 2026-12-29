@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.154";
+const VERSION = "2026-12-29.155";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -53,6 +53,9 @@ export class ChatRoom {
     this.sql.exec("CREATE TABLE IF NOT EXISTS points (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, points INTEGER NOT NULL DEFAULT 0, streak INTEGER NOT NULL DEFAULT 0, last_day TEXT)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS polls (id INTEGER PRIMARY KEY AUTOINCREMENT, creator TEXT NOT NULL, question TEXT NOT NULL, options TEXT NOT NULL, created INTEGER NOT NULL, ends INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS poll_votes (poll_id INTEGER NOT NULL, client_id TEXT NOT NULL, choice INTEGER NOT NULL, PRIMARY KEY (poll_id, client_id))");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS fishers (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, last_cast INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS fish_catches (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, name TEXT NOT NULL, fish TEXT NOT NULL, rarity INTEGER NOT NULL, weight REAL NOT NULL, ts INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS cosmetics (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT, frame TEXT, owned TEXT NOT NULL DEFAULT '[]')");
     this.sql.exec("CREATE TABLE IF NOT EXISTS member_orders (token TEXT PRIMARY KEY, client_id TEXT NOT NULL, name TEXT NOT NULL, channel TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, claimed INTEGER NOT NULL DEFAULT 0)");
     const cols = this.sql.exec("PRAGMA table_info(messages)").toArray().map((r) => r.name);
     if (!cols.includes("kind")) this.sql.exec("ALTER TABLE messages ADD COLUMN kind TEXT DEFAULT 'text'");
@@ -420,7 +423,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const lv = this.memberLevel(a.clientId);
       if (lv) members[a.name] = Math.max(members[a.name] || 0, lv);
     }
-    this.broadcast({ type: "presence", version: VERSION, count: names.length, names, sigs, avatars, members });
+    const cosmetics = {};
+    for (const r of this.sql.exec("SELECT name, color, frame FROM cosmetics WHERE color IS NOT NULL OR frame IS NOT NULL").toArray()) {
+      cosmetics[r.name] = { color: r.color, frame: r.frame };
+    }
+    this.broadcast({ type: "presence", version: VERSION, count: names.length, names, sigs, avatars, members, cosmetics });
   }
 
   strike(ws, att, reason) {
@@ -516,6 +523,105 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
 
+
+
+    if (msg.type === "fish_cast") {
+      if (!att.clientId) return;
+      const now = Date.now();
+      const f = this.sql.exec("SELECT last_cast, total, best FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      const wait = f ? 30000 - (now - f.last_cast) : 0;
+      if (wait > 0) {
+        ws.send(JSON.stringify({ type: "fish_result", cooldown: Math.ceil(wait / 1000) }));
+        return;
+      }
+      const FISH = [
+        { rarity: 0, label: "普通", pts: 2, names: ["小鲫鱼", "小鲤鱼", "泥鳅", "小虾米", "河蚌"] },
+        { rarity: 1, label: "优良", pts: 5, names: ["鲈鱼", "草鱼", "黑鱼", "鲶鱼", "黄鳝"] },
+        { rarity: 2, label: "稀有", pts: 12, names: ["锦鲤", "银龙鱼", "娃娃鱼", "金钱龟"] },
+        { rarity: 3, label: "史诗", pts: 30, names: ["长江白鲟", "中华鲟", "金龙鱼"] },
+        { rarity: 4, label: "传说", pts: 100, names: ["龙王的胡须", "千年锦鲤王", "任意门漂流瓶"] },
+      ];
+      const roll = Math.random() * 100;
+      const tier = roll < 52 ? FISH[0] : roll < 78 ? FISH[1] : roll < 91 ? FISH[2] : roll < 98 ? FISH[3] : FISH[4];
+      const fish = tier.names[Math.floor(Math.random() * tier.names.length)];
+      const weight = Math.round((0.1 + Math.random() * (tier.rarity + 1) * 1.8) * 10) / 10;
+      const total = (f ? f.total : 0) + 1;
+      const best = Math.max(f ? f.best : 0, tier.rarity);
+      this.sql.exec(
+        "INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, ?, ?, ?) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, last_cast = excluded.last_cast, total = excluded.total, best = excluded.best",
+        att.clientId, att.name, now, total, best);
+      this.sql.exec("INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts) VALUES (?, ?, ?, ?, ?, ?)",
+        att.clientId, att.name, fish, tier.rarity, weight, now);
+      const prow = this.pointsRow(att.clientId);
+      const points = (prow ? prow.points : 0) + tier.pts;
+      this.sql.exec(
+        "INSERT INTO points (client_id, name, points, streak, last_day) VALUES (?, ?, ?, 0, NULL) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, points = excluded.points",
+        att.clientId, att.name, points);
+      ws.send(JSON.stringify({ type: "fish_result", fish, rarity: tier.rarity, label: tier.label,
+        weight, pts: tier.pts, points, total, cooldown: 30 }));
+      if (tier.rarity >= 2) {
+        this.sysMessage(att.name + " 钓到了【" + tier.label + "】" + fish + "（" + weight + " 斤），+" + tier.pts + " 积分", "poke");
+      }
+      return;
+    }
+    if (msg.type === "fish_board") {
+      const top = this.sql.exec("SELECT name, total, best FROM fishers ORDER BY total DESC LIMIT 10").toArray();
+      const recent = this.sql.exec("SELECT name, fish, rarity, weight, ts FROM fish_catches ORDER BY id DESC LIMIT 8").toArray();
+      const me = att.clientId
+        ? this.sql.exec("SELECT total, best, last_cast FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
+      const collection = att.clientId
+        ? this.sql.exec("SELECT rarity, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY rarity", att.clientId).toArray() : [];
+      ws.send(JSON.stringify({ type: "fish_board", top, recent, me: me || null, collection }));
+      return;
+    }
+    if (msg.type === "shop_state" || msg.type === "shop_buy" || msg.type === "shop_equip") {
+      const ITEMS = {
+        color_rose: { kind: "color", value: "#e85d9e", price: 50 },
+        color_ocean: { kind: "color", value: "#1e9be0", price: 50 },
+        color_mint: { kind: "color", value: "#12b76a", price: 50 },
+        color_grape: { kind: "color", value: "#8b5cf6", price: 50 },
+        color_amber: { kind: "color", value: "#e8930c", price: 50 },
+        color_rainbow: { kind: "color", value: "rainbow", price: 300 },
+        frame_gold: { kind: "frame", value: "gold", price: 100 },
+        frame_neon: { kind: "frame", value: "neon", price: 100 },
+        frame_rose: { kind: "frame", value: "rose", price: 100 },
+      };
+      if (!att.clientId) return;
+      let row = this.sql.exec("SELECT color, frame, owned FROM cosmetics WHERE client_id = ?", att.clientId).toArray()[0];
+      if (!row) {
+        this.sql.exec("INSERT INTO cosmetics (client_id, name) VALUES (?, ?)", att.clientId, att.name);
+        row = { color: null, frame: null, owned: "[]" };
+      }
+      const owned = JSON.parse(row.owned || "[]");
+      const prow = this.pointsRow(att.clientId);
+      let points = prow ? prow.points : 0;
+      if (msg.type === "shop_buy") {
+        const item = ITEMS[msg.item];
+        if (!item) return;
+        if (!owned.includes(msg.item)) {
+          if (points < item.price) {
+            ws.send(JSON.stringify({ type: "error", text: "积分不够，还差 " + (item.price - points) + " 分（签到和钓鱼都能攒）" }));
+            return;
+          }
+          points -= item.price;
+          owned.push(msg.item);
+          this.sql.exec("UPDATE points SET points = ? WHERE client_id = ?", points, att.clientId);
+        }
+        if (item.kind === "color") row.color = item.value; else row.frame = item.value;
+        this.sql.exec("UPDATE cosmetics SET name = ?, color = ?, frame = ?, owned = ? WHERE client_id = ?",
+          att.name, row.color, row.frame, JSON.stringify(owned), att.clientId);
+        this.broadcastPresence();
+      }
+      if (msg.type === "shop_equip") {
+        if (msg.kind === "color" && (msg.value === null || owned.some((id) => ITEMS[id] && ITEMS[id].kind === "color" && ITEMS[id].value === msg.value))) row.color = msg.value;
+        if (msg.kind === "frame" && (msg.value === null || owned.some((id) => ITEMS[id] && ITEMS[id].kind === "frame" && ITEMS[id].value === msg.value))) row.frame = msg.value;
+        this.sql.exec("UPDATE cosmetics SET name = ?, color = ?, frame = ? WHERE client_id = ?",
+          att.name, row.color, row.frame, att.clientId);
+        this.broadcastPresence();
+      }
+      ws.send(JSON.stringify({ type: "shop_state", points, owned, color: row.color, frame: row.frame }));
+      return;
+    }
 
     if (msg.type === "checkin") {
       if (!att.clientId) { ws.send(JSON.stringify({ type: "error", text: "还没连上，稍后再试" })); return; }

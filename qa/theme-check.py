@@ -39,8 +39,9 @@ for idname in sorted(white_ids - {"member-qr"}):  # 二维码必须白底
 # 4. 弹窗默认隐藏
 for name in ["theme-pop", "me-editor", "fb-modal", "member-modal", "help-modal",
              "invite-modal", "battle-history", "emoji-panel",
-             "member-mask", "me-mask", "fb-mask", "profile-mask", "img-confirm-mask"]:
-    rules = re.findall(r"#" + re.escape(name) + r"\s*\{([^}]*)\}", style)
+             "member-mask", "me-mask", "fb-mask", "profile-mask", "img-confirm-mask",
+             "poll-modal", "board-modal", "fish-modal", "shop-modal"]:
+    rules = [m.group(2) for m in re.finditer(r"([^{}]+)\{([^}]*)\}", style) if re.search(r"#" + re.escape(name) + r"\b", m.group(1)) and "data-theme" not in m.group(1)]
     if not rules:
         errors.append(f"#{name} 无基础样式规则")
     elif not any("display:none" in r.replace(" ", "") or "opacity:0" in r.replace(" ", "")
