@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.253";
+const VERSION = "2026-12-29.254";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -365,7 +365,8 @@ export class ChatRoom {
     const [client, server] = Object.values(pair);
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ name: "", sentAt: [], imgAt: [] });
-    server.send(JSON.stringify({ type: "history", version: VERSION, announcement: this.announcement(), music: this.music(), battle: this.battle(), messages: this.history() }));
+    try { server.send(JSON.stringify({ type: "history", version: VERSION, announcement: this.announcement(), music: this.music(), battle: this.battle(), messages: this.history() })); }
+    catch (e) { try { server.send(JSON.stringify({ type: "history", version: VERSION, announcement: null, music: null, battle: null, messages: [], error: String(e && e.message || e) })); } catch {} }
     this.broadcastPresence();
     return new Response(null, { status: 101, webSocket: client });
   }
