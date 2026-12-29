@@ -4299,7 +4299,7 @@
     box.querySelectorAll("[data-trait]").forEach((b) => b.onclick = async () => {
       const ownedT = (fishGear.rod_trait || "").split(",").filter(Boolean);
       if (ownedT.includes(b.dataset.trait)) { toast("这个竿型已经装上了，效果叠加生效中"); return; }
-      const cost = [0, 200, 400][ownedT.length] || 400;
+      const cost = [0, 200, 400][Math.min(ownedT.length, 2)];
       if (cost > 0) {
         if ((fishGear.points || 0) < cost) { toast("积分不足：加装需 " + cost + " 分，当前余额 " + (fishGear.points || 0) + " 分，还差 " + (cost - (fishGear.points || 0)) + " 分", "err"); return; }
         if (!await uiConfirm("加装" + b.textContent.split(" · ")[0] + "将扣除 " + cost + " 分（余额 " + fishGear.points + " → " + (fishGear.points - cost) + "），与已有竿型叠加生效", "确认加装")) return;
@@ -4368,15 +4368,34 @@
     const head = document.createElement("div");
     head.innerHTML = "<b>钓鱼排行</b><span>" + (m.me ? "我共钓 " + m.me.total + " 条" : "还没钓过") + "</span>";
     box.append(head);
-    (m.top || []).forEach((r, i) => {
-      const row = document.createElement("div");
-      const left = document.createElement("span");
-      left.textContent = (i + 1) + ". " + r.name;
-      const right = document.createElement("span");
-      right.innerHTML = r.total + " 条 · 最高 <span class=\"rarity-" + r.best + "\">" + RARITY_LABELS[r.best] + "</span>";
-      row.append(left, right);
-      box.append(row);
-    });
+    const BOARDS = [["total","总条数"],["legend","传说数"],["trait","词条鱼"],["heavy","最重单鱼"],["week","本周活跃"],["score","渔获价值"]];
+    const tabs = document.createElement("div");
+    tabs.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;padding:8px 0";
+    const listBox = document.createElement("div");
+    const drawBoard = (key) => {
+      tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.board === key));
+      listBox.innerHTML = "";
+      const rows = (m.boards && m.boards[key]) || [];
+      if (!rows.length) { const d = document.createElement("div"); d.textContent = "暂无数据"; listBox.append(d); return; }
+      rows.forEach((r, i) => {
+        const row = document.createElement("div");
+        const left = document.createElement("span");
+        left.textContent = ["🥇","🥈","🥉"][i] ? ["🥇","🥈","🥉"][i] + " " + r.name : (i + 1) + ". " + r.name;
+        const right = document.createElement("span");
+        right.textContent = r.v;
+        row.append(left, right);
+        listBox.append(row);
+      });
+    };
+    for (const [key, label] of BOARDS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "gear-chip"; b.dataset.board = key; b.textContent = label;
+      b.onclick = () => drawBoard(key);
+      tabs.append(b);
+    }
+    box.append(tabs, listBox);
+    drawBoard(window.__fishBoardKey || "total");
+    tabs.addEventListener("click", (e) => { if (e.target.dataset.board) window.__fishBoardKey = e.target.dataset.board; });
     const head2 = document.createElement("div");
     head2.innerHTML = "<b>最近上鱼</b><span></span>";
     box.append(head2);
@@ -4594,7 +4613,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=209").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=210").then((r) => r.update()).catch(() => {});
 </script>
 
 

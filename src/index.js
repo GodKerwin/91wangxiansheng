@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.209";
+const VERSION = "2026-12-29.210";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -669,6 +669,15 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
     if (msg.type === "fish_board") {
       const top = this.sql.exec("SELECT name, total, best FROM fishers ORDER BY total DESC LIMIT 10").toArray();
+      const weekAgo = Date.now() - 7 * 86400e3;
+      const boards = {
+        total: top.map((r) => ({ name: r.name, v: r.total + " 条" })),
+        legend: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE rarity = 4 GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.n + " 条传说" })),
+        trait: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE fish LIKE '异色%' OR fish LIKE '发光%' OR fish LIKE '棱彩%' OR fish LIKE '闪光%' GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.n + " 条词条鱼" })),
+        heavy: this.sql.exec("SELECT name, fish, MAX(weight) AS w FROM fish_catches GROUP BY client_id ORDER BY w DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.fish + " " + r.w + " 斤" })),
+        week: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE ts > ? GROUP BY client_id ORDER BY n DESC LIMIT 10", weekAgo).toArray().map((r) => ({ name: r.name, v: "本周 " + r.n + " 条" })),
+        score: this.sql.exec("SELECT name, SUM(CASE rarity WHEN 0 THEN 2 WHEN 1 THEN 5 WHEN 2 THEN 12 WHEN 3 THEN 30 ELSE 100 END) AS n FROM fish_catches GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: "渔获价值 " + r.n + " 分" })),
+      };
       const recent = this.sql.exec("SELECT name, fish, rarity, weight, ts FROM fish_catches ORDER BY id DESC LIMIT 8").toArray();
       const me = att.clientId
         ? this.sql.exec("SELECT total, best, last_cast FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
@@ -683,7 +692,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const qrow = att.clientId ? this.sql.exec("SELECT quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
       const quest = qrow && qrow.quest_day === qday2 ? { count: qrow.quest_count || 0, claimed: qrow.quest_claimed || 0 } : { count: 0, claimed: 0 };
       const prowB = att.clientId ? this.pointsRow(att.clientId) : null;
-      ws.send(JSON.stringify({ type: "fish_board", top, recent, me: me || null, collection, species, gear: gearRow || null, weather: fishWeather(), quest, points: prowB ? prowB.points : 0 }));
+      ws.send(JSON.stringify({ type: "fish_board", top, recent, me: me || null, collection, species, gear: gearRow || null, weather: fishWeather(), quest, points: prowB ? prowB.points : 0, boards }));
       return;
     }
     if (msg.type === "fish_trait") {
@@ -692,7 +701,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const cur = this.sql.exec("SELECT rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
       const owned = cur && cur.rod_trait ? cur.rod_trait.split(",").filter(Boolean) : [];
       if (owned.includes(msg.trait)) { const pr0 = this.pointsRow(att.clientId); ws.send(JSON.stringify({ type: "fish_trait", ok: true, trait: msg.trait, traits: owned.join(","), points: pr0 ? pr0.points : 0 })); return; }
-      const cost = [0, 200, 400][owned.length] || 400;
+      const cost = [0, 200, 400][Math.min(owned.length, 2)];
       if (cost > 0) {
         const prow = this.pointsRow(att.clientId);
         if (!prow || prow.points < cost) { ws.send(JSON.stringify({ type: "fish_trait", ok: false, error: "积分不足，改装需 " + cost + " 分" })); return; }
