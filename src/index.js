@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.187";
+const VERSION = "2026-12-29.189";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -554,12 +554,12 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         const BAIT = { 0: 0, 1: 30, 2: 80, 3: 150, 4: 300 };
         const cost = BAIT[msg.bait];
         if (cost === undefined) return;
-        const owned = Math.max(g.bait_owned || 0, g.bait || 0);
-        if (msg.bait > owned) {
+        const ownedMask = (g.bait_owned || 0) | (g.bait ? (1 << g.bait) : 0);
+        if (msg.bait && !(ownedMask & (1 << msg.bait))) {
           if (points < cost) { ws.send(JSON.stringify({ type: "error", text: "积分不够，买鱼饵还差 " + (cost - points) + " 分" })); return; }
           points -= cost;
           this.sql.exec("UPDATE points SET points = ? WHERE client_id = ?", points, att.clientId);
-          this.sql.exec("UPDATE fishers SET bait_owned = ? WHERE client_id = ?", msg.bait, att.clientId);
+          this.sql.exec("UPDATE fishers SET bait_owned = ? WHERE client_id = ?", ownedMask | (1 << msg.bait), att.clientId);
         }
         this.sql.exec("UPDATE fishers SET bait = ? WHERE client_id = ?", msg.bait, att.clientId);
       } else if (msg.action === "set_spot") {

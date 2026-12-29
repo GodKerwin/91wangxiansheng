@@ -1673,6 +1673,38 @@
     .toolbar { display:none !important; }
     .row:active .toolbar, .row:focus-within .toolbar { display:flex !important; }
   }
+
+  /* v188 钓鱼界面美术优化 */
+  #fish-modal { border-radius:22px; box-shadow:0 24px 60px rgba(8,60,100,.35); }
+  .fs-head.fish { background:linear-gradient(135deg,#0b5e8a,#1593d6 55%,#37c3a5); padding:20px 22px 16px; }
+  .fs-head.fish h3 { font-size:22px; letter-spacing:2px; }
+  .fs-tabs { background:rgba(21,147,214,.08); border-radius:14px; padding:4px; gap:4px; }
+  .fs-tabs button { border-radius:11px; font-weight:700; }
+  .fs-tabs button.on { background:linear-gradient(135deg,#1593d6,#37c3a5); color:#fff; box-shadow:0 4px 12px rgba(21,147,214,.35); }
+  .pond { border-radius:18px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.35), 0 10px 24px rgba(11,94,138,.25); }
+  .fish-cast-btn { background:linear-gradient(135deg,#ff9a3d,#ff6b35); font-size:17px; font-weight:800; letter-spacing:3px;
+    border-radius:16px; box-shadow:0 8px 20px rgba(255,107,53,.4); }
+  .fish-cast-btn:disabled { background:linear-gradient(135deg,#9db8c6,#7d9db0); box-shadow:none; }
+  #fish-auto { border-radius:14px; font-weight:700; }
+  #fish-gear { background:linear-gradient(180deg,rgba(21,147,214,.06),rgba(55,195,165,.05));
+    border:1px solid rgba(21,147,214,.18); border-radius:16px; padding:12px; }
+  #fish-weather { font-weight:700; color:#0b5e8a; background:rgba(255,255,255,.65); border-radius:10px; padding:7px 10px; }
+  html[data-theme="night"] #fish-weather, html[data-theme="cyber"] #fish-weather { color:#7fd4ff; background:rgba(255,255,255,.08); }
+  .gear-label { font-weight:800; color:#0b5e8a; min-width:52px; }
+  html[data-theme="night"] .gear-label, html[data-theme="cyber"] .gear-label { color:#7fd4ff; }
+  .gear-chip { border-radius:12px; padding:7px 12px; font-weight:600; background:rgba(255,255,255,.7); }
+  html[data-theme="night"] .gear-chip, html[data-theme="cyber"] .gear-chip { background:rgba(255,255,255,.07); }
+  .gear-chip.on { background:linear-gradient(135deg,#1593d6,#37c3a5); box-shadow:0 4px 10px rgba(21,147,214,.35); }
+  .dex-cell { border-radius:16px; background:linear-gradient(180deg,#f4fbff,#e8f5fc); box-shadow:0 3px 10px rgba(11,94,138,.10); }
+  html[data-theme="night"] .dex-cell, html[data-theme="cyber"] .dex-cell { background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03)); }
+  .dex-cell.r2 { background:linear-gradient(180deg,#eaf7ff,#d6efff); }
+  .dex-cell.r3 { background:linear-gradient(180deg,#f6efff,#eadcff); }
+  .dex-cell.r4 { background:linear-gradient(180deg,#fff6dd,#ffe9ae); box-shadow:0 4px 14px rgba(240,168,28,.35); }
+  html[data-theme="night"] .dex-cell.r2, html[data-theme="cyber"] .dex-cell.r2,
+  html[data-theme="night"] .dex-cell.r3, html[data-theme="cyber"] .dex-cell.r3,
+  html[data-theme="night"] .dex-cell.r4, html[data-theme="cyber"] .dex-cell.r4 { background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04)); }
+  #dex-desc { background:rgba(21,147,214,.07); border-radius:12px; padding:10px 12px; font-size:13px; }
+  .catch-card { border-radius:18px; box-shadow:0 16px 40px rgba(0,0,0,.3); }
 </style>
 </head>
 <body>
@@ -4164,7 +4196,7 @@
           + (i && g.total < [0, 30, 100, 200, 400][i] ? "（" + [0, 30, 100, 200, 400][i] + "条解锁）" : "") + '</button>').join("") + '</div>'
       + '<div class="gear-row"><span class="gear-label">鱼饵</span>' + BAITS.map((n, i) =>
           '<button type="button" class="gear-chip' + (g.bait === i ? " on" : "") + '" data-bait="' + i + '">' + n
-          + (i && i > Math.max(g.bait_owned || 0, g.bait || 0) ? " " + [0, 30, 80, 150, 300][i] + "分" : i ? " 已购" : " 免费") + '</button>').join("") + '</div>'
+          + (i && !(((g.bait_owned || 0) | (g.bait ? (1 << g.bait) : 0)) & (1 << i)) ? " " + [0, 30, 80, 150, 300][i] + "分" : i ? " 已购" : " 免费") + '</button>').join("") + '</div>'
       + '<div class="gear-row"><span class="gear-label">鱼竿</span><button type="button" class="gear-chip" id="rod-up">'
       + (g.rod >= 8 ? ROD_NAMES[8] + " · 已满级" : ROD_NAMES[g.rod] + " → " + ROD_NAMES[g.rod + 1] + " " + ROD_COST[g.rod] + " 分") + '</button></div>'
       + '<div class="gear-row"><span class="gear-label">竿型</span>' + [["lucky","幸运型 · 幸运事件×2"],["combo","连击型 · 连击上限10"],["magnet","磁吸型 · 词条鱼×1.8"]].map(([k,n]) =>
@@ -4459,7 +4491,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=187").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=189").then((r) => r.update()).catch(() => {});
 </script>
 
 
