@@ -4106,7 +4106,7 @@
       sendBtn.disabled = true;
       presence.textContent = "已断开，重连中…";
       retry += 1;
-      setTimeout(connect, Math.min(1000 * retry, 8000));
+      setTimeout(connect, Math.min(1000 * Math.pow(2, retry), 60000) + Math.random() * 3000);
     };
   }
   connect();
@@ -4812,7 +4812,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=254").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=255").then((r) => r.update()).catch(() => {});
 </script>
 
 

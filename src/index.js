@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.254";
+const VERSION = "2026-12-29.255";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -59,6 +59,8 @@ export class ChatRoom {
     }
     this.sql.exec("CREATE TABLE IF NOT EXISTS treasures (client_id TEXT NOT NULL, item TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (client_id, item))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS fish_catches (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, name TEXT NOT NULL, fish TEXT NOT NULL, rarity INTEGER NOT NULL, weight REAL NOT NULL, ts INTEGER NOT NULL)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_fish_client ON fish_catches(client_id)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_fish_ts ON fish_catches(ts)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS cosmetics (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT, frame TEXT, owned TEXT NOT NULL DEFAULT '[]')");
     this.sql.exec("CREATE TABLE IF NOT EXISTS member_orders (token TEXT PRIMARY KEY, client_id TEXT NOT NULL, name TEXT NOT NULL, channel TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, claimed INTEGER NOT NULL DEFAULT 0)");
     const cols = this.sql.exec("PRAGMA table_info(messages)").toArray().map((r) => r.name);
@@ -131,7 +133,7 @@ export class ChatRoom {
       .toArray()
       .reverse();
     const reacts = this.sql
-      .exec("SELECT msg_id, emoji, COUNT(*) AS n FROM reactions GROUP BY msg_id, emoji")
+      .exec("SELECT msg_id, emoji, COUNT(*) AS n FROM reactions WHERE msg_id IN (SELECT id FROM messages ORDER BY id DESC LIMIT 200) GROUP BY msg_id, emoji")
       .toArray();
     const byMsg = {};
     for (const r of reacts) {
@@ -727,10 +729,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "fish_board") {
-      const top = this.sql.exec("SELECT name, COUNT(*) AS total, MAX(rarity) AS best FROM fish_catches GROUP BY client_id ORDER BY total DESC LIMIT 10").toArray();
+      if (this._boardsCache && Date.now() - this._boardsCache.ts < 60000) {
+        const c = this._boardsCache;
+        var top = c.top, boards = c.boards, recent = c.recent;
+      } else {
+      const topQ = this.sql.exec("SELECT name, COUNT(*) AS total, MAX(rarity) AS best FROM fish_catches GROUP BY client_id ORDER BY total DESC LIMIT 10").toArray();
       const weekAgo = Date.now() - 7 * 86400e3;
       const boards = {
-        total: top.map((r) => ({ name: r.name, v: r.total + " 条" })),
+        total: topQ.map((r) => ({ name: r.name, v: r.total + " 条" })),
         legend: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE rarity = 4 GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.n + " 条传说" })),
         trait: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE fish LIKE '异色%' OR fish LIKE '发光%' OR fish LIKE '棱彩%' OR fish LIKE '闪光%' GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.n + " 条词条鱼" })),
         heavy: this.sql.exec("SELECT name, fish, MAX(weight) AS w FROM fish_catches GROUP BY client_id ORDER BY w DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.fish + " " + r.w + " 斤" })),
@@ -738,8 +744,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         score: this.sql.exec("SELECT name, SUM(CASE rarity WHEN 0 THEN 2 WHEN 1 THEN 5 WHEN 2 THEN 12 WHEN 3 THEN 30 ELSE 100 END) AS n FROM fish_catches GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: "渔获价值 " + r.n + " 分" })),
       };
       const recentRaw = this.sql.exec("SELECT name, fish, rarity, weight, ts FROM fish_catches ORDER BY id DESC LIMIT 24").toArray();
-      const recent = [];
-      for (const r of recentRaw) { const last = recent[recent.length-1]; if (last && last.name===r.name && last.fish===r.fish && last.weight===r.weight && Math.abs(last.ts-r.ts)<2000) last.n=(last.n||1)+1; else recent.push({...r, n:1}); if (recent.length>=8) break; }
+      const recentQ = [];
+      for (const r of recentRaw) { const last = recentQ[recentQ.length-1]; if (last && last.name===r.name && last.fish===r.fish && last.weight===r.weight && Math.abs(last.ts-r.ts)<2000) last.n=(last.n||1)+1; else recentQ.push({...r, n:1}); if (recentQ.length>=8) break; }
+      this._boardsCache = { ts: Date.now(), top: topQ, boards, recent: recentQ };
+      var top = topQ, recent = recentQ;
+      }
       const meRow = att.clientId
         ? this.sql.exec("SELECT total, best, last_cast FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
       const meCount = att.clientId ? this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ?", att.clientId).toArray()[0].n : 0;
@@ -747,8 +756,6 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const collection = att.clientId
         ? this.sql.exec("SELECT rarity, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY rarity", att.clientId).toArray() : [];
       const species = {};
-      const globalSpecies = {};
-      for (const r of this.sql.exec("SELECT fish, COUNT(*) AS n FROM fish_catches GROUP BY fish").toArray()) globalSpecies[r.fish] = r.n;
       if (att.clientId) {
         for (const r of this.sql.exec("SELECT fish, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY fish", att.clientId).toArray()) species[r.fish] = r.n;
       }
@@ -761,7 +768,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const quest = { count: todayCount, claimed: qrow && qrow.quest_day === qday2 ? (qrow.quest_claimed || 0) : 0 };
       const prowB = att.clientId ? this.pointsRow(att.clientId) : null;
       const treasures = att.clientId ? this.sql.exec("SELECT item, n FROM treasures WHERE client_id = ?", att.clientId).toArray() : [];
-      ws.send(JSON.stringify({ type: "fish_board", treasures, top, recent, me: me || null, collection, species, globalSpecies, gear: gearRow || null, weather: fishWeather(), quest, points: prowB ? prowB.points : 0, boards }));
+      ws.send(JSON.stringify({ type: "fish_board", treasures, top, recent, me: me || null, collection, species, gear: gearRow || null, weather: fishWeather(), quest, points: prowB ? prowB.points : 0, boards }));
       return;
     }
     if (msg.type === "fish_trait") {
