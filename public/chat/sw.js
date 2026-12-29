@@ -1,4 +1,4 @@
-const CACHE = "chat-cache-v82";
+const CACHE = "chat-cache-v83";
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(clients.claim()); });
 self.addEventListener("fetch", (e) => {
