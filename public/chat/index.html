@@ -307,51 +307,127 @@
   .o-name .member-badge { margin-left: 5px; padding: 0 6px; font-size: 10px; }
   .member-badge.lv2 { background: linear-gradient(135deg, #e8eef6, #93a9c9); color: #2c425f; box-shadow: 0 2px 8px rgba(120,150,190,.45); }
   .member-badge.lv3 { background: linear-gradient(135deg, #7dd7f0, #8b7cf6 55%, #d67cf6); color: #fff; box-shadow: 0 2px 10px rgba(139,124,246,.55); }
-  #member-modal .m-tiers { display: flex; gap: 8px; margin: 16px 0 4px; }
+  #member-modal .m-tiers { display: flex; gap: 10px; margin: 18px 0 2px; }
+  #member-modal .m-tier .t-orig { font-size: 12px; color: var(--muted); text-decoration: line-through; margin-left: 5px; font-weight: 600; }
+  #member-modal .m-tier .t-check {
+    position: absolute; top: 8px; left: 8px; width: 19px; height: 19px; border-radius: 50%; display: none;
+    place-items: center; background: #e8930c; color: #fff; font-size: 11px; font-weight: 900;
+  }
+  #member-modal .m-tier.sel .t-check { display: grid; }
+  #member-modal .m-amount { font-size: 13px; color: var(--muted); }
+  #member-modal .m-amount b { font-size: 27px; color: #e8930c; font-weight: 900; }
+  #member-modal .m-qr-wrap { position: relative; }
+  #member-modal .m-qr-wrap.loading #member-qr { opacity: .25; }
+  #member-modal .m-qr-loading {
+    position: absolute; inset: 0; display: none; place-items: center; font-size: 13.5px; font-weight: 700; color: var(--muted);
+  }
+  #member-modal .m-qr-wrap.loading .m-qr-loading { display: grid; }
+  #member-modal .m-summary {
+    display: flex; align-items: center; gap: 12px; margin: 16px 24px 0; padding: 13px 16px;
+    border-radius: 16px; background: rgba(246,196,83,.13); border: 1px solid rgba(232,147,12,.3); text-align: left;
+  }
+  #member-modal .m-summary .s-plan { font-weight: 800; font-size: 14.5px; }
+  #member-modal .m-summary .s-sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  #member-modal .m-summary .s-total { margin-left: auto; text-align: right; }
+  #member-modal .m-summary .s-total small { color: var(--muted); display: block; font-size: 11.5px; }
+  #member-modal .m-summary .s-total b { font-size: 23px; color: #e8930c; font-weight: 900; }
+  #member-modal .m-actions { margin: 14px 24px 0; }
   #member-modal .m-tier {
-    flex: 1; min-width: 0; padding: 14px 4px 12px; border-radius: 16px; cursor: pointer;
+    flex: 1; min-width: 0; padding: 16px 4px 13px; border-radius: 18px; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease;
     border: 1.5px solid var(--line); background: transparent; color: var(--ink); position: relative;
   }
   #member-modal .m-tier .t-name { font-weight: 800; font-size: 14.5px; }
   #member-modal .m-tier .t-price { font-size: 21px; font-weight: 900; margin: 5px 0 2px; }
   #member-modal .m-tier .t-price small { font-size: 12px; font-weight: 700; }
   #member-modal .m-tier .t-days { font-size: 12px; color: var(--muted); }
-  #member-modal .m-tier.sel { border-color: #e8930c; background: rgba(246,196,83,.14); box-shadow: 0 6px 18px rgba(232,147,12,.25); }
+  #member-modal .m-tier:hover { transform: translateY(-2px); }
+  #member-modal .m-tier.sel { border-color: #e8930c; background: linear-gradient(165deg, rgba(246,196,83,.22), rgba(214,124,246,.12)); box-shadow: 0 10px 24px rgba(232,147,12,.3); }
+  #member-modal .m-tier .member-badge { margin: 7px 0 0; }
+  #member-modal .m-tier .t-per { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
   #member-modal .m-tier .t-tag {
     position: absolute; top: -9px; right: 8px; background: linear-gradient(90deg,#f6c453,#e8930c);
     color: #fff; font-size: 10.5px; font-weight: 800; padding: 1px 8px; border-radius: 999px;
   }
-  #member-mask { position: fixed; inset: 0; z-index: 89; background: rgba(8,40,70,.4); display: none; }
+  #member-mask { position: fixed; inset: 0; z-index: 89; background: rgba(8,40,70,.45); display: none; backdrop-filter: blur(3px); }
   #member-mask.open { display: block; }
   #member-modal {
     display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%);
-    z-index: 90; width: min(380px, 92vw); max-height: 92dvh; overflow-y: auto;
-    background: var(--card, #fff); color: var(--ink); border-radius: 22px; padding: 24px 22px;
-    box-shadow: 0 24px 60px rgba(0,0,0,.3); text-align: center;
+    z-index: 90; width: min(660px, 94vw); max-height: 94dvh; overflow-y: auto;
+    background: var(--card, #fff); color: var(--ink); border-radius: 24px; padding: 0 0 18px; overflow-x: hidden;
+    box-shadow: 0 28px 70px rgba(0,0,0,.35); text-align: center; box-sizing: border-box;
   }
-  #member-modal.open { display: block; }
+  #member-modal.open { display: block; animation: memberPop .25s ease; }
+  @keyframes memberPop { from { opacity: 0; transform: translate(-50%,-48%) scale(.97); } }
   html[data-theme="night"] #member-modal { background: #16233a; }
-  #member-modal .m-crown { font-size: 44px; line-height: 1; }
-  #member-modal h3 { margin: 8px 0 4px; font-size: 20px; }
-  #member-modal .m-price { color: var(--muted); font-size: 13.5px; }
-  #member-modal .m-price b { color: #e8930c; font-size: 22px; }
-  #member-modal .m-price s { opacity: .7; }
-  #member-modal .m-benefits { text-align: left; font-size: 13.5px; line-height: 1.9; margin: 14px 6px; color: var(--ink); }
-  #member-modal .m-tabs { display: flex; gap: 8px; margin: 14px 0; }
-  #member-modal .m-tabs button {
-    flex: 1; padding: 11px; border-radius: 12px; border: 1.5px solid var(--line);
-    background: transparent; color: var(--ink); font-weight: 700; cursor: pointer; font-size: 14.5px;
+  #member-modal .m-head {
+    display: flex; align-items: center; gap: 14px; text-align: left; padding: 20px 24px 18px; color: #fff;
+    background: linear-gradient(120deg, #b97a08, #e8930c 45%, #8b7cf6); position: relative; overflow: hidden;
   }
-  #member-modal .m-tabs button.sel-wechat { border-color: #07c160; background: rgba(7,193,96,.1); color: #07a050; }
-  #member-modal .m-tabs button.sel-alipay { border-color: #1677ff; background: rgba(22,119,255,.1); color: #1677ff; }
-  #member-qr { width: 232px; height: 232px; margin: 4px auto; background: #fff; border-radius: 14px; padding: 10px; box-sizing: content-box; }
-  #member-modal .m-hint { font-size: 13px; color: var(--muted); margin-top: 10px; line-height: 1.7; }
-  #member-modal .m-actions { display: flex; gap: 8px; margin-top: 16px; }
+  #member-modal .m-head::after {
+    content: ""; position: absolute; right: -40px; top: -70px; width: 190px; height: 190px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.35), transparent 65%);
+  }
+  #member-modal .m-head .m-sub { color: rgba(255,255,255,.85); }
+  #member-modal .m-head .m-close-x { background: rgba(255,255,255,.22); color: #fff; position: relative; z-index: 1; }
+  #member-modal .m-section { padding: 0 24px; }
+  #member-modal .m-crown {
+    width: 54px; height: 54px; flex: none; border-radius: 18px; display: grid; place-items: center; color: #fff;
+    background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.45); position: relative; z-index: 1;
+  }
+  #member-modal .m-crown svg { width: 30px; height: 30px; }
+  #member-modal h3 { margin: 0; font-size: 21px; }
+  #member-modal .m-sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  #member-modal .m-close-x {
+    margin-left: auto; flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer;
+    background: rgba(21,147,230,.12); color: var(--muted); font-size: 16px; line-height: 1;
+  }
+  #member-modal .m-body { display: flex; gap: 20px; margin-top: 18px; text-align: left; }
+  #member-modal .m-left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #member-modal .m-benefits { display: flex; flex-direction: column; gap: 10px; margin: 2px 0 16px; }
+  #member-modal .m-benefit { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.45; }
+  #member-modal .m-benefit .b-ic {
+    width: 26px; height: 26px; flex: none; border-radius: 9px; display: grid; place-items: center;
+    background: rgba(246,196,83,.2); font-size: 14px;
+  }
+  #member-modal .m-benefit b { display: block; font-size: 14px; }
+  #member-modal .m-benefit span { color: var(--muted); font-size: 12.5px; }
+  #member-modal .m-tabs { display: flex; gap: 8px; margin-top: auto; }
+  #member-modal .m-tabs button {
+    flex: 1; padding: 12px 6px; border-radius: 13px; border: 1.5px solid var(--line);
+    background: transparent; color: var(--ink); font-weight: 800; cursor: pointer; font-size: 14.5px; white-space: nowrap;
+  }
+  #member-modal .m-tabs button.sel-wechat { border-color: #07c160; background: rgba(7,193,96,.12); color: #07a050; }
+  #member-modal .m-tabs button.sel-alipay { border-color: #1677ff; background: rgba(22,119,255,.12); color: #1677ff; }
+  #member-modal .m-qr-card {
+    flex: none; width: 248px; border: 1.5px solid var(--line); border-radius: 18px; padding: 14px 12px 10px;
+    text-align: center; background: rgba(255,255,255,.5);
+  }
+  html[data-theme="night"] #member-modal .m-qr-card, html[data-theme="cyber"] #member-modal .m-qr-card { background: rgba(255,255,255,.06); }
+  #member-qr { width: 192px; height: 192px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 8px; box-sizing: content-box; display: block; }
+  #member-modal .m-hint { font-size: 13px; color: var(--muted); margin-top: 9px; line-height: 1.55; }
+  #member-modal .m-actions { display: flex; gap: 8px; }
   #member-modal .m-actions button {
-    flex: 1; padding: 12px; border-radius: 12px; border: 0; cursor: pointer; font-weight: 700;
+    flex: 1; padding: 12px; border-radius: 13px; border: 0; cursor: pointer; font-weight: 800;
     background: linear-gradient(90deg, #f6c453, #e8930c); color: #fff; font-size: 14.5px;
   }
   #member-modal .m-actions button.ghost { background: rgba(21,147,230,.12); color: var(--blue-dark); }
+  @media (max-width: 600px) {
+    #member-modal { padding-bottom: 14px; }
+    #member-modal .m-head { padding: 16px 18px 14px; }
+    #member-modal .m-section { padding: 0 16px; }
+    #member-modal .m-summary { margin: 14px 16px 0; }
+    #member-modal .m-actions { margin: 12px 16px 0; }
+    #member-modal .m-body { flex-direction: column; gap: 14px; margin-top: 14px; }
+    #member-modal .m-benefits { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    #member-modal .m-benefit span { display: none; }
+    #member-modal .m-qr-card { width: auto; }
+    #member-qr { width: 172px; height: 172px; }
+    #member-modal .m-tier { padding: 12px 2px 10px; }
+    #member-modal .m-tier .t-name { font-size: 13px; white-space: nowrap; }
+    #member-modal .m-tier .t-price { font-size: 19px; }
+    #member-modal .m-tier .t-per { display: none; }
+    #member-modal .m-benefit { font-size: 12.5px; }
+  }
   #member-success { display: none; padding: 18px 0 6px; }
   #member-success .ok-ic {
     width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center;
@@ -1085,32 +1161,62 @@
 <div id="member-mask"></div>
 <div id="member-modal">
   <div id="member-main">
-    <div class="m-crown">👑</div>
-    <h3>开通会员</h3>
-    <div class="m-tiers">
+    <div class="m-head">
+      <div class="m-crown"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m2 8 4.5 4L12 5l5.5 7L22 8l-1.8 10H3.8L2 8Z"/><path d="M4 20h16v1.6H4z"/></svg></div>
+      <div>
+        <h3>开通会员</h3>
+        <div class="m-sub">专属等级徽章 · 全房间可见</div>
+      </div>
+      <button type="button" class="m-close-x" id="m-close-x" title="关闭">✕</button>
+    </div>
+    <div class="m-section"><div class="m-tiers">
       <button type="button" class="m-tier" data-tier="1">
-        <div class="t-name">🥇 黄金会员</div><div class="t-price"><small>¥</small>128</div><div class="t-days">30 天</div>
+        <span class="t-check">✓</span>
+        <div class="t-name">🥇 黄金会员</div><div class="t-price"><small>¥</small>128<span class="t-orig">¥198</span></div><div class="t-days">30 天</div>
+        <span class="member-badge lv1">👑 黄金</span><div class="t-per">约 ¥4.3/天</div>
       </button>
       <button type="button" class="m-tier" data-tier="2">
         <span class="t-tag">推荐</span>
-        <div class="t-name">🥈 铂金会员</div><div class="t-price"><small>¥</small>328</div><div class="t-days">90 天</div>
+        <span class="t-check">✓</span>
+        <div class="t-name">🥈 铂金会员</div><div class="t-price"><small>¥</small>328<span class="t-orig">¥498</span></div><div class="t-days">90 天</div>
+        <span class="member-badge lv2">👑 铂金</span><div class="t-per">约 ¥3.6/天</div>
       </button>
       <button type="button" class="m-tier" data-tier="3">
-        <div class="t-name">💎 钻石会员</div><div class="t-price"><small>¥</small>648</div><div class="t-days">365 天</div>
+        <span class="t-check">✓</span>
+        <div class="t-name">💎 钻石会员</div><div class="t-price"><small>¥</small>648<span class="t-orig">¥998</span></div><div class="t-days">365 天</div>
+        <span class="member-badge lv3">👑 钻石</span><div class="t-per">约 ¥1.8/天</div>
       </button>
+    </div></div>
+    <div class="m-section"><div class="m-body">
+      <div class="m-left">
+        <div class="m-benefits">
+          <div class="m-benefit"><div class="b-ic">👑</div><div><b>专属等级徽章</b><span>名字旁常驻显示，等级越高越醒目</span></div></div>
+          <div class="m-benefit"><div class="b-ic">✨</div><div><b>在线列表与资料卡标识</b><span>会员身份一眼可见</span></div></div>
+          <div class="m-benefit"><div class="b-ic">🎉</div><div><b>开通全房播报</b><span>系统消息通知全房间</span></div></div>
+          <div class="m-benefit"><div class="b-ic">🔄</div><div><b>续费叠加时长</b><span>低档续费不降级，时长累加</span></div></div>
+        </div>
+        <div class="m-tabs">
+          <button type="button" id="m-tab-wechat">💚 微信支付</button>
+          <button type="button" id="m-tab-alipay">💙 支付宝</button>
+        </div>
+      </div>
+      <div class="m-qr-card">
+        <div class="m-amount">应付金额 <b id="m-amount">¥328</b></div>
+        <div class="m-qr-wrap" id="m-qr-wrap">
+          <canvas id="member-qr" width="232" height="232"></canvas>
+          <div class="m-qr-loading">二维码生成中…</div>
+        </div>
+        <div class="m-hint" id="m-hint">请用微信扫一扫扫描二维码</div>
+        <div class="m-hint" id="m-status">二维码生成中…</div>
+      </div>
+    </div></div>
+    <div class="m-summary">
+      <div>
+        <div class="s-plan" id="m-sum-plan">铂金会员 · 90 天</div>
+        <div class="s-sub" id="m-sum-sub">微信支付</div>
+      </div>
+      <div class="s-total"><small>应付</small><b id="m-sum-total">¥328</b></div>
     </div>
-    <div class="m-benefits">
-      👑 名字旁专属等级徽章，全房间可见<br>
-      ✨ 在线列表与资料卡会员标识<br>
-      🎉 开通时系统播报，排面拉满
-    </div>
-    <div class="m-tabs">
-      <button type="button" id="m-tab-wechat">微信支付</button>
-      <button type="button" id="m-tab-alipay">支付宝</button>
-    </div>
-    <canvas id="member-qr" width="232" height="232"></canvas>
-    <div class="m-hint" id="m-hint">请用微信扫一扫扫描二维码</div>
-    <div class="m-hint" id="m-status">二维码生成中…</div>
     <div class="m-actions">
       <button type="button" class="ghost" id="m-close">关闭</button>
     </div>
@@ -2303,6 +2409,15 @@
   // ---- 会员：扫码开通 ----
   let memberChannel = "wechat";
   let memberTier = 2;
+  const MEMBER_TIER_META = { 1: ["黄金会员", 128, 30], 2: ["铂金会员", 328, 90], 3: ["钻石会员", 648, 365] };
+  let memberCountdown = null;
+  function syncMemberSummary() {
+    const [name, price, days] = MEMBER_TIER_META[memberTier];
+    $("m-amount").textContent = "¥" + price;
+    $("m-sum-plan").textContent = name + " · " + days + " 天";
+    $("m-sum-sub").textContent = memberChannel === "wechat" ? "微信支付" : "支付宝";
+    $("m-sum-total").textContent = "¥" + price;
+  }
   let pendingMemberToken = null;
   let pendingMemberUrl = null;
   let memberQrLoading = null;
@@ -2338,6 +2453,8 @@
     }
   }
   function requestMemberOrder() {
+    syncMemberSummary();
+    $("m-qr-wrap").classList.add("loading");
     $("m-status").textContent = "二维码生成中…";
     send({ type: "member_order", channel: memberChannel, tier: memberTier });
   }
@@ -2350,6 +2467,7 @@
     setMemberChannel(memberChannel);
   }
   function closeMember() {
+    clearInterval(memberCountdown);
     $("member-mask").classList.remove("open");
     $("member-modal").classList.remove("open");
     pendingMemberToken = null;
@@ -2370,6 +2488,7 @@
   $("m-tab-wechat").onclick = () => setMemberChannel("wechat");
   $("m-tab-alipay").onclick = () => setMemberChannel("alipay");
   $("m-close").onclick = closeMember;
+  $("m-close-x").onclick = closeMember;
   $("member-mask").onclick = closeMember;
   $("m-done").onclick = closeMember;
   function onMemberOrder(m) {
@@ -2378,15 +2497,30 @@
       "?token=" + encodeURIComponent(m.token);
     selfMemberUntil = m.memberUntil || selfMemberUntil;
     selfMemberLevel = m.member || selfMemberLevel;
-    const remain = Math.max(0, Math.round((m.expires - Date.now()) / 60000));
-    $("m-status").textContent = (selfMemberUntil > Date.now()
+    const prefix = selfMemberUntil > Date.now()
       ? "你已是" + (MEMBER_NAMES[selfMemberLevel] || "") + "会员（至 " + new Date(selfMemberUntil).toLocaleDateString("zh-CN") + "）· "
-      : "") + "二维码 " + remain + " 分钟内有效";
-    loadQrLib().then(() => drawMemberQr(pendingMemberUrl)).catch(() => {
+      : "";
+    clearInterval(memberCountdown);
+    const tick = () => {
+      const left = m.expires - Date.now();
+      if (left <= 0) {
+        clearInterval(memberCountdown);
+        if ($("member-modal").classList.contains("open") && pendingMemberToken === m.token) requestMemberOrder();
+        return;
+      }
+      const mm = String(Math.floor(left / 60000)).padStart(2, "0");
+      const ss = String(Math.floor(left % 60000 / 1000)).padStart(2, "0");
+      $("m-status").textContent = prefix + "二维码 " + mm + ":" + ss + " 内有效";
+    };
+    tick();
+    memberCountdown = setInterval(tick, 1000);
+    loadQrLib().then(() => { drawMemberQr(pendingMemberUrl); $("m-qr-wrap").classList.remove("loading"); }).catch(() => {
+      $("m-qr-wrap").classList.remove("loading");
       $("m-status").textContent = "二维码加载失败，关闭后重新打开试试";
     });
   }
   function onMemberGranted(m) {
+    clearInterval(memberCountdown);
     if (m.name === myName()) { selfMemberUntil = m.until || selfMemberUntil; selfMemberLevel = m.level || selfMemberLevel; }
     const mine = (pendingMemberToken && m.token === pendingMemberToken) || m.name === myName();
     if (mine && $("member-modal").classList.contains("open")) {
