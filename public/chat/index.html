@@ -1690,7 +1690,7 @@
     border:1px solid rgba(21,147,214,.18); border-radius:16px; padding:12px; }
   #fish-weather { font-weight:700; color:#0b5e8a; background:rgba(255,255,255,.65); border-radius:10px; padding:7px 10px; }
   html[data-theme="night"] #fish-weather, html[data-theme="cyber"] #fish-weather { color:#7fd4ff; background:rgba(255,255,255,.08); }
-  .gear-label { font-weight:800; color:#0b5e8a; min-width:52px; }
+  .gear-label { font-weight:800; color:#0b5e8a; width:64px; min-width:64px; white-space:nowrap; }
   html[data-theme="night"] .gear-label, html[data-theme="cyber"] .gear-label { color:#7fd4ff; }
   .gear-chip { border-radius:12px; padding:7px 12px; font-weight:600; background:rgba(255,255,255,.7); }
   html[data-theme="night"] .gear-chip, html[data-theme="cyber"] .gear-chip { background:rgba(255,255,255,.07); }
@@ -4491,7 +4491,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=190").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=191").then((r) => r.update()).catch(() => {});
 </script>
 
 
