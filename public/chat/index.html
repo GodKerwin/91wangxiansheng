@@ -1775,6 +1775,17 @@
   .switch.on { background:linear-gradient(135deg,#37c3a5,#1593d6); border-color:transparent; }
   .switch.on .switch-knob { left:20px; }
 
+
+  .dex-cell.r0 { border-color:#c9d4dc; background:linear-gradient(180deg,#f7fafc,#eef3f6); }
+  .dex-cell.r1 { border-color:#22c07a; background:linear-gradient(180deg,#eafff3,#d2f5e0); }
+  .dex-cell.r2 { border-color:#1c9be0; background:linear-gradient(180deg,#e3f4ff,#bfe6ff); box-shadow:0 3px 12px rgba(28,155,224,.25); }
+  .dex-cell.r3 { border-color:#8b4cf0; background:linear-gradient(180deg,#f3eaff,#ddc8ff); box-shadow:0 3px 14px rgba(139,76,240,.35); }
+  .dex-cell.r4 { border-color:#f59e0b; border-width:3px; background:linear-gradient(180deg,#fff3cf,#ffd97a); box-shadow:0 4px 18px rgba(245,158,11,.5); }
+  .dex-cell.r1 .d-count { color:#128a55; font-weight:700; }
+  .dex-cell.r2 .d-count { color:#0b76b8; font-weight:700; }
+  .dex-cell.r3 .d-count { color:#6d28d9; font-weight:700; }
+  .dex-cell.r4 .d-count { color:#b45309; font-weight:800; }
+  .dex-cell.r4 .d-name { color:#92400e; }
   #dex-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 10px; }
   .dex-cell .d-traits { display:flex; gap:3px; justify-content:center; margin-top:4px; flex-wrap:wrap; }
   .d-trait { font-size:10px; padding:1px 6px; border-radius:999px; border:1px solid var(--tc,#999); color:var(--muted); opacity:.55; }
@@ -4697,7 +4708,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=230").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=231").then((r) => r.update()).catch(() => {});
 </script>
 
 
