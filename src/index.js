@@ -1,4 +1,5 @@
-const VERSION = "2026-12-29.137";
+const VERSION = "2026-12-29.138";
+const MEMBER_DAYS = 30;
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -44,6 +45,8 @@ export class ChatRoom {
     this.sql.exec("CREATE TABLE IF NOT EXISTS battle_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS music_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS announcement (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, ts INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS members (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, channel TEXT, since INTEGER NOT NULL, until INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS member_orders (token TEXT PRIMARY KEY, client_id TEXT NOT NULL, name TEXT NOT NULL, channel TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, claimed INTEGER NOT NULL DEFAULT 0)");
     const cols = this.sql.exec("PRAGMA table_info(messages)").toArray().map((r) => r.name);
     if (!cols.includes("kind")) this.sql.exec("ALTER TABLE messages ADD COLUMN kind TEXT DEFAULT 'text'");
     if (!cols.includes("image_id")) this.sql.exec("ALTER TABLE messages ADD COLUMN image_id INTEGER");
@@ -52,14 +55,22 @@ export class ChatRoom {
     if (!cols.includes("recalled")) this.sql.exec("ALTER TABLE messages ADD COLUMN recalled INTEGER DEFAULT 0");
     if (!cols.includes("recalled_image_id")) this.sql.exec("ALTER TABLE messages ADD COLUMN recalled_image_id INTEGER");
     if (!cols.includes("deleted_by")) this.sql.exec("ALTER TABLE messages ADD COLUMN deleted_by TEXT");
+    if (!cols.includes("member")) this.sql.exec("ALTER TABLE messages ADD COLUMN member INTEGER DEFAULT 0");
   }
+
+  memberUntil(clientId) {
+    if (!clientId) return 0;
+    const row = this.sql.exec("SELECT until FROM members WHERE client_id = ?", clientId).toArray()[0];
+    return row && row.until > Date.now() ? row.until : 0;
+  }
+  isMember(clientId) { return this.memberUntil(clientId) > 0; }
 
   history(limit = 40, beforeId = 0) {
     const rows = this.sql
       .exec(
         beforeId
-          ? "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by FROM messages WHERE id < ? ORDER BY id DESC LIMIT ?"
-          : "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by FROM messages ORDER BY id DESC LIMIT ?",
+          ? "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by, member FROM messages WHERE id < ? ORDER BY id DESC LIMIT ?"
+          : "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by, member FROM messages ORDER BY id DESC LIMIT ?",
         ...(beforeId ? [beforeId, limit] : [limit])
       )
       .toArray()
@@ -80,6 +91,7 @@ export class ChatRoom {
       imageId: r.image_id || null,
       reply: r.reply_name ? { name: r.reply_name, text: r.reply_text } : null,
       reactions: byMsg[r.id] || {},
+      member: !!r.member,
     }));
   }
 
@@ -276,6 +288,9 @@ export class ChatRoom {
       const after = this.sql.exec("SELECT COUNT(*) AS n FROM messages").one().n;
       return Response.json({ ok: true, removed: before - after });
     }
+    if (url.pathname.endsWith("/member/claim") && request.method === "GET") {
+      return this.memberClaim(url);
+    }
     const imgMatch = url.pathname.match(/\/img\/(\d+)$/);
     if (imgMatch && request.method === "GET") {
       const rows = this.sql.exec("SELECT mime, data FROM images WHERE id = ?", Number(imgMatch[1])).toArray();
@@ -297,6 +312,39 @@ export class ChatRoom {
     server.send(JSON.stringify({ type: "history", version: VERSION, announcement: this.announcement(), music: this.music(), battle: this.battle(), messages: this.history() }));
     this.broadcastPresence();
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  memberClaim(url) {
+    const token = clean(url.searchParams.get("token"), 80);
+    const page = (title, body, ok) => new Response(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · 聊天室会员</title>
+<style>body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(160deg,#fff8e6,#ffe9b8);min-height:100vh;display:grid;place-items:center;color:#4a3510}
+.card{background:#fff;border-radius:24px;padding:36px 30px;max-width:340px;width:calc(100vw - 48px);text-align:center;box-shadow:0 18px 50px rgba(160,110,0,.25)}
+.ic{width:76px;height:76px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;font-size:38px;color:#fff;background:${ok ? "linear-gradient(145deg,#f6c453,#e8930c)" : "#c9c9c9"}}
+h1{font-size:24px;margin:0 0 10px}p{color:#8a6d1a;line-height:1.7;margin:0 0 22px;font-size:14.5px}
+a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;text-decoration:none;font-weight:700;padding:14px;border-radius:14px}
+.note{font-size:12px;color:#b39b5e;margin-top:14px}</style></head>
+<body><div class="card"><div class="ic">${ok ? "👑" : "⏰"}</div><h1>${title}</h1><p>${body}</p>
+<a href="https://chat.91wangjian.com">回到聊天室</a><div class="note">体验期模拟支付，未实际扣费</div></div></body></html>`,
+      { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+    const order = token
+      ? this.sql.exec("SELECT token, client_id, name, channel, expires, claimed FROM member_orders WHERE token = ?", token).toArray()[0]
+      : null;
+    if (!order) return page("二维码无效", "这个开通链接不存在，请回到聊天室重新生成二维码。", false);
+    if (order.claimed) return page("会员已开通", "这个二维码已经用过了，会员徽章已经在聊天室里点亮。", true);
+    if (order.expires < Date.now()) return page("二维码已过期", "二维码有效期 10 分钟，请回到聊天室刷新二维码再扫。", false);
+    const now = Date.now();
+    const prev = this.sql.exec("SELECT since, until FROM members WHERE client_id = ?", order.client_id).toArray()[0];
+    const until = Math.max(now, prev?.until || 0) + MEMBER_DAYS * 86400000;
+    this.sql.exec(
+      "INSERT INTO members (client_id, name, channel, since, until) VALUES (?, ?, ?, ?, ?) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, channel = excluded.channel, until = excluded.until",
+      order.client_id, order.name, order.channel, prev?.since || now, until);
+    this.sql.exec("UPDATE member_orders SET claimed = 1 WHERE token = ?", token);
+    this.broadcast({ type: "member", version: VERSION, name: order.name, until, token });
+    this.broadcastPresence();
+    this.sysMessage("👑 " + order.name + " 开通了会员，金色徽章已点亮");
+    const untilText = new Date(until).toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
+    return page("支付成功", `会员已开通，有效期至 ${untilText}。<br>回到聊天室，你的名字旁已经有金色会员徽章了。`, true);
   }
 
   broadcast(payload, except) {
@@ -321,7 +369,12 @@ export class ChatRoom {
     const sigs = { "哆啦A梦": "机器人 · @我聊天" }, avatars = {};
     for (const r of this.sql.exec("SELECT name, sig FROM signatures").toArray()) sigs[r.name] = r.sig;
     for (const r of this.sql.exec("SELECT name, image_id FROM avatars").toArray()) avatars[r.name] = r.image_id;
-    this.broadcast({ type: "presence", version: VERSION, count: names.length, names, sigs, avatars });
+    const members = [...new Set(this.state.getWebSockets()
+      .filter((ws) => ws.readyState === 1)
+      .map((ws) => ws.deserializeAttachment())
+      .filter((a) => a && a.name && this.isMember(a.clientId))
+      .map((a) => a.name))];
+    this.broadcast({ type: "presence", version: VERSION, count: names.length, names, sigs, avatars, members });
   }
 
   strike(ws, att, reason) {
@@ -400,8 +453,33 @@ export class ChatRoom {
       }
       att.name = name;
       ws.serializeAttachment(att);
-      ws.send(JSON.stringify({ type: "you", name }));
+      const until = this.memberUntil(myClient);
+      if (until) this.sql.exec("UPDATE members SET name = ? WHERE client_id = ?", name, myClient);
+      ws.send(JSON.stringify({ type: "you", name, member: !!until, memberUntil: until || null }));
       this.broadcastPresence();
+      return;
+    }
+
+    if (msg.type === "member_order") {
+      const channel = msg.channel === "alipay" ? "alipay" : "wechat";
+      if (!att.clientId) { ws.send(JSON.stringify({ type: "error", text: "还没连上，稍后再试" })); return; }
+      if (!this.rateOk(ws, att, "memberOrderAt", 6, 60000)) {
+        ws.send(JSON.stringify({ type: "error", text: "二维码刷新太频繁，歇一会儿" }));
+        ws.serializeAttachment(att);
+        return;
+      }
+      ws.serializeAttachment(att);
+      const now = Date.now();
+      this.sql.exec("DELETE FROM member_orders WHERE expires < ?", now - 86400000);
+      const token = crypto.randomUUID();
+      const expires = now + 10 * 60000;
+      this.sql.exec(
+        "INSERT INTO member_orders (token, client_id, name, channel, created, expires) VALUES (?, ?, ?, ?, ?, ?)",
+        token, att.clientId, att.name, channel, now, expires);
+      ws.send(JSON.stringify({
+        type: "member_order", token, channel, expires,
+        member: this.isMember(att.clientId), memberUntil: this.memberUntil(att.clientId) || null,
+      }));
       return;
     }
 
@@ -470,6 +548,24 @@ export class ChatRoom {
         const m = this.music();
         const idx = Number(msg.index);
         if (Number.isInteger(idx) && m.queue[idx]) { m.queue.splice(idx, 1); this.saveMusic(m); }
+      } else if (msg.action === "grant_member" && target) {
+        const w = this.state.getWebSockets().find((x) => x.deserializeAttachment()?.name === target);
+        const cid = w?.deserializeAttachment()?.clientId;
+        if (cid) {
+          const until = Math.max(now, this.memberUntil(cid)) + MEMBER_DAYS * 86400000;
+          this.sql.exec(
+            "INSERT INTO members (client_id, name, channel, since, until) VALUES (?, ?, 'admin', ?, ?) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, until = excluded.until",
+            cid, target, now, until);
+          this.broadcast({ type: "member", version: VERSION, name: target, until });
+          this.broadcastPresence();
+          this.sysMessage("👑 管理员为 " + target + " 开通了会员");
+        } else {
+          ws.send(JSON.stringify({ type: "error", text: target + " 不在线，无法开通会员" }));
+        }
+      } else if (msg.action === "revoke_member" && target) {
+        this.sql.exec("DELETE FROM members WHERE name = ?", target);
+        this.broadcastPresence();
+        this.sysMessage(target + " 的会员已被管理员撤销");
       } else if (msg.action === "announce") {
         const text = clean(msg.text, 200);
         if (text) this.sql.exec("INSERT OR REPLACE INTO announcement (id, text, ts) VALUES (1, ?, ?)", text, now);
@@ -758,6 +854,7 @@ export class ChatRoom {
         sig: this.sql.exec("SELECT sig FROM signatures WHERE name = ?", target).toArray()[0]?.sig || "",
         avatarId: this.sql.exec("SELECT image_id FROM avatars WHERE name = ?", target).toArray()[0]?.image_id || null,
         wins, losses,
+        memberUntil: this.sql.exec("SELECT MAX(until) AS u FROM members WHERE name = ?", target).one().u || null,
       }));
       return;
     }
@@ -905,15 +1002,16 @@ export class ChatRoom {
       const imageId = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
       const replyName = msg.reply ? clean(msg.reply.name, MAX_NAME) : null;
       const replyText = msg.reply ? clean(msg.reply.text, 80) : null;
+      const member = this.isMember(att.clientId) ? 1 : 0;
       this.sql.exec(
-        "INSERT INTO messages (name, text, ts, kind, image_id, reply_name, reply_text) VALUES (?, '', ?, ?, ?, ?, ?)",
-        att.name, now, isVoice ? "voice" : isVideo ? "video" : "image", imageId, replyName, replyText
+        "INSERT INTO messages (name, text, ts, kind, image_id, reply_name, reply_text, member) VALUES (?, '', ?, ?, ?, ?, ?, ?)",
+        att.name, now, isVoice ? "voice" : isVideo ? "video" : "image", imageId, replyName, replyText, member
       );
       const id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
       this.prune();
       this.broadcast({
         type: "msg", version: VERSION, id, name: att.name, text: "", ts: now, kind: isVoice ? "voice" : isVideo ? "video" : "image", imageId,
-        reply: replyName ? { name: replyName, text: replyText } : null, reactions: {},
+        reply: replyName ? { name: replyName, text: replyText } : null, reactions: {}, member: !!member,
       });
       return;
     }
@@ -940,15 +1038,16 @@ export class ChatRoom {
     const now = Date.now();
     const replyName = msg.reply ? clean(msg.reply.name, MAX_NAME) : null;
     const replyText = msg.reply ? clean(msg.reply.text, 80) : null;
+    const member = this.isMember(att.clientId) ? 1 : 0;
     this.sql.exec(
-      "INSERT INTO messages (name, text, ts, kind, reply_name, reply_text) VALUES (?, ?, ?, 'text', ?, ?)",
-      att.name, text, now, replyName, replyText
+      "INSERT INTO messages (name, text, ts, kind, reply_name, reply_text, member) VALUES (?, ?, ?, 'text', ?, ?, ?)",
+      att.name, text, now, replyName, replyText, member
     );
     const id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
     this.prune();
     this.broadcast({
       type: "msg", version: VERSION, id, name: att.name, text, ts: now, kind: "text", imageId: null,
-      reply: replyName ? { name: replyName, text: replyText } : null, reactions: {},
+      reply: replyName ? { name: replyName, text: replyText } : null, reactions: {}, member: !!member,
     });
     if ((text.includes("@哆啦A梦") || replyName === "哆啦A梦") && att.name !== "哆啦A梦") {
       this.state.waitUntil(this.botReply(ws, att, text));
@@ -1085,13 +1184,17 @@ export default {
       return musicProxy(request, env, url);
     }
 
-    if ((isChat && (url.pathname === "/ws" || (url.pathname === "/announce" || url.pathname === "/cleanup") || url.pathname.startsWith("/img/"))) ||
-        url.pathname === "/chat/ws" || (url.pathname === "/chat/announce" || url.pathname === "/chat/cleanup") || url.pathname.startsWith("/chat/img/")) {
+    if ((isChat && (url.pathname === "/ws" || (url.pathname === "/announce" || url.pathname === "/cleanup") || url.pathname.startsWith("/img/") || url.pathname === "/member/claim")) ||
+        url.pathname === "/chat/ws" || (url.pathname === "/chat/announce" || url.pathname === "/chat/cleanup") || url.pathname.startsWith("/chat/img/") || url.pathname === "/chat/member/claim") {
       const id = env.CHAT_ROOM.idFromName("main");
       return env.CHAT_ROOM.get(id).fetch(request);
     }
     if (isChat && url.pathname === "/sw.js") {
       url.pathname = "/chat/sw.js";
+      return env.ASSETS.fetch(new Request(url, request));
+    }
+    if (isChat && url.pathname === "/qrcode.js") {
+      url.pathname = "/chat/qrcode.js";
       return env.ASSETS.fetch(new Request(url, request));
     }
     if (isChat && (url.pathname === "/" || url.pathname === "/index.html")) {

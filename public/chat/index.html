@@ -296,6 +296,52 @@
     font-size: 10.5px; font-weight: 700; letter-spacing: .5px;
   }
   .sys-badge svg { width: 11px; height: 11px; }
+  .member-badge {
+    display: inline-flex; align-items: center; gap: 3px; vertical-align: -2px;
+    margin-left: 6px; padding: 1px 7px; border-radius: 999px; white-space: nowrap;
+    background: linear-gradient(135deg, #f6c453, #e8930c); color: #fff;
+    font-size: 10.5px; font-weight: 800; letter-spacing: .5px;
+    box-shadow: 0 2px 8px rgba(232,147,12,.4);
+  }
+  .member-badge svg { width: 11px; height: 11px; }
+  .o-name .member-badge { margin-left: 5px; padding: 0 6px; font-size: 10px; }
+  #member-mask { position: fixed; inset: 0; z-index: 89; background: rgba(8,40,70,.4); display: none; }
+  #member-mask.open { display: block; }
+  #member-modal {
+    display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    z-index: 90; width: min(380px, 92vw); max-height: 92dvh; overflow-y: auto;
+    background: var(--card, #fff); color: var(--ink); border-radius: 22px; padding: 24px 22px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.3); text-align: center;
+  }
+  #member-modal.open { display: block; }
+  html[data-theme="night"] #member-modal { background: #16233a; }
+  #member-modal .m-crown { font-size: 44px; line-height: 1; }
+  #member-modal h3 { margin: 8px 0 4px; font-size: 20px; }
+  #member-modal .m-price { color: var(--muted); font-size: 13.5px; }
+  #member-modal .m-price b { color: #e8930c; font-size: 22px; }
+  #member-modal .m-price s { opacity: .7; }
+  #member-modal .m-benefits { text-align: left; font-size: 13.5px; line-height: 1.9; margin: 14px 6px; color: var(--ink); }
+  #member-modal .m-tabs { display: flex; gap: 8px; margin: 14px 0; }
+  #member-modal .m-tabs button {
+    flex: 1; padding: 11px; border-radius: 12px; border: 1.5px solid var(--line);
+    background: transparent; color: var(--ink); font-weight: 700; cursor: pointer; font-size: 14.5px;
+  }
+  #member-modal .m-tabs button.sel-wechat { border-color: #07c160; background: rgba(7,193,96,.1); color: #07a050; }
+  #member-modal .m-tabs button.sel-alipay { border-color: #1677ff; background: rgba(22,119,255,.1); color: #1677ff; }
+  #member-qr { width: 232px; height: 232px; margin: 4px auto; background: #fff; border-radius: 14px; padding: 10px; box-sizing: content-box; }
+  #member-modal .m-hint { font-size: 13px; color: var(--muted); margin-top: 10px; line-height: 1.7; }
+  #member-modal .m-actions { display: flex; gap: 8px; margin-top: 16px; }
+  #member-modal .m-actions button {
+    flex: 1; padding: 12px; border-radius: 12px; border: 0; cursor: pointer; font-weight: 700;
+    background: linear-gradient(90deg, #f6c453, #e8930c); color: #fff; font-size: 14.5px;
+  }
+  #member-modal .m-actions button.ghost { background: rgba(21,147,230,.12); color: var(--blue-dark); }
+  #member-success { display: none; padding: 18px 0 6px; }
+  #member-success .ok-ic {
+    width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 42px; color: #fff; background: linear-gradient(145deg, #f6c453, #e8930c);
+    box-shadow: 0 14px 34px rgba(232,147,12,.45); animation: pop .35s ease;
+  }
   .avatar.sys-avatar { background: linear-gradient(135deg, #37a9f2, var(--blue-dark)) !important; }
   .avatar.sys-avatar svg { width: 55%; height: 55%; }
   #layout { display: flex; height: 100dvh; }
@@ -943,6 +989,7 @@
   <button type="button" class="rail-ic on" id="rail-home" title="会客厅"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg></button>
   <button type="button" class="rail-ic" id="rail-music" title="一起听歌"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
   <button type="button" class="rail-ic" id="rail-arena" title="擂台"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="13" y2="19"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 17.5 21 11 21 3 13 3 6.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/></svg></button>
+  <button type="button" class="rail-ic" id="rail-member" title="开通会员" style="color:#e8930c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 8 4.5 4L12 5l5.5 7L22 8l-1.8 10H3.8L2 8Z"/><path d="M4 21h16"/></svg></button>
   <div class="rail-sp"></div>
   <button type="button" class="rail-ic" id="rail-settings" title="主题与设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </nav>
@@ -1019,6 +1066,37 @@
     <button type="button" id="me-save">保存</button>
   </div>
 </div>
+<div id="member-mask"></div>
+<div id="member-modal">
+  <div id="member-main">
+    <div class="m-crown">👑</div>
+    <h3>开通会员</h3>
+    <div class="m-price"><s>¥9.9/月</s> 体验期 <b>¥0</b> · 扫码即开通</div>
+    <div class="m-benefits">
+      👑 名字旁金色会员徽章，全房间可见<br>
+      ✨ 在线列表与资料卡会员标识<br>
+      🎉 开通时系统播报，排面拉满
+    </div>
+    <div class="m-tabs">
+      <button type="button" id="m-tab-wechat">微信支付</button>
+      <button type="button" id="m-tab-alipay">支付宝</button>
+    </div>
+    <canvas id="member-qr" width="232" height="232"></canvas>
+    <div class="m-hint" id="m-hint">请用微信扫一扫扫描二维码</div>
+    <div class="m-hint" id="m-status">二维码生成中…</div>
+    <div class="m-actions">
+      <button type="button" class="ghost" id="m-close">关闭</button>
+      <button type="button" id="m-direct">本机直接开通</button>
+    </div>
+    <div class="m-hint">体验期模拟支付，不会实际扣费 · 有效期 30 天</div>
+  </div>
+  <div id="member-success">
+    <div class="ok-ic">👑</div>
+    <h3>支付成功</h3>
+    <div class="m-hint" id="m-success-text">会员徽章已点亮</div>
+    <div class="m-actions"><button type="button" id="m-done">太好了</button></div>
+  </div>
+</div>
 <div id="fb-mask"></div>
 <div id="fb-modal">
   <h3>问题反馈</h3>
@@ -1078,6 +1156,8 @@
       <button type="button" id="pc-mute">禁言</button>
       <button type="button" class="ghost" id="pc-unmute">解禁</button>
       <button type="button" id="pc-kick" style="background:#d33;color:#fff">踢出</button>
+      <button type="button" class="ghost" id="pc-grant-member">开通会员</button>
+      <button type="button" class="ghost" id="pc-revoke-member">撤销会员</button>
     </div>
   </div>
 </div>
@@ -1272,6 +1352,9 @@
     }
   }
   const ICON_REPLY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>';
+  const MEMBER_BADGE = '<span class="member-badge"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m2 8 4.5 4L12 5l5.5 7L22 8l-1.8 10H3.8L2 8Z"/></svg>会员</span>';
+  let selfMemberUntil = 0;
+  let onlineMembers = new Set();
   const ICON_RECALL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
   function addMsg(m, scroll = true) {
     if (m.kind === "poke") {
@@ -1358,6 +1441,9 @@
     meta.className = "meta";
     if (isSys) {
       meta.innerHTML = '系统<span class="sys-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>官方</span>';
+    } else if (m.member) {
+      meta.textContent = m.name;
+      meta.insertAdjacentHTML("beforeend", MEMBER_BADGE);
     } else {
       meta.textContent = m.name;
     }
@@ -1732,6 +1818,8 @@
     if (profileTarget && confirm("把 " + profileTarget + " 移出聊天室？")) adminAction("kick", { target: profileTarget });
     closeProfile();
   };
+  $("pc-grant-member").onclick = () => { if (profileTarget) adminAction("grant_member", { target: profileTarget }); closeProfile(); };
+  $("pc-revoke-member").onclick = () => { if (profileTarget && confirm("撤销 " + profileTarget + " 的会员？")) adminAction("revoke_member", { target: profileTarget }); closeProfile(); };
   $("pc-at").onclick = () => {
     if (profileTarget) {
       const tx = $("text"); tx.value = "@" + profileTarget + " " + tx.value; tx.focus();
@@ -1871,6 +1959,10 @@
       <li>文字对战：100 血 20 怒气，随机技能模板，暴击/斩杀/吸血/护盾/狂怒，怒气满放绝招</li>
       <li>全房间实时观战，观战者点表情助威飘字；参战双方在擂台里有专属对话区；打完擂台自动收起，点标题可展开战报</li>
     </ul>
+    <h4>会员</h4>
+    <ul>
+      <li>点左侧皇冠开通会员：微信/支付宝扫码即开通（体验期不扣费），名字旁点亮金色会员徽章，有效期 30 天</li>
+    </ul>
     <h4>外观</h4>
     <ul>
       <li>左侧设置可换 9 套主题（含线性极简/赛博霓虹/暖纸编辑）或跟随系统，还能切换消息密度（舒适/紧凑）</li>
@@ -1884,6 +1976,9 @@
       <li>遇到 bug 或想要新功能，点顶部「反馈」告诉房主</li>
     </ul>`;
   const HELP_LOG = `
+    <h4>2026-12-29 · 会员徽章</h4>
+    <ul><li>左侧皇冠扫码开通会员（体验期不扣费），金色徽章全房间可见</li>
+    <li>历史消息静默加载不再跳屏</li></ul>
     <h4>2026-12-28 · 机器人与语音</h4>
     <ul><li>哆啦A梦机器人常驻在线列表，@它聊天；违规三级处罚</li>
     <li>语音消息；自定义戳一戳文案；9 套主题与动效升级；自己消息靠右</li>
@@ -2172,6 +2267,98 @@
       const body = document.createElement("div"); body.textContent = r.text;
       row.append(meta, body);
       list.append(row);
+    }
+  }
+
+  // ---- 会员：扫码开通（体验期模拟支付，不扣费） ----
+  let memberChannel = "wechat";
+  let pendingMemberToken = null;
+  let pendingMemberUrl = null;
+  let memberQrLoading = null;
+  function loadQrLib() {
+    if (window.qrcode) return Promise.resolve();
+    if (!memberQrLoading) {
+      memberQrLoading = new Promise((resolve, reject) => {
+        const sc = document.createElement("script");
+        sc.src = location.hostname.startsWith("chat.") ? "/qrcode.js" : "/chat/qrcode.js";
+        sc.onload = resolve;
+        sc.onerror = reject;
+        document.head.append(sc);
+      });
+    }
+    return memberQrLoading;
+  }
+  function drawMemberQr(url) {
+    const canvas = $("member-qr");
+    const ctx = canvas.getContext("2d");
+    const qr = window.qrcode(0, "M");
+    qr.addData(url);
+    qr.make();
+    const n = qr.getModuleCount();
+    const size = canvas.width;
+    const cell = size / (n + 8);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = memberChannel === "wechat" ? "#0a2e1a" : "#0a1e3c";
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (qr.isDark(r, c)) ctx.fillRect((c + 4) * cell, (r + 4) * cell, Math.ceil(cell), Math.ceil(cell));
+      }
+    }
+  }
+  function requestMemberOrder() {
+    $("m-status").textContent = "二维码生成中…";
+    send({ type: "member_order", channel: memberChannel });
+  }
+  function openMember() {
+    $("member-main").style.display = "";
+    $("member-success").style.display = "none";
+    $("member-mask").classList.add("open");
+    $("member-modal").classList.add("open");
+    setMemberChannel(memberChannel);
+  }
+  function closeMember() {
+    $("member-mask").classList.remove("open");
+    $("member-modal").classList.remove("open");
+    pendingMemberToken = null;
+  }
+  function setMemberChannel(ch) {
+    memberChannel = ch;
+    $("m-tab-wechat").className = ch === "wechat" ? "sel-wechat" : "";
+    $("m-tab-alipay").className = ch === "alipay" ? "sel-alipay" : "";
+    $("m-hint").textContent = ch === "wechat" ? "请用微信扫一扫扫描二维码" : "请用支付宝扫一扫扫描二维码";
+    requestMemberOrder();
+  }
+  $("rail-member").onclick = openMember;
+  $("m-tab-wechat").onclick = () => setMemberChannel("wechat");
+  $("m-tab-alipay").onclick = () => setMemberChannel("alipay");
+  $("m-close").onclick = closeMember;
+  $("member-mask").onclick = closeMember;
+  $("m-done").onclick = closeMember;
+  $("m-direct").onclick = () => { if (pendingMemberUrl) window.open(pendingMemberUrl, "_blank"); };
+  function onMemberOrder(m) {
+    pendingMemberToken = m.token;
+    pendingMemberUrl = location.origin + (location.hostname.startsWith("chat.") ? "/member/claim" : "/chat/member/claim") +
+      "?token=" + encodeURIComponent(m.token);
+    selfMemberUntil = m.memberUntil || selfMemberUntil;
+    const remain = Math.max(0, Math.round((m.expires - Date.now()) / 60000));
+    $("m-status").textContent = (selfMemberUntil > Date.now()
+      ? "你已是会员（至 " + new Date(selfMemberUntil).toLocaleDateString("zh-CN") + "），扫码续期 30 天 · "
+      : "") + "二维码 " + remain + " 分钟内有效，扫码后自动开通";
+    loadQrLib().then(() => drawMemberQr(pendingMemberUrl)).catch(() => {
+      $("m-status").textContent = "二维码加载失败，点「本机直接开通」也可以";
+    });
+  }
+  function onMemberGranted(m) {
+    if (m.name === myName()) selfMemberUntil = m.until || selfMemberUntil;
+    const mine = (pendingMemberToken && m.token === pendingMemberToken) || m.name === myName();
+    if (mine && $("member-modal").classList.contains("open")) {
+      $("member-main").style.display = "none";
+      $("member-success").style.display = "block";
+      $("m-success-text").textContent = "会员徽章已点亮，有效期至 " +
+        new Date(m.until).toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
+      pendingMemberToken = null;
+      setTimeout(() => { if ($("member-success").style.display === "block") closeMember(); }, 4000);
     }
   }
 
@@ -2525,6 +2712,11 @@
           $("pc-status").innerHTML = m.online
             ? '<span class="on">● 在线</span>'
             : "离线" + (m.lastSeen ? " · 上次发言 " + new Date(m.lastSeen).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+          if (m.memberUntil && m.memberUntil > Date.now()) {
+            $("pc-name").textContent = m.name;
+            $("pc-name").insertAdjacentHTML("beforeend", MEMBER_BADGE);
+            $("pc-status").innerHTML += " · 👑 会员至 " + new Date(m.memberUntil).toLocaleDateString("zh-CN");
+          }
           $("pc-msgs").textContent = m.msgCount;
           $("pc-imgs").textContent = m.imageCount;
           $("pc-songs-n").textContent = m.songs.length ? m.songs.length + "+" : "0";
@@ -2533,9 +2725,14 @@
             : "还没点过歌";
           if (m.firstSeen) $("pc-songs").textContent += " · 首次发言 " + new Date(m.firstSeen).toLocaleDateString("zh-CN");
         }
+      } else if (m.type === "member_order") {
+        onMemberOrder(m);
+      } else if (m.type === "member") {
+        onMemberGranted(m);
       } else if (m.type === "announcement") {
         showAnnouncement(m.announcement);
       } else if (m.type === "you") {
+        selfMemberUntil = m.memberUntil || 0;
         if (m.name !== nameInput.value.trim()) {
           nameInput.value = m.name;
           localStorage.setItem("chat-name", m.name);
@@ -2585,6 +2782,7 @@
           syncMeChip();
         }
         onlineNames = m.names;
+        onlineMembers = new Set(m.members || []);
         const stack = m.names.slice(0, 6).map((n) =>
           '<i style="background:' + avatarColor(n) + '">' + ([...n][0] || "?").replace(/</g, "&lt;") + "</i>").join("");
         presence.innerHTML = '<span class="stack">' + stack + "</span><b>" + m.count + "</b> 人在线";
@@ -2600,6 +2798,7 @@
           const nm = document.createElement("div");
           nm.className = "o-name";
           nm.textContent = n;
+          if (onlineMembers.has(n)) nm.insertAdjacentHTML("beforeend", MEMBER_BADGE);
           if (m.sigs && m.sigs[n]) {
             const sg = document.createElement("span");
             sg.className = "o-sig"; sg.textContent = m.sigs[n];
