@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.207";
+const VERSION = "2026-12-29.208";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -688,6 +688,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
     if (msg.type === "fish_trait") {
       if (!att.clientId || !["lucky", "combo", "magnet"].includes(msg.trait)) return;
+      this.sql.exec("INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, 0, 0, 0) ON CONFLICT(client_id) DO NOTHING", att.clientId, att.name);
       const cur = this.sql.exec("SELECT rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
       if (cur && cur.rod_trait && cur.rod_trait !== msg.trait) {
         const prow = this.pointsRow(att.clientId);
