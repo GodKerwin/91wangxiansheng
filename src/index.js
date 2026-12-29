@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.185";
+const VERSION = "2026-12-29.186";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -54,7 +54,7 @@ export class ChatRoom {
     this.sql.exec("CREATE TABLE IF NOT EXISTS polls (id INTEGER PRIMARY KEY AUTOINCREMENT, creator TEXT NOT NULL, question TEXT NOT NULL, options TEXT NOT NULL, created INTEGER NOT NULL, ends INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS poll_votes (poll_id INTEGER NOT NULL, client_id TEXT NOT NULL, choice INTEGER NOT NULL, PRIMARY KEY (poll_id, client_id))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS fishers (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, last_cast INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0)");
-    for (const col of ["rod INTEGER DEFAULT 1", "bait INTEGER DEFAULT 0", "spot INTEGER DEFAULT 0", "combo INTEGER DEFAULT 0", "quest_day TEXT", "quest_count INTEGER DEFAULT 0", "quest_claimed INTEGER DEFAULT 0", "rod_trait TEXT DEFAULT ''"]) {
+    for (const col of ["rod INTEGER DEFAULT 1", "bait INTEGER DEFAULT 0", "spot INTEGER DEFAULT 0", "combo INTEGER DEFAULT 0", "quest_day TEXT", "quest_count INTEGER DEFAULT 0", "quest_claimed INTEGER DEFAULT 0", "rod_trait TEXT DEFAULT ''", "bait_owned INTEGER DEFAULT 0"]) {
       try { this.sql.exec("ALTER TABLE fishers ADD COLUMN " + col); } catch (e) {}
     }
     this.sql.exec("CREATE TABLE IF NOT EXISTS fish_catches (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, name TEXT NOT NULL, fish TEXT NOT NULL, rarity INTEGER NOT NULL, weight REAL NOT NULL, ts INTEGER NOT NULL)");
@@ -540,7 +540,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (msg.type === "fish_gear") {
       if (!att.clientId) return;
       this.sql.exec("INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, 0, 0, 0) ON CONFLICT(client_id) DO NOTHING", att.clientId, att.name);
-      const g = this.sql.exec("SELECT total, rod, bait, spot FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      const g = this.sql.exec("SELECT total, rod, bait, spot, bait_owned FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
       const prow = this.pointsRow(att.clientId);
       let points = prow ? prow.points : 0;
       const ROD_COST = [0, 80, 180, 360, 620, 1000, 1600, 2500];
@@ -551,12 +551,16 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         this.sql.exec("UPDATE points SET points = ? WHERE client_id = ?", points, att.clientId);
         this.sql.exec("UPDATE fishers SET rod = rod + 1 WHERE client_id = ?", att.clientId);
       } else if (msg.action === "buy_bait") {
-        const BAIT = { 1: 30, 2: 80, 3: 150, 4: 300 };
+        const BAIT = { 0: 0, 1: 30, 2: 80, 3: 150, 4: 300 };
         const cost = BAIT[msg.bait];
-        if (!cost) return;
-        if (points < cost) { ws.send(JSON.stringify({ type: "error", text: "积分不够，买鱼饵还差 " + (cost - points) + " 分" })); return; }
-        points -= cost;
-        this.sql.exec("UPDATE points SET points = ? WHERE client_id = ?", points, att.clientId);
+        if (cost === undefined) return;
+        const owned = Math.max(g.bait_owned || 0, g.bait || 0);
+        if (msg.bait > owned) {
+          if (points < cost) { ws.send(JSON.stringify({ type: "error", text: "积分不够，买鱼饵还差 " + (cost - points) + " 分" })); return; }
+          points -= cost;
+          this.sql.exec("UPDATE points SET points = ? WHERE client_id = ?", points, att.clientId);
+          this.sql.exec("UPDATE fishers SET bait_owned = ? WHERE client_id = ?", msg.bait, att.clientId);
+        }
         this.sql.exec("UPDATE fishers SET bait = ? WHERE client_id = ?", msg.bait, att.clientId);
       } else if (msg.action === "set_spot") {
         const need = [0, 30, 100, 200, 400][msg.spot];
@@ -564,7 +568,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         if (g.total < need) { ws.send(JSON.stringify({ type: "error", text: "累计钓满 " + need + " 条才能去这个钓点（当前 " + g.total + " 条）" })); return; }
         this.sql.exec("UPDATE fishers SET spot = ? WHERE client_id = ?", msg.spot, att.clientId);
       }
-      const g2 = this.sql.exec("SELECT total, rod, bait, spot FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      const g2 = this.sql.exec("SELECT total, rod, bait, spot, rod_trait, bait_owned FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
       ws.send(JSON.stringify({ type: "fish_gear", gear: g2, points, weather: fishWeather() }));
       return;
     }

@@ -4164,7 +4164,7 @@
           + (i && g.total < [0, 30, 100, 200, 400][i] ? "（" + [0, 30, 100, 200, 400][i] + "条解锁）" : "") + '</button>').join("") + '</div>'
       + '<div class="gear-row"><span class="gear-label">鱼饵</span>' + BAITS.map((n, i) =>
           '<button type="button" class="gear-chip' + (g.bait === i ? " on" : "") + '" data-bait="' + i + '">' + n
-          + (i ? " " + [0, 30, 80, 150, 300][i] + "分" : " 免费") + '</button>').join("") + '</div>'
+          + (i && i > Math.max(g.bait_owned || 0, g.bait || 0) ? " " + [0, 30, 80, 150, 300][i] + "分" : i ? " 已购" : " 免费") + '</button>').join("") + '</div>'
       + '<div class="gear-row"><span class="gear-label">鱼竿</span><button type="button" class="gear-chip" id="rod-up">'
       + (g.rod >= 8 ? ROD_NAMES[8] + " · 已满级" : ROD_NAMES[g.rod] + " → " + ROD_NAMES[g.rod + 1] + " " + ROD_COST[g.rod] + " 分") + '</button></div>'
       + '<div class="gear-row"><span class="gear-label">竿型</span>' + [["lucky","幸运型 · 幸运事件×2"],["combo","连击型 · 连击上限10"],["magnet","磁吸型 · 词条鱼×1.8"]].map(([k,n]) =>
@@ -4173,7 +4173,6 @@
     box.querySelectorAll("[data-spot]").forEach((b) => b.onclick = () => send({ type: "fish_gear", action: "set_spot", spot: +b.dataset.spot }));
     box.querySelectorAll("[data-bait]").forEach((b) => b.onclick = () => {
       const bait = +b.dataset.bait;
-      if (bait === 0) { fishGear.bait = 0; renderGear(); return; }
       send({ type: "fish_gear", action: "buy_bait", bait });
     });
     const qc = $("quest-claim");
@@ -4460,7 +4459,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=185").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=186").then((r) => r.update()).catch(() => {});
 </script>
 
 
