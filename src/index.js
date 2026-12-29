@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.221";
+const VERSION = "2026-12-29.222";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -573,7 +573,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       } else if (msg.action === "set_spot") {
         const need = [0, 30, 100, 200, 400][msg.spot];
         if (need === undefined) return;
-        if (g.total < need) { ws.send(JSON.stringify({ type: "error", text: "累计钓满 " + need + " 条才能去这个钓点（当前 " + g.total + " 条）" })); return; }
+        const cnt = this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ?", att.clientId).toArray()[0].n;
+        if (cnt < need) { ws.send(JSON.stringify({ type: "error", text: "累计钓满 " + need + " 条才能去这个钓点（当前 " + cnt + " 条）" })); return; }
         this.sql.exec("UPDATE fishers SET spot = ? WHERE client_id = ?", msg.spot, att.clientId);
       }
       const g2 = this.sql.exec("SELECT total, rod, bait, spot, rod_trait, bait_owned FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
@@ -656,7 +657,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       else this.sql.exec("UPDATE fishers SET quest_count = quest_count + ? WHERE client_id = ?", gain, att.clientId);
       const qrow2 = this.sql.exec("SELECT quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
       const questNow = { count: qrow2 ? qrow2.quest_count : gain, claimed: qrow2 ? qrow2.quest_claimed : 0 };
-      this.sql.exec("INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts) VALUES (?, ?, ?, ?, ?, ?)",
+      for (let i = 0; i < gain; i++) this.sql.exec("INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts) VALUES (?, ?, ?, ?, ?, ?)",
         att.clientId, att.name, fish, tier.rarity, weight, now);
       const prow = this.pointsRow(att.clientId);
       const points = (prow ? prow.points : 0) + pts;
@@ -682,15 +683,18 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         score: this.sql.exec("SELECT name, SUM(CASE rarity WHEN 0 THEN 2 WHEN 1 THEN 5 WHEN 2 THEN 12 WHEN 3 THEN 30 ELSE 100 END) AS n FROM fish_catches GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: "渔获价值 " + r.n + " 分" })),
       };
       const recent = this.sql.exec("SELECT name, fish, rarity, weight, ts FROM fish_catches ORDER BY id DESC LIMIT 8").toArray();
-      const me = att.clientId
+      const meRow = att.clientId
         ? this.sql.exec("SELECT total, best, last_cast FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
+      const meCount = att.clientId ? this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ?", att.clientId).toArray()[0].n : 0;
+      const me = meRow ? { ...meRow, total: meCount } : null;
       const collection = att.clientId
         ? this.sql.exec("SELECT rarity, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY rarity", att.clientId).toArray() : [];
       const species = {};
       if (att.clientId) {
         for (const r of this.sql.exec("SELECT fish, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY fish", att.clientId).toArray()) species[r.fish] = r.n;
       }
-      const gearRow = att.clientId ? this.sql.exec("SELECT total, rod, bait, spot, combo, rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
+      const gearRow0 = att.clientId ? this.sql.exec("SELECT total, rod, bait, spot, combo, rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
+      const gearRow = gearRow0 ? { ...gearRow0, total: meCount } : null;
       const qday2 = new Date(Date.now() + 8*3600e3).toISOString().slice(0,10);
       const qrow = att.clientId ? this.sql.exec("SELECT quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
       const quest = qrow && qrow.quest_day === qday2 ? { count: qrow.quest_count || 0, claimed: qrow.quest_claimed || 0 } : { count: 0, claimed: 0 };
