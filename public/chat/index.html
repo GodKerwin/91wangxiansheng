@@ -2443,7 +2443,7 @@
       log.append(sep);
       lastRendered = null;
     }
-    const grouped = lastRendered && lastRendered.name === m.name && m.ts - lastRendered.ts < 3 * 60 * 1000;
+    const grouped = m.name !== "系统" && lastRendered && lastRendered.name === m.name && m.ts - lastRendered.ts < 3 * 60 * 1000;
     lastRendered = { name: m.name, ts: m.ts };
     const row = document.createElement("div");
     const isSys = m.name === "系统";
@@ -4717,7 +4717,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=238").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=239").then((r) => r.update()).catch(() => {});
 </script>
 
 
