@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.153";
+const VERSION = "2026-12-29.154";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -50,6 +50,9 @@ export class ChatRoom {
     this.sql.exec("CREATE TABLE IF NOT EXISTS music_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS announcement (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS members (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, channel TEXT, since INTEGER NOT NULL, until INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS points (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, points INTEGER NOT NULL DEFAULT 0, streak INTEGER NOT NULL DEFAULT 0, last_day TEXT)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS polls (id INTEGER PRIMARY KEY AUTOINCREMENT, creator TEXT NOT NULL, question TEXT NOT NULL, options TEXT NOT NULL, created INTEGER NOT NULL, ends INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS poll_votes (poll_id INTEGER NOT NULL, client_id TEXT NOT NULL, choice INTEGER NOT NULL, PRIMARY KEY (poll_id, client_id))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS member_orders (token TEXT PRIMARY KEY, client_id TEXT NOT NULL, name TEXT NOT NULL, channel TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, claimed INTEGER NOT NULL DEFAULT 0)");
     const cols = this.sql.exec("PRAGMA table_info(messages)").toArray().map((r) => r.name);
     if (!cols.includes("kind")) this.sql.exec("ALTER TABLE messages ADD COLUMN kind TEXT DEFAULT 'text'");
@@ -60,6 +63,7 @@ export class ChatRoom {
     if (!cols.includes("recalled_image_id")) this.sql.exec("ALTER TABLE messages ADD COLUMN recalled_image_id INTEGER");
     if (!cols.includes("deleted_by")) this.sql.exec("ALTER TABLE messages ADD COLUMN deleted_by TEXT");
     if (!cols.includes("member")) this.sql.exec("ALTER TABLE messages ADD COLUMN member INTEGER DEFAULT 0");
+    if (!cols.includes("poll_id")) this.sql.exec("ALTER TABLE messages ADD COLUMN poll_id INTEGER");
     const mcols = this.sql.exec("PRAGMA table_info(members)").toArray().map((r) => r.name);
     if (!mcols.includes("level")) this.sql.exec("ALTER TABLE members ADD COLUMN level INTEGER NOT NULL DEFAULT 1");
     const ocols = this.sql.exec("PRAGMA table_info(member_orders)").toArray().map((r) => r.name);
@@ -78,12 +82,35 @@ export class ChatRoom {
     return row && row.until > Date.now() ? Math.min(3, Math.max(1, row.level || 1)) : 0;
   }
 
+  beijingDay(offset = 0) {
+    return new Date(Date.now() + 8 * 3600e3 + offset * 86400e3).toISOString().slice(0, 10);
+  }
+  pointsRow(clientId) {
+    if (!clientId) return null;
+    return this.sql.exec("SELECT name, points, streak, last_day FROM points WHERE client_id = ?", clientId).toArray()[0] || null;
+  }
+  pollSnapshot(pollId, clientId) {
+    const r = this.sql.exec("SELECT id, creator, question, options, created, ends FROM polls WHERE id = ?", pollId).toArray()[0];
+    if (!r) return null;
+    const options = JSON.parse(r.options);
+    const counts = options.map(() => 0);
+    for (const v of this.sql.exec("SELECT choice, COUNT(*) AS n FROM poll_votes WHERE poll_id = ? GROUP BY choice", pollId).toArray()) {
+      if (counts[v.choice] !== undefined) counts[v.choice] = v.n;
+    }
+    let myChoice = null;
+    if (clientId) {
+      const mine = this.sql.exec("SELECT choice FROM poll_votes WHERE poll_id = ? AND client_id = ?", pollId, clientId).toArray()[0];
+      if (mine) myChoice = mine.choice;
+    }
+    return { id: r.id, creator: r.creator, question: r.question, options, counts,
+             total: counts.reduce((a, b) => a + b, 0), created: r.created, ends: r.ends, myChoice };
+  }
   history(limit = 40, beforeId = 0) {
     const rows = this.sql
       .exec(
         beforeId
-          ? "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by, member FROM messages WHERE id < ? ORDER BY id DESC LIMIT ?"
-          : "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by, member FROM messages ORDER BY id DESC LIMIT ?",
+          ? "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by, member, poll_id FROM messages WHERE id < ? ORDER BY id DESC LIMIT ?"
+          : "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by, member, poll_id FROM messages ORDER BY id DESC LIMIT ?",
         ...(beforeId ? [beforeId, limit] : [limit])
       )
       .toArray()
@@ -105,6 +132,7 @@ export class ChatRoom {
       reply: r.reply_name ? { name: r.reply_name, text: r.reply_text } : null,
       reactions: byMsg[r.id] || {},
       member: r.member || 0,
+      poll: r.poll_id ? this.pollSnapshot(r.poll_id, null) : null,
     }));
   }
 
@@ -474,13 +502,86 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const until = this.memberUntil(myClient);
       if (until) this.sql.exec("UPDATE members SET name = ? WHERE client_id = ?", name, myClient);
       const myLevel = this.memberLevel(myClient);
-      ws.send(JSON.stringify({ type: "you", name, member: myLevel, memberUntil: until || null }));
+      const prow = this.pointsRow(myClient);
+      if (prow) this.sql.exec("UPDATE points SET name = ? WHERE client_id = ?", name, myClient);
+      ws.send(JSON.stringify({ type: "you", name, member: myLevel, memberUntil: until || null,
+        points: prow ? prow.points : 0, streak: prow ? prow.streak : 0,
+        checkedToday: !!prow && prow.last_day === this.beijingDay() }));
       this.broadcastPresence();
       if (myLevel === 3) {
         const already = this.state.getWebSockets().some((other) => other !== ws && other.readyState === 1 &&
           (other.deserializeAttachment() || {}).name === name);
         if (!already) this.sysMessage("钻石会员 " + name + " 进入了聊天室");
       }
+      return;
+    }
+
+
+    if (msg.type === "checkin") {
+      if (!att.clientId) { ws.send(JSON.stringify({ type: "error", text: "还没连上，稍后再试" })); return; }
+      const today = this.beijingDay();
+      const row = this.pointsRow(att.clientId);
+      if (row && row.last_day === today) {
+        ws.send(JSON.stringify({ type: "checkin_result", already: true, points: row.points, streak: row.streak }));
+        return;
+      }
+      const streak = row && row.last_day === this.beijingDay(-1) ? row.streak + 1 : 1;
+      const level = this.memberLevel(att.clientId);
+      const reward = 10 + Math.min(streak - 1, 6) * 2 + level * 5;
+      const points = (row ? row.points : 0) + reward;
+      this.sql.exec(
+        "INSERT INTO points (client_id, name, points, streak, last_day) VALUES (?, ?, ?, ?, ?) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, points = excluded.points, streak = excluded.streak, last_day = excluded.last_day",
+        att.clientId, att.name, points, streak, today);
+      ws.send(JSON.stringify({ type: "checkin_result", already: false, reward, points, streak }));
+      this.sysMessage(att.name + " 签到成功，连续 " + streak + " 天，+" + reward + " 积分", "poke");
+      return;
+    }
+    if (msg.type === "points_board") {
+      const rows = this.sql.exec("SELECT name, points, streak FROM points ORDER BY points DESC LIMIT 20").toArray();
+      const me = this.pointsRow(att.clientId);
+      ws.send(JSON.stringify({ type: "points_board", rows,
+        me: me ? { points: me.points, streak: me.streak, checkedToday: me.last_day === this.beijingDay() } : null }));
+      return;
+    }
+    if (msg.type === "poll_create") {
+      const question = clean(msg.question, 60);
+      const options = (Array.isArray(msg.options) ? msg.options : []).map((o) => clean(o, 20)).filter(Boolean).slice(0, 6);
+      if (!question || options.length < 2) { ws.send(JSON.stringify({ type: "error", text: "投票要有问题和至少两个选项" })); return; }
+      if (textBlocked(question) || options.some((o) => textBlocked(o))) {
+        ws.send(JSON.stringify({ type: "error", text: "这类内容不能发，换一句吧" })); return;
+      }
+      if (!this.rateOk(ws, att, "pollAt", 3, 600000)) {
+        ws.send(JSON.stringify({ type: "error", text: "投票发太频繁了，歇一会儿" }));
+        ws.serializeAttachment(att); return;
+      }
+      ws.serializeAttachment(att);
+      const now = Date.now();
+      const hours = [1, 6, 24].includes(Number(msg.hours)) ? Number(msg.hours) : 24;
+      this.sql.exec("INSERT INTO polls (creator, question, options, created, ends) VALUES (?, ?, ?, ?, ?)",
+        att.name, question, JSON.stringify(options), now, now + hours * 3600e3);
+      const pollId = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
+      const level = this.memberLevel(att.clientId);
+      this.sql.exec("INSERT INTO messages (name, text, ts, kind, member, poll_id) VALUES (?, ?, ?, 'poll', ?, ?)",
+        att.name, question, now, level, pollId);
+      const id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
+      this.prune();
+      this.broadcast({ type: "msg", version: VERSION, id, name: att.name, text: question, ts: now,
+        kind: "poll", imageId: null, reply: null, reactions: {}, member: level,
+        poll: this.pollSnapshot(pollId, null) });
+      return;
+    }
+    if (msg.type === "poll_vote") {
+      const pollId = Number(msg.pollId), choice = Number(msg.choice);
+      const snap = this.pollSnapshot(pollId, att.clientId);
+      if (!snap || !Number.isInteger(choice) || choice < 0 || choice >= snap.options.length) return;
+      if (Date.now() > snap.ends) { ws.send(JSON.stringify({ type: "error", text: "这个投票已经结束了" })); return; }
+      if (!att.clientId) return;
+      this.sql.exec(
+        "INSERT INTO poll_votes (poll_id, client_id, choice) VALUES (?, ?, ?) ON CONFLICT(poll_id, client_id) DO UPDATE SET choice = excluded.choice",
+        pollId, att.clientId, choice);
+      const after = this.pollSnapshot(pollId, null);
+      this.broadcast({ type: "poll_update", pollId, counts: after.counts, total: after.total });
+      ws.send(JSON.stringify({ type: "poll_mine", pollId, choice }));
       return;
     }
 
@@ -881,6 +982,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         wins, losses,
         memberUntil: this.sql.exec("SELECT MAX(until) AS u FROM members WHERE name = ?", target).one().u || null,
         memberLevel: this.sql.exec("SELECT MAX(level) AS l FROM members WHERE name = ? AND until > ?", target, Date.now()).one().l || 0,
+        points: this.sql.exec("SELECT MAX(points) AS p FROM points WHERE name = ?", target).one().p || 0,
+        streak: this.sql.exec("SELECT MAX(streak) AS s FROM points WHERE name = ?", target).one().s || 0,
       }));
       return;
     }

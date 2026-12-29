@@ -1121,6 +1121,50 @@
   html[data-theme="night"] #to-bottom, html[data-theme="night"] #update-bar,
   html[data-theme="cyber"] #to-bottom, html[data-theme="cyber"] #update-bar {
     background:#16233a; color:var(--ink); }
+
+  /* v154 投票/签到/积分榜 */
+  .poll-card { max-width:min(440px,92%); margin:10px auto; background:var(--card); color:var(--ink);
+    border:1px solid var(--line); border-radius:18px; padding:16px 18px; box-shadow:0 8px 28px rgba(20,60,110,.10); }
+  .poll-head { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .poll-head .poll-tag { background:var(--blue); color:#fff; border-radius:999px; padding:2px 9px; font-weight:700; }
+  .poll-q { font-size:16px; font-weight:700; line-height:1.45; margin-bottom:12px; word-break:break-word; }
+  .poll-opt { position:relative; display:block; width:100%; text-align:left; border:1px solid var(--line);
+    background:transparent; color:var(--ink); border-radius:12px; padding:10px 12px; margin-bottom:8px;
+    cursor:pointer; overflow:hidden; font-size:14px; }
+  .poll-opt .poll-fill { position:absolute; inset:0; width:0; background:rgba(33,150,243,.16);
+    background:color-mix(in srgb, var(--blue) 16%, transparent); transition:width .5s ease; }
+  .poll-opt .poll-row { position:relative; display:flex; justify-content:space-between; gap:10px; }
+  .poll-opt .poll-n { color:var(--muted); font-size:12.5px; white-space:nowrap; }
+  .poll-opt.mine { border-color:var(--blue); font-weight:700; }
+  .poll-opt:disabled { cursor:default; opacity:.85; }
+  .poll-foot { font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }
+  #poll-mask, #board-mask { display:none; position:fixed; inset:0; background:rgba(10,25,45,.45); z-index:84; }
+  #poll-mask.open, #board-mask.open { display:block; }
+  #poll-modal, #board-modal { display:none; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+    z-index:85; width:min(420px,92vw); max-height:86dvh; overflow-y:auto; background:#fff; color:var(--ink);
+    border-radius:20px; padding:22px; box-shadow:0 24px 60px rgba(10,40,80,.28); }
+  #poll-modal.open, #board-modal.open { display:block; }
+  html[data-theme="night"] #poll-modal, html[data-theme="night"] #board-modal { background:#16233a; }
+  html[data-theme="cyber"] #poll-modal, html[data-theme="cyber"] #board-modal { background:#0d1220; }
+  #poll-modal h3, #board-modal h3 { margin:0 0 14px; font-size:17px; }
+  #poll-modal input[type="text"] { width:100%; box-sizing:border-box; border:1px solid var(--line);
+    border-radius:12px; padding:11px 12px; font-size:14px; margin-bottom:10px; background:transparent; color:var(--ink); }
+  .poll-hours { display:flex; gap:8px; margin:4px 0 14px; }
+  .poll-hours button { flex:1; padding:8px; border:1px solid var(--line); border-radius:999px;
+    background:transparent; color:var(--ink); cursor:pointer; font-size:13px; }
+  .poll-hours button.sel { background:var(--blue); color:#fff; border-color:var(--blue); font-weight:700; }
+  .board-row { display:flex; align-items:center; gap:10px; padding:9px 6px; border-bottom:1px solid var(--line); font-size:14px; }
+  .board-row:last-child { border-bottom:0; }
+  .board-rank { width:26px; text-align:center; font-weight:800; color:var(--muted); flex:none; }
+  .board-row.top1 .board-rank { color:#e8930c; } .board-row.top2 .board-rank { color:#8fa3bd; }
+  .board-row.top3 .board-rank { color:#c46a06; }
+  .board-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .board-pts { font-weight:800; } .board-streak { color:var(--muted); font-size:12px; white-space:nowrap; }
+  #board-me { margin-top:14px; background:rgba(33,150,243,.10); border-radius:14px; padding:12px 14px; font-size:13.5px; }
+  #rail-checkin .dot { position:absolute; top:5px; right:5px; width:9px; height:9px; border-radius:50%;
+    background:#e85d75; display:none; }
+  #rail-checkin { position:relative; }
+  #rail-checkin.todo .dot { display:block; }
 </style>
 </head>
 <body>
@@ -1130,6 +1174,9 @@
   <button type="button" class="rail-ic" id="rail-music" title="一起听歌"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
   <button type="button" class="rail-ic" id="rail-arena" title="擂台"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="13" y2="19"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 17.5 21 11 21 3 13 3 6.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/></svg></button>
   <button type="button" class="rail-ic" id="rail-member" title="开通会员"><svg viewBox="0 0 48 48"><defs><linearGradient id="crownV2Rail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#f6c453"/><stop offset=".8" stop-color="#e8930c"/><stop offset="1" stop-color="#c46a06"/></linearGradient><linearGradient id="crownV2Railb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8930c"/><stop offset=".5" stop-color="#ffd97a"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownV2Rail)" d="M7 34.5 4.8 15.2c-.1-1.2 1.2-2 2.2-1.3l8.6 6.1c.7.5 1.7.3 2.2-.4l5-8.6c.5-.9 1.9-.9 2.4 0l5 8.6c.5.7 1.5.9 2.2.4l8.6-6.1c1-.7 2.3.1 2.2 1.3L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z"/><path fill="#fff" opacity=".28" d="M24 10.6 18 21.6l6 3.4 6-3.4-6-11Z"/><path fill="#b97a08" opacity=".35" d="M7 34.5 4.8 15.2l9 6.4L24 25l10.2-3.4 9-6.4L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z" transform="translate(0 1.6)"/><circle cx="5.4" cy="11.6" r="3" fill="#f6c453"/><circle cx="5.4" cy="11.6" r="1.2" fill="#ffe9a8"/><circle cx="24" cy="7.4" r="3.4" fill="#ffd97a"/><circle cx="24" cy="7.4" r="1.4" fill="#fff3cf"/><circle cx="42.6" cy="11.6" r="3" fill="#d67cf6"/><circle cx="42.6" cy="11.6" r="1.2" fill="#f0d4ff"/><path fill="#8b7cf6" d="M24 23.4l2.7 3.6-2.7 3.6-2.7-3.6L24 23.4Z"/><path fill="#fff" opacity=".8" d="M24 23.4l2.7 3.6H21.3L24 23.4Z"/><circle cx="13.5" cy="29" r="1.9" fill="#2aa8c9"/><circle cx="34.5" cy="29" r="1.9" fill="#e85d75"/><rect x="7" y="38.6" width="34" height="4.6" rx="2.3" fill="url(#crownV2Railb)"/><circle cx="15" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="24" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="33" cy="40.9" r="1.3" fill="#fff" opacity=".9"/></svg></button>
+  <button type="button" class="rail-ic" id="rail-poll" title="发起投票"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg></button>
+  <button type="button" class="rail-ic" id="rail-checkin" title="每日签到"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg><span class="dot"></span></button>
+  <button type="button" class="rail-ic" id="rail-board" title="积分榜"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></button>
   <div class="rail-sp"></div>
   <button type="button" class="rail-ic" id="rail-settings" title="主题与设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </nav>
@@ -1287,6 +1334,36 @@
   <div id="fb-admin" style="display:none">
     <h4>收到的反馈（仅管理员可见）</h4>
     <div id="fb-list"></div>
+  </div>
+</div>
+<div id="poll-mask"></div>
+<div id="poll-modal">
+  <h3>发起投票</h3>
+  <input type="text" id="poll-question" maxlength="60" placeholder="投票问题，例如：今晚听什么风格的歌？">
+  <div id="poll-options">
+    <input type="text" class="poll-option" maxlength="20" placeholder="选项 1">
+    <input type="text" class="poll-option" maxlength="20" placeholder="选项 2">
+    <input type="text" class="poll-option" maxlength="20" placeholder="选项 3（可选）">
+    <input type="text" class="poll-option" maxlength="20" placeholder="选项 4（可选）">
+  </div>
+  <div class="poll-hours" id="poll-hours">
+    <button type="button" data-h="1">1 小时</button>
+    <button type="button" data-h="6">6 小时</button>
+    <button type="button" data-h="24" class="sel">24 小时</button>
+  </div>
+  <div class="me-actions">
+    <button type="button" class="ghost" id="poll-cancel">取消</button>
+    <button type="button" id="poll-send">发起投票</button>
+  </div>
+</div>
+<div id="board-mask"></div>
+<div id="board-modal">
+  <h3>积分榜</h3>
+  <div id="board-list"><p style="color:var(--muted);font-size:13px">加载中…</p></div>
+  <div id="board-me"></div>
+  <div class="me-actions" style="margin-top:14px">
+    <button type="button" class="ghost" id="board-close">关闭</button>
+    <button type="button" id="board-checkin">今日签到</button>
   </div>
 </div>
 <div id="battle-history-mask"></div>
@@ -1535,11 +1612,57 @@
   let selfMemberLevel = 0;
   let onlineMembers = new Map();
   const ICON_RECALL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+  const myPollChoices = new Map();
+  function renderPollCard(el, poll) {
+    const ended = Date.now() > poll.ends;
+    const mine = myPollChoices.has(poll.id) ? myPollChoices.get(poll.id) : poll.myChoice;
+    el.innerHTML = "";
+    const head = document.createElement("div"); head.className = "poll-head";
+    const tag = document.createElement("span"); tag.className = "poll-tag"; tag.textContent = "投票";
+    const who = document.createElement("span"); who.textContent = poll.creator + " 发起";
+    head.append(tag, who);
+    const q = document.createElement("div"); q.className = "poll-q"; q.textContent = poll.question;
+    el.append(head, q);
+    poll.options.forEach((opt, i) => {
+      const n = poll.counts[i] || 0;
+      const pct = poll.total ? Math.round(n * 100 / poll.total) : 0;
+      const btn = document.createElement("button"); btn.type = "button";
+      btn.className = "poll-opt" + (mine === i ? " mine" : "");
+      btn.disabled = ended;
+      const fill = document.createElement("span"); fill.className = "poll-fill"; fill.style.width = pct + "%";
+      const row = document.createElement("span"); row.className = "poll-row";
+      const label = document.createElement("span"); label.textContent = (mine === i ? "✓ " : "") + opt;
+      const num = document.createElement("span"); num.className = "poll-n";
+      num.textContent = poll.total ? n + " 票 · " + pct + "%" : "";
+      row.append(label, num);
+      btn.append(fill, row);
+      btn.onclick = () => send({ type: "poll_vote", pollId: poll.id, choice: i });
+      el.append(btn);
+    });
+    const foot = document.createElement("div"); foot.className = "poll-foot";
+    const left = document.createElement("span");
+    left.textContent = poll.total + " 人已投" + (mine === null || mine === undefined ? " · 点选项投票，可改票" : "");
+    const right = document.createElement("span");
+    right.textContent = ended ? "已结束" : "截止 " + new Date(poll.ends).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    foot.append(left, right);
+    el.append(foot);
+    el._poll = poll;
+  }
   function addMsg(m, scroll = true) {
     if (m.kind === "poke") {
       const el = document.createElement("div");
       el.className = "sys";
       el.textContent = m.text;
+      log.append(el);
+      if (m.id) rowsById.set(m.id, { row: el, m });
+      if (scroll) log.scrollTop = log.scrollHeight;
+      return;
+    }
+    if (m.kind === "poll" && m.poll) {
+      const el = document.createElement("div");
+      el.className = "poll-card";
+      el.dataset.pollId = m.poll.id;
+      renderPollCard(el, m.poll);
       log.append(el);
       if (m.id) rowsById.set(m.id, { row: el, m });
       if (scroll) log.scrollTop = log.scrollHeight;
@@ -2142,6 +2265,11 @@
       <li>文字对战：100 血 20 怒气，随机技能模板，暴击/斩杀/吸血/护盾/狂怒，怒气满放绝招</li>
       <li>全房间实时观战，观战者点表情助威飘字；参战双方在擂台里有专属对话区；打完擂台自动收起，点标题可展开战报</li>
     </ul>
+    <h4>投票与签到</h4>
+    <ul>
+      <li>左侧柱状图图标发起投票：填问题和 2-4 个选项，选 1/6/24 小时，全房间点选项投票、实时看票数占比，可改票</li>
+      <li>左侧日历图标每日签到得积分，连续签到奖励递增，会员额外加分；奖杯图标看积分榜，资料卡也显示积分</li>
+    </ul>
     <h4>会员</h4>
     <ul>
       <li>点左侧皇冠开通会员：黄金 ¥128/30天、铂金 ¥328/90天、钻石 ¥648/365天，微信/支付宝扫码支付；三档都有等级徽章与开通播报，铂金起加渐变名字、气泡光晕和 120 秒语音，钻石另有进场播报</li>
@@ -2159,6 +2287,8 @@
       <li>遇到 bug 或想要新功能，点顶部「反馈」告诉房主</li>
     </ul>`;
   const HELP_LOG = `
+    <h4>2026-12-29 · 投票与签到</h4>
+    <ul><li>发起投票全房间实时计票；每日签到攒积分，积分榜看排名</li></ul>
     <h4>2026-12-29 · 会员徽章</h4>
     <ul><li>左侧皇冠扫码开通会员，黄金/铂金/钻石三档等级徽章全房间可见</li>
     <li>历史消息静默加载不再跳屏</li></ul>
@@ -2954,6 +3084,7 @@
             $("pc-name").insertAdjacentHTML("beforeend", memberBadge(m.memberLevel));
             $("pc-status").innerHTML += " · " + (MEMBER_NAMES[m.memberLevel] || "") + "会员至 " + new Date(m.memberUntil).toLocaleDateString("zh-CN");
           }
+          if (m.points) $("pc-status").innerHTML += " · " + m.points + " 积分" + (m.streak > 1 ? "（连签 " + m.streak + " 天）" : "");
           $("pc-msgs").textContent = m.msgCount;
           $("pc-imgs").textContent = m.imageCount;
           $("pc-songs-n").textContent = m.songs.length ? m.songs.length + "+" : "0";
@@ -2962,6 +3093,22 @@
             : "还没点过歌";
           if (m.firstSeen) $("pc-songs").textContent += " · 首次发言 " + new Date(m.firstSeen).toLocaleDateString("zh-CN");
         }
+      } else if (m.type === "poll_update") {
+        document.querySelectorAll('.poll-card[data-poll-id="' + m.pollId + '"]').forEach((el) => {
+          if (el._poll) { el._poll.counts = m.counts; el._poll.total = m.total; renderPollCard(el, el._poll); }
+        });
+      } else if (m.type === "poll_mine") {
+        myPollChoices.set(m.pollId, m.choice);
+        document.querySelectorAll('.poll-card[data-poll-id="' + m.pollId + '"]').forEach((el) => {
+          if (el._poll) renderPollCard(el, el._poll);
+        });
+      } else if (m.type === "checkin_result") {
+        $("rail-checkin").classList.remove("todo");
+        addSys(m.already ? "今天已经签到过了，连续 " + m.streak + " 天，共 " + m.points + " 积分"
+          : "签到成功 +" + m.reward + " 积分，连续 " + m.streak + " 天，共 " + m.points + " 积分");
+        if ($("board-modal").classList.contains("open")) send({ type: "points_board" });
+      } else if (m.type === "points_board") {
+        renderBoard(m);
       } else if (m.type === "member_order") {
         onMemberOrder(m);
       } else if (m.type === "member") {
@@ -2970,6 +3117,7 @@
         showAnnouncement(m.announcement);
       } else if (m.type === "you") {
         selfMemberUntil = m.memberUntil || 0;
+        $("rail-checkin").classList.toggle("todo", !m.checkedToday);
         selfMemberLevel = m.member || 0;
         if (m.name !== nameInput.value.trim()) {
           nameInput.value = m.name;
@@ -3224,6 +3372,57 @@
   });
 </script>
 <script>
+  // 投票 / 签到 / 积分榜
+  function renderBoard(m) {
+    const list = $("board-list");
+    list.innerHTML = "";
+    if (!m.rows.length) list.innerHTML = '<p style="color:var(--muted);font-size:13px">还没有人签到，来做第一个吧</p>';
+    m.rows.forEach((r, i) => {
+      const row = document.createElement("div");
+      row.className = "board-row" + (i < 3 ? " top" + (i + 1) : "");
+      const rank = document.createElement("span"); rank.className = "board-rank"; rank.textContent = i + 1;
+      const name = document.createElement("span"); name.className = "board-name"; name.textContent = r.name;
+      const streak = document.createElement("span"); streak.className = "board-streak";
+      streak.textContent = r.streak > 1 ? "连签 " + r.streak + " 天" : "";
+      const pts = document.createElement("span"); pts.className = "board-pts"; pts.textContent = r.points + " 分";
+      row.append(rank, name, streak, pts);
+      list.append(row);
+    });
+    $("board-me").textContent = m.me
+      ? "我：" + m.me.points + " 积分" + (m.me.streak ? "，连续签到 " + m.me.streak + " 天" : "") + (m.me.checkedToday ? "，今天已签到" : "，今天还没签到")
+      : "我：还没签到过，签到得积分，连续签到奖励递增，会员额外加分";
+    $("board-checkin").textContent = m.me && m.me.checkedToday ? "今日已签到" : "今日签到";
+    $("board-checkin").disabled = !!(m.me && m.me.checkedToday);
+  }
+  const closePoll = () => { $("poll-modal").classList.remove("open"); $("poll-mask").classList.remove("open"); };
+  const closeBoard = () => { $("board-modal").classList.remove("open"); $("board-mask").classList.remove("open"); };
+  $("rail-poll").onclick = () => { $("poll-modal").classList.add("open"); $("poll-mask").classList.add("open"); $("poll-question").focus(); };
+  $("poll-cancel").onclick = closePoll;
+  $("poll-mask").onclick = closePoll;
+  let pollHours = 24;
+  $("poll-hours").querySelectorAll("button").forEach((b) => {
+    b.onclick = () => {
+      pollHours = Number(b.dataset.h);
+      $("poll-hours").querySelectorAll("button").forEach((x) => x.classList.toggle("sel", x === b));
+    };
+  });
+  $("poll-send").onclick = () => {
+    const question = $("poll-question").value.trim();
+    const options = [...document.querySelectorAll(".poll-option")].map((i) => i.value.trim()).filter(Boolean);
+    if (!question || options.length < 2) { addSys("投票要有问题和至少两个选项"); return; }
+    send({ type: "poll_create", question, options, hours: pollHours });
+    $("poll-question").value = "";
+    document.querySelectorAll(".poll-option").forEach((i) => { i.value = ""; });
+    closePoll();
+  };
+  $("rail-checkin").onclick = () => send({ type: "checkin" });
+  $("rail-board").onclick = () => {
+    $("board-modal").classList.add("open"); $("board-mask").classList.add("open");
+    send({ type: "points_board" });
+  };
+  $("board-close").onclick = closeBoard;
+  $("board-mask").onclick = closeBoard;
+  $("board-checkin").onclick = () => send({ type: "checkin" });
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=152").then((r) => r.update()).catch(() => {});
 </script>
 
