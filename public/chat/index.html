@@ -1917,7 +1917,7 @@
       <div id="fish-share"><button type="button" id="share-copy">复制分享文案</button><button type="button" id="share-chat" class="alt">发到聊天室</button></div>
       <div id="fish-gear"></div>
     </div>
-    <div id="fish-pane-dex" hidden><div class="dex-grid" id="dex-grid"></div><div id="dex-desc">点一条鱼看介绍</div></div>
+    <div id="fish-pane-dex" hidden><div id="fish-ach"></div><div class="dex-grid" id="dex-grid"></div><div id="dex-desc">点一条鱼看介绍</div></div>
     <div id="fish-pane-rank" hidden><div class="fish-recent" id="fish-recent"></div></div>
   </div>
 </div>
@@ -4200,6 +4200,24 @@
   function renderFishBoard(m) {
     fishSpecies = m.species || {};
     renderDex();
+    const total = m.me ? m.me.total : 0, best = m.me ? m.me.best : 0;
+    const distinct = new Set(Object.keys(fishSpecies).map((n) => n.replace(/^(棱彩|发光|异色)/, ""))).size;
+    const prismatic = Object.keys(fishSpecies).some((n) => n.startsWith("棱彩"));
+    const glow = Object.keys(fishSpecies).some((n) => n.startsWith("发光"));
+    const ACH = [
+      ["初入江湖", total >= 1, "钓到第一条鱼"], ["小有收获", total >= 30, "累计 30 条"],
+      ["百竿老手", total >= 100, "累计 100 条"], ["千竿宗师", total >= 1000, "累计 1000 条"],
+      ["稀有猎手", best >= 2, "钓到稀有鱼"], ["史诗收藏家", best >= 3, "钓到史诗鱼"],
+      ["传说猎手", best >= 4, "钓到传说鱼"], ["发光之缘", glow, "钓到发光词条"],
+      ["棱彩之光", prismatic, "钓到棱彩词条"], ["图鉴过半", distinct >= 15, "收集 15 种"],
+      ["图鉴大师", distinct >= 30, "集齐 30 种"],
+    ];
+    const got = ACH.filter((a) => a[1]).length;
+    $("fish-ach").innerHTML = '<div style="font-weight:700;margin:4px 0 8px">成就徽章 ' + got + "/" + ACH.length
+      + ' · 图鉴 ' + distinct + '/30</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">'
+      + ACH.map((a) => '<span title="' + a[2] + '" style="padding:5px 10px;border-radius:999px;font-size:12.5px;'
+        + (a[1] ? "background:linear-gradient(135deg,#f6c453,#e8930c);color:#fff;font-weight:600" : "background:rgba(120,140,170,.15);color:var(--muted)")
+        + '">' + (a[1] ? "🏅 " : "🔒 ") + a[0] + '</span>').join("") + '</div>';
     const box = $("fish-recent");
     box.innerHTML = "";
     const head = document.createElement("div");
@@ -4427,7 +4445,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=177").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=178").then((r) => r.update()).catch(() => {});
 </script>
 
 
