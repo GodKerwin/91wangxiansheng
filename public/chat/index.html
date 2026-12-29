@@ -3806,22 +3806,23 @@
       } else if (m.type === "fish_result") {
         onFishResult(m);
       } else if (m.type === "fish_gear") {
-        const prevPts = fishGear && fishGear.points;
-        fishGear = m.gear; if (m.points != null) fishGear.points = m.points; fishWeatherInfo = m.weather; renderGear();
+        const prevPts = myPoints;
+        fishGear = m.gear; fishWeatherInfo = m.weather; syncPoints(m.points); renderGear();
         if (prevPts != null && m.points != null && m.points < prevPts) toast("购买成功，扣除 " + (prevPts - m.points) + " 分，余额 " + m.points + " 分", "ok");
       } else if (m.type === "fish_trait") {
-        if (m.ok) { if (fishGear) { fishGear.rod_trait = m.trait; if (m.points != null) fishGear.points = m.points; } renderGear(); toast("鱼竿已改装为" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait] + (m.points != null ? "，余额 " + m.points + " 分" : ""), "ok"); }
+        if (m.ok) { if (fishGear) fishGear.rod_trait = m.trait; syncPoints(m.points); renderGear(); toast("鱼竿已改装为" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait] + (m.points != null ? "，余额 " + m.points + " 分" : ""), "ok"); }
         else toast(m.error || "改装失败", "err");
       } else if (m.type === "fish_quest") {
-        fishQuest = m.quest; renderGear();
+        fishQuest = m.quest; syncPoints(m.points); renderGear();
         if (m.ok) toast("每日钓鱼任务完成，+" + m.reward + " 积分（共 " + m.points + "）");
       } else if (m.type === "fish_board") {
         fishQuest = m.quest || fishQuest;
-        if (m.gear) { const keepPts = fishGear && fishGear.points; fishGear = m.gear; fishGear.points = m.points != null ? m.points : keepPts; fishWeatherInfo = m.weather; renderGear(); }
-        if (m.me) $("fish-meta").textContent = "共钓 " + m.me.total + " 条 · 积分余额 " + (m.points || 0) + " 分 · 稀有以上全房播报";
+        if (m.me) myFishTotal = m.me.total;
+        if (m.gear) { fishGear = m.gear; fishWeatherInfo = m.weather; }
+        syncPoints(m.points); if (m.gear) renderGear();
         renderFishBoard(m);
       } else if (m.type === "shop_state") {
-        renderShop(m);
+        syncPoints(m.points); renderShop(m);
       } else if (m.type === "poll_update") {
         document.querySelectorAll('.poll-card[data-poll-id="' + m.pollId + '"]').forEach((el) => {
           if (el._poll) { el._poll.counts = m.counts; el._poll.total = m.total; renderPollCard(el, el._poll); }
@@ -3835,6 +3836,7 @@
         $("rail-checkin").classList.remove("todo");
         toast(m.already ? "今天已经签到过了，连续 " + m.streak + " 天，共 " + m.points + " 积分"
           : "签到成功 +" + m.reward + " 积分，连续 " + m.streak + " 天，共 " + m.points + " 积分");
+        syncPoints(m.points); renderGear();
         if ($("board-modal").classList.contains("open")) send({ type: "points_board" });
       } else if (m.type === "points_board") {
         renderBoard(m);
@@ -4215,7 +4217,7 @@
       card.querySelector(".c-name").textContent = m.fish;
       requestAnimationFrame(() => card.classList.add("show"));
       setTimeout(() => card.classList.remove("show"), 3400);
-      $("fish-meta").textContent = "共钓 " + m.total + " 条 · 积分余额 " + m.points + " 分 · 稀有以上全房播报";
+      myFishTotal = m.total; syncPoints(m.points); renderGear();
 
       send({ type: "fish_board" });
     }
@@ -4227,7 +4229,14 @@
   const BAITS = ["商品面饵", "蚯蚓", "活虾饵", "红虫", "沙蚕"];
   const ROD_COST = [0, 80, 180, 360, 620, 1000, 1600, 2500];
   const ROD_NAMES = ["", "竹木手竿", "玻璃钢竿", "低碳素竿", "中碳素竿", "高碳素竿", "超高碳竿", "纳米硼纤维竿", "钛合金竿"];
-  let fishGear = null, fishWeatherInfo = null, fishQuest = null;
+  let fishGear = null, fishWeatherInfo = null, fishQuest = null, myPoints = null, myFishTotal = null;
+  function syncPoints(pts) {
+    if (pts == null) return;
+    myPoints = pts;
+    if (fishGear) fishGear.points = pts;
+    const sp = $("shop-points"); if (sp && sp.textContent !== "加载中…") sp.textContent = pts + " 积分";
+    if (myFishTotal != null) $("fish-meta").textContent = "共钓 " + myFishTotal + " 条 · 积分余额 " + pts + " 分 · 稀有以上全房播报";
+  }
   function renderGear() {
     const box = $("fish-gear");
     if (!fishGear) { box.innerHTML = ""; return; }
@@ -4561,7 +4570,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=204").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=205").then((r) => r.update()).catch(() => {});
 </script>
 
 
