@@ -1289,7 +1289,7 @@
     background:linear-gradient(90deg,#1593d6,#37c3a5); box-shadow:0 10px 24px rgba(21,147,214,.4);
     transition:transform .15s, filter .15s; }
   .fish-cast-btn:hover:not(:disabled) { transform:translateY(-2px); filter:brightness(1.06); }
-  .fish-cast-btn:disabled { background:rgba(127,160,190,.45); box-shadow:none; cursor:default; }
+  #fish-cast.fish-cast-btn:disabled { background:rgba(127,160,190,.45); box-shadow:none; cursor:default; }
   .dex-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:9px; }
   .dex-cell { border-radius:14px; padding:10px 4px 8px; text-align:center; border:2px solid var(--line); }
   .dex-cell svg { width:46px; }
@@ -1682,9 +1682,9 @@
   .fs-tabs button { border-radius:11px; font-weight:700; }
   .fs-tabs button.on { background:linear-gradient(135deg,#1593d6,#37c3a5); color:#fff; box-shadow:0 4px 12px rgba(21,147,214,.35); }
   .pond { border-radius:18px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.35), 0 10px 24px rgba(11,94,138,.25); }
-  .fish-cast-btn { background:linear-gradient(135deg,#ff9a3d,#ff6b35); font-size:17px; font-weight:800; letter-spacing:3px;
+  #fish-cast.fish-cast-btn { background:linear-gradient(135deg,#ff9a3d,#ff6b35); font-size:17px; font-weight:800; letter-spacing:3px;
     border-radius:16px; box-shadow:0 8px 20px rgba(255,107,53,.4); }
-  .fish-cast-btn:disabled { background:linear-gradient(135deg,#9db8c6,#7d9db0); box-shadow:none; }
+  #fish-cast.fish-cast-btn:disabled { background:linear-gradient(135deg,#9db8c6,#7d9db0); box-shadow:none; }
   #fish-auto { border-radius:14px; font-weight:700; }
   #fish-gear { background:linear-gradient(180deg,rgba(21,147,214,.06),rgba(55,195,165,.05));
     border:1px solid rgba(21,147,214,.18); border-radius:16px; padding:12px; }
@@ -4491,7 +4491,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=189").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=190").then((r) => r.update()).catch(() => {});
 </script>
 
 
