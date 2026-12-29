@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.181";
+const VERSION = "2026-12-29.182";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -601,11 +601,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       }
       const quality = reaction < 350 ? "perfect" : reaction < 700 ? "good" : "normal";
       const FISH = [
-        { rarity: 0, label: "普通", pts: 2, names: ["小鲫鱼", "小鲤鱼", "泥鳅", "小虾米", "河蚌", "小金鱼"] },
+        { rarity: 0, label: "普通", pts: 2, names: ["小鲫鱼", "小鲤鱼", "泥鳅", "青虾", "三角帆蚌", "金鱼"] },
         { rarity: 1, label: "优良", pts: 5, names: ["鲈鱼", "草鱼", "黑鱼", "鲶鱼", "黄鳝", "鳜鱼", "河豚"] },
-        { rarity: 2, label: "稀有", pts: 12, names: ["锦鲤", "银龙鱼", "娃娃鱼", "金钱龟", "六角恐龙", "孔雀鲈", "帝王蟹"] },
-        { rarity: 3, label: "史诗", pts: 30, names: ["长江白鲟", "中华鲟", "金龙鱼", "蓝光水母", "金海马"] },
-        { rarity: 4, label: "传说", pts: 100, names: ["龙王的胡须", "千年锦鲤王", "任意门漂流瓶", "鲸鲨", "凤凰鱼"] },
+        { rarity: 2, label: "稀有", pts: 12, names: ["锦鲤", "银龙鱼", "大鲵", "金钱龟", "美西螈", "孔雀鲈", "帝王蟹"] },
+        { rarity: 3, label: "史诗", pts: 30, names: ["长江白鲟", "中华鲟", "金龙鱼", "海月水母", "大海马"] },
+        { rarity: 4, label: "传说", pts: 100, names: ["达氏鲟", "昭和锦鲤", "漂流瓶", "鲸鲨", "半月斗鱼"] },
       ];
       const gear = this.sql.exec("SELECT rod, bait, spot, combo FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] || { rod: 1, bait: 0, spot: 0, combo: 0 };
       const wx = fishWeather();
