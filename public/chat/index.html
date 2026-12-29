@@ -57,7 +57,8 @@
     margin-left: auto; border: 0; border-radius: 999px; padding: 5px 14px; cursor: pointer;
     background: #fff; color: var(--blue-dark); font-size: 13px; font-weight: 600;
   }
-  #log { flex: 1; overflow-y: auto; padding: 8px 14px 16px; display: flex; flex-direction: column; gap: 12px; scroll-behavior: smooth; }
+  /* 不设 scroll-behavior:smooth：历史前插的位置恢复会被动画成可见滚动；需要平滑的地方显式传 behavior */
+  #log { flex: 1; overflow-y: auto; padding: 8px 14px 16px; display: flex; flex-direction: column; gap: 12px; }
   .row { display: flex; gap: 8px; max-width: 86%; align-items: flex-start; animation: pop .18s ease; }
   @keyframes pop { from { opacity: 0; transform: translateY(4px); } }
   .row.mine { align-self: flex-end; flex-direction: row-reverse; }
@@ -692,7 +693,7 @@
   #composer { margin:10px 14px 14px; border-radius:18px; }
   /* 性能：减少大阴影与模糊 */
   * { -webkit-tap-highlight-color:transparent; }
-  #log img.chat-img, #log video.chat-video { content-visibility:auto; }
+  #log img.chat-img, #log video.chat-video { content-visibility:auto; contain-intrinsic-size:auto 220px; }
   .rail-ic { color:var(--muted); display:grid; place-items:center; }
   .rail-ic svg { width:21px; height:21px; }
   .rail-ic.on { color:#fff; }
@@ -1490,7 +1491,7 @@
   document.addEventListener("click", (ev) => {
     if (!ev.target.closest(".row")) document.querySelectorAll(".row.show").forEach((r) => r.classList.remove("show"));
   });
-  $("to-bottom").onclick = () => { log.scrollTop = log.scrollHeight; $("to-bottom").classList.remove("open"); };
+  $("to-bottom").onclick = () => { log.scrollTo({ top: log.scrollHeight, behavior: "smooth" }); $("to-bottom").classList.remove("open"); };
   log.addEventListener("scroll", () => {
     if (log.scrollHeight - log.scrollTop - log.clientHeight < 120) $("to-bottom").classList.remove("open");
   });
@@ -2246,35 +2247,70 @@
   let userScrolled = false; const enteredAt = Date.now();
   log.addEventListener("wheel", () => { userScrolled = true; }, { passive: true });
   log.addEventListener("touchmove", () => { userScrolled = true; }, { passive: true });
-  log.addEventListener("scroll", () => {
-    if (userScrolled && Date.now() - enteredAt > 1500 && log.scrollTop < 600 && !historyDone && !loadingMore && oldestId) {
+  // 提前量要够大：快速上滑时在撞到顶部之前就把上一页拉回来，撞顶再补必然跳
+  const historyThreshold = () => Math.max(1200, log.clientHeight * 1.5);
+  function maybeLoadMore() {
+    if (userScrolled && Date.now() - enteredAt > 800 && log.scrollTop < historyThreshold() && !historyDone && !loadingMore && oldestId) {
       loadingMore = true;
       send({ type: "history_more", before: oldestId });
     }
-  });
+  }
+  log.addEventListener("scroll", maybeLoadMore);
+  setTimeout(maybeLoadMore, 900);
   function prependHistory(messages) {
     loadingMore = false;
     if (!messages.length) { historyDone = true; return; }
+    // 锚点：当前第一条可见内容，及其相对 log 顶部的偏移；前插后把偏移恢复原样
+    const logTop = log.getBoundingClientRect().top;
+    let anchor = null, anchorOffset = 0;
+    for (const child of log.children) {
+      const r = child.getBoundingClientRect();
+      if (r.bottom > logTop) { anchor = child; anchorOffset = r.top - logTop; break; }
+    }
     const prevH = log.scrollHeight, prevTop = log.scrollTop;
-    const frag = document.createDocumentFragment();
-    const keep = log.firstChild;
-    // 临时渲染到片段：借 addMsg 逻辑逐条构建后前插
+    // addMsg 依赖 lastDateLabel/lastRendered 做日期分隔与分组，前插旧消息时先存档、从干净状态构建、再恢复，
+    // 否则分隔线会漏在列表底部、分组状态被旧消息污染
+    const savedDateLabel = lastDateLabel, savedRendered = lastRendered;
+    lastDateLabel = ""; lastRendered = null;
     const tmp = document.createElement("div");
-    const realLog = log;
     log.classList.add("no-anim");
     messages.forEach((x) => {
+      const before = new Set(log.childNodes);
       addMsg(x, false);
-      const rec = rowsById.get(x.id); const el = (rec && rec.row) || log.lastElementChild;
-      if (el) tmp.append(el);
+      for (const node of [...log.childNodes]) if (!before.has(node)) tmp.append(node);
     });
+    // 边界去重：本批最后一组日期与现有第一条分隔线同日时，去掉本批的分隔线
+    const firstExisting = log.firstElementChild;
+    if (firstExisting && firstExisting.classList.contains("date-sep")) {
+      const seps = tmp.querySelectorAll(".date-sep");
+      const lastSep = seps[seps.length - 1];
+      if (lastSep && lastSep.textContent === firstExisting.textContent) lastSep.remove();
+    }
+    const media = [...tmp.querySelectorAll("img,video")];
+    const frag = document.createDocumentFragment();
     while (tmp.firstChild) frag.append(tmp.firstChild);
-    log.insertBefore(frag, keep);
+    log.insertBefore(frag, log.firstChild);
+    lastDateLabel = savedDateLabel; lastRendered = savedRendered;
     oldestId = messages[0].id;
-    const restore = () => { log.scrollTop = prevTop + (log.scrollHeight - prevH); };
+    // 同步恢复（绘制前完成，用户看不到跳动）；不用延时恢复，那会和用户自己的滚动打架
+    const restore = () => {
+      if (anchor && anchor.isConnected) {
+        const delta = anchor.getBoundingClientRect().top - log.getBoundingClientRect().top - anchorOffset;
+        if (delta) log.scrollTop += delta;
+      } else {
+        log.scrollTop = prevTop + (log.scrollHeight - prevH);
+      }
+    };
     restore();
-    requestAnimationFrame(restore);
-    setTimeout(restore, 60); setTimeout(restore, 300);
+    // 本批图片/视频晚加载撑高时，若在视口上方，按锚点偏移补偿，画面不动
+    media.forEach((el) => {
+      const onReady = () => { if (el.getBoundingClientRect().bottom < log.getBoundingClientRect().top) restore(); };
+      el.addEventListener("load", onReady, { once: true });
+      el.addEventListener("loadedmetadata", onReady, { once: true });
+    });
     requestAnimationFrame(() => log.classList.remove("no-anim"));
+    // 还在顶部附近就链式预加载下一页，快速上滑也不撞顶
+    maybeLoadMore();
   }
 
   // 语音消息：点麦克风开始/结束录音，最长 60 秒
@@ -2516,7 +2552,8 @@
         m.messages.forEach((x) => addMsg(x, false));
         oldestId = m.messages.length ? m.messages[0].id : 0;
         historyDone = m.messages.length < 40;
-        const toBottom = () => { log.scrollTop = log.scrollHeight; };
+        // 用户已经开始上滑看历史时，不再被延时/图片加载拽回底部
+        const toBottom = () => { if (!userScrolled) log.scrollTop = log.scrollHeight; };
         requestAnimationFrame(toBottom);
         [80, 250, 600, 1200].forEach((t) => setTimeout(toBottom, t));
         log.querySelectorAll("img,video").forEach((el) => {

@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.136";
+const VERSION = "2026-12-29.137";
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
@@ -741,6 +741,15 @@ export class ChatRoom {
         .toArray().map((r) => r.title);
       const online = this.state.getWebSockets()
         .some((w) => w.readyState === 1 && w.deserializeAttachment()?.name === target);
+      // battles 只有 id/data/ts 三列，胜负在 data JSON 里（from/to/winner），不能按列查
+      let wins = 0, losses = 0;
+      for (const r of this.sql.exec("SELECT data FROM battles").toArray()) {
+        try {
+          const b = JSON.parse(r.data);
+          if (b.winner === target) wins++;
+          else if (b.from === target || b.to === target) losses++;
+        } catch {}
+      }
       ws.send(JSON.stringify({
         type: "profile", name: target,
         msgCount: agg.n || 0, imageCount: agg.imgs || 0,
@@ -748,8 +757,7 @@ export class ChatRoom {
         online, songs,
         sig: this.sql.exec("SELECT sig FROM signatures WHERE name = ?", target).toArray()[0]?.sig || "",
         avatarId: this.sql.exec("SELECT image_id FROM avatars WHERE name = ?", target).toArray()[0]?.image_id || null,
-        wins: this.sql.exec("SELECT COUNT(*) AS n FROM battles WHERE winner = ?", target).one().n || 0,
-        losses: this.sql.exec("SELECT COUNT(*) AS n FROM battles WHERE (a = ? OR b = ?) AND winner != ?", target, target, target).one().n || 0,
+        wins, losses,
       }));
       return;
     }
