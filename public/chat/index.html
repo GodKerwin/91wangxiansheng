@@ -1361,6 +1361,40 @@
     #main-col { padding-bottom:62px; }
     #apps-panel { left:10px; right:10px; width:auto; bottom:74px; }
   }
+
+  /* v157 美术打磨：插画场景 + 细节 */
+  .pond { background:linear-gradient(180deg,#8fd4f7,#14719f); height:250px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.35), 0 14px 34px rgba(10,80,130,.28); }
+  .pond .sun, .pond .cloud, .pond .hills, .pond .dock, .pond .rod, .pond .line, .pond .swim { display:none; }
+  .pond .bobber { left:61%; bottom:34%; }
+  .pond.casting .bobber { bottom:31%; animation:bob .4s ease-in-out infinite; }
+  .pond .ripple { left:calc(61% - 14px); bottom:calc(34% - 8px); }
+  .pond::after { content:""; position:absolute; inset:auto 0 0; height:64px;
+    background:linear-gradient(180deg,transparent,rgba(4,50,80,.38)); pointer-events:none; }
+  .pond .fish-result { z-index:2; }
+  .fs-head.shop { min-height:118px;
+    display:flex; flex-direction:column; justify-content:flex-end; }
+  .fs-head.shop::before { content:""; position:absolute; inset:0;
+    background:linear-gradient(90deg,rgba(46,16,101,.72),rgba(46,16,101,.18) 62%,transparent); }
+  .fs-head.fish { }
+  .fs-head.fish::before { content:""; position:absolute; inset:0;
+    background:linear-gradient(90deg,rgba(4,60,95,.68),rgba(4,60,95,.15) 62%,transparent); }
+  .fs-head h3, .fs-head p { text-shadow:0 2px 12px rgba(0,0,0,.45); }
+  .catch-card { box-shadow:0 24px 54px rgba(0,20,50,.45), inset 0 0 0 1px rgba(255,255,255,.45); }
+  .catch-card.r4 { box-shadow:0 0 44px rgba(255,180,40,.75), 0 24px 54px rgba(90,50,0,.5); }
+  .dex-cell { background:linear-gradient(180deg,rgba(127,180,220,.10),transparent); }
+  .dex-cell:not(.locked):hover { transform:translateY(-2px); }
+  .dex-cell { transition:transform .16s; }
+  .shop-item .swatch { position:relative; overflow:hidden; }
+  .shop-item .swatch::after { content:""; position:absolute; inset:0;
+    background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.5) 48%,transparent 62%);
+    transform:translateX(-120%); transition:transform .6s ease; }
+  .shop-item:hover .swatch::after { transform:translateX(120%); }
+  .app-tile .a-ic { box-shadow:0 8px 18px rgba(20,50,100,.28), inset 0 1px 0 rgba(255,255,255,.45); }
+  @media (max-width:600px) {
+    .pond { height:210px; }
+    .pond .bobber { left:58%; } .pond .ripple { left:calc(58% - 14px); }
+  }
 </style>
 </head>
 <body>
@@ -3732,11 +3766,18 @@
     ["长江白鲟",3],["中华鲟",3],["金龙鱼",3],
     ["龙王的胡须",4],["千年锦鲤王",4],["任意门漂流瓶",4],
   ];
+  let fishSvgSeq = 0;
   function fishSvg(color) {
-    return '<svg viewBox="0 0 64 40"><path d="M4 20c8-11 20-16 32-16 9 0 16 5 20 16-4 11-11 16-20 16C24 36 12 31 4 20Z" fill="' + color + '"/>'
-      + '<path d="M52 20l10-9v18L52 20Z" fill="' + color + '" opacity=".75"/>'
-      + '<path d="M26 7c4 4 4 22 0 26" stroke="rgba(255,255,255,.55)" stroke-width="3" fill="none" stroke-linecap="round"/>'
-      + '<circle cx="17" cy="17" r="3.2" fill="#fff"/><circle cx="17.8" cy="17" r="1.6" fill="#17324a"/></svg>';
+    const id = "fg" + (++fishSvgSeq);
+    return '<svg viewBox="0 0 72 44"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0" stop-color="#ffffff" stop-opacity=".85"/><stop offset=".35" stop-color="' + color + '"/>'
+      + '<stop offset="1" stop-color="' + color + '"/></linearGradient></defs>'
+      + '<path d="M6 22c9-12 23-18 37-18 10 0 18 6 22 18-4 12-12 18-22 18C29 40 15 34 6 22Z" fill="url(#' + id + ')"/>'
+      + '<path d="M60 22l11-11c-1 7-1 15 0 22L60 22Z" fill="' + color + '" opacity=".8"/>'
+      + '<path d="M34 6c5 5 5 27 0 32M44 8c4 5 4 23 0 28" stroke="rgba(255,255,255,.5)" stroke-width="3" fill="none" stroke-linecap="round"/>'
+      + '<path d="M30 30c4 1 7 4 8 8-5 0-9-3-11-7 1-1 2-1 3-1Z" fill="' + color + '" opacity=".65"/>'
+      + '<circle cx="20" cy="19" r="3.6" fill="#fff"/><circle cx="21" cy="19" r="1.8" fill="#17324a"/>'
+      + '<path d="M8 25c2 1.6 4.6 2 7 1.4" stroke="rgba(20,50,80,.45)" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
   }
   let fishCooldownUntil = 0, fishTimer = null, fishSpecies = {};
   function syncFishBtn() {
@@ -3927,6 +3968,24 @@
   setInterval(() => {
     $("rail-apps").classList.toggle("todo", $("rail-checkin").classList.contains("todo"));
   }, 1500);
+  // 美术素材懒加载（插画 data URI 独立文件，打开玩法时才载）
+  let artLoaded = false;
+  function loadArt() {
+    if (artLoaded) return;
+    artLoaded = true;
+    const sc = document.createElement("script");
+    sc.src = "/chat/art-data.js";
+    sc.onload = () => {
+      if (!window.CHAT_ART) return;
+      const st = document.createElement("style");
+      st.textContent = ".pond{background:url(" + window.CHAT_ART.pond + ") center/cover no-repeat}"
+        + ".fs-head.fish{background:url(" + window.CHAT_ART.pond + ") center 30%/cover no-repeat}"
+        + ".fs-head.shop{background:url(" + window.CHAT_ART.shop + ") center 38%/cover no-repeat}";
+      document.head.append(st);
+    };
+    document.head.append(sc);
+  }
+  $("rail-apps").addEventListener("click", loadArt);
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=152").then((r) => r.update()).catch(() => {});
 </script>
 
