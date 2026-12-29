@@ -2577,10 +2577,11 @@
       left = Math.max(logR.left + 6, Math.min(left, logR.right - tw - 6));
       toolbar.style.left = left + "px";
       // 固定在气泡上方；上方空间不够（贴近顶部）时翻到气泡下方
-      toolbar.style.top = (r.top - logR.top < 56 ? r.bottom + 2 : r.top - 40) + "px";
+      toolbar.style.top = (r.top < 120 ? r.bottom + 2 : r.top - 40) + "px";
       toolbar.style.zIndex = "60";
     };
     row.addEventListener("mouseenter", placeToolbar);
+    log.addEventListener("scroll", () => { row.classList.remove("show"); }, { passive: true });
     bubble.addEventListener("click", (ev) => {
       if (ev.target.closest("a,img")) return;
       document.querySelectorAll(".row.show").forEach((r) => { if (r !== row) r.classList.remove("show"); });
@@ -4716,7 +4717,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=237").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=238").then((r) => r.update()).catch(() => {});
 </script>
 
 
