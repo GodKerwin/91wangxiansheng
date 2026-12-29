@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.223";
+const VERSION = "2026-12-29.224";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -655,8 +655,10 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const gain = luck === "split" ? 3 : 1;
       if (!qr || qr.quest_day !== qday) this.sql.exec("UPDATE fishers SET quest_day = ?, quest_count = ?, quest_claimed = 0 WHERE client_id = ?", qday, gain, att.clientId);
       else this.sql.exec("UPDATE fishers SET quest_count = quest_count + ? WHERE client_id = ?", gain, att.clientId);
-      const qrow2 = this.sql.exec("SELECT quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
-      const questNow = { count: qrow2 ? qrow2.quest_count : gain, claimed: qrow2 ? qrow2.quest_claimed : 0 };
+      const dayStart = Date.parse(qday + "T00:00:00+08:00");
+      const todayN = this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ? AND ts >= ?", att.clientId, dayStart).toArray()[0].n + gain;
+      const qrow2 = this.sql.exec("SELECT quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      const questNow = { count: todayN, claimed: qrow2 ? qrow2.quest_claimed : 0 };
       for (let i = 0; i < gain; i++) this.sql.exec("INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts) VALUES (?, ?, ?, ?, ?, ?)",
         att.clientId, att.name, fish, tier.rarity, weight, now);
       const prow = this.pointsRow(att.clientId);
@@ -699,7 +701,9 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const gearRow = gearRow0 ? { ...gearRow0, total: meCount } : null;
       const qday2 = new Date(Date.now() + 8*3600e3).toISOString().slice(0,10);
       const qrow = att.clientId ? this.sql.exec("SELECT quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
-      const quest = qrow && qrow.quest_day === qday2 ? { count: qrow.quest_count || 0, claimed: qrow.quest_claimed || 0 } : { count: 0, claimed: 0 };
+      const dayStart2 = Date.parse(qday2 + "T00:00:00+08:00");
+      const todayCount = att.clientId ? this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ? AND ts >= ?", att.clientId, dayStart2).toArray()[0].n : 0;
+      const quest = { count: todayCount, claimed: qrow && qrow.quest_day === qday2 ? (qrow.quest_claimed || 0) : 0 };
       const prowB = att.clientId ? this.pointsRow(att.clientId) : null;
       ws.send(JSON.stringify({ type: "fish_board", top, recent, me: me || null, collection, species, gear: gearRow || null, weather: fishWeather(), quest, points: prowB ? prowB.points : 0, boards }));
       return;
@@ -726,7 +730,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const TIERS = [[5,20],[15,50],[30,120]];
       const qday = new Date(Date.now() + 8*3600e3).toISOString().slice(0,10);
       const qr = att.clientId ? this.sql.exec("SELECT quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
-      const count = qr && qr.quest_day === qday ? (qr.quest_count||0) : 0;
+      const dayStart3 = Date.parse(qday + "T00:00:00+08:00");
+      const count = this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ? AND ts >= ?", att.clientId, dayStart3).toArray()[0].n;
       const claimed = qr && qr.quest_day === qday ? (qr.quest_claimed||0) : 0;
       const idx = TIERS.findIndex((t,i)=> i===claimed && count>=t[0]);
       if (idx < 0) { ws.send(JSON.stringify({type:"fish_quest", ok:false, quest:{count,claimed}})); return; }
