@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.184";
+const VERSION = "2026-12-29.185";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -614,7 +614,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         + (wx.night ? 3 : wx.dawnDusk ? 2 : 0)
         + Math.min(gear.combo || 0, gear.rod_trait === "combo" ? 10 : 5) + (wx.king ? 8 : 0);
       const baseCuts = quality === "perfect" ? [30, 58, 80, 94] : quality === "good" ? [42, 70, 86, 96] : [52, 78, 91, 98];
-      const cuts = baseCuts.map((c) => Math.max(5, c - boost));
+      const effBoost = boost > 0 ? 15 * (1 - Math.exp(-boost / 20)) : boost;
+      const cuts = baseCuts.map((c) => Math.max(5, c - effBoost));
       const roll = Math.random() * 100;
       const tier = roll < cuts[0] ? FISH[0] : roll < cuts[1] ? FISH[1] : roll < cuts[2] ? FISH[2] : roll < cuts[3] ? FISH[3] : FISH[4];
       const traitRoll = Math.random() * 100;
