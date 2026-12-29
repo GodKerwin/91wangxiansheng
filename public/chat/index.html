@@ -4267,7 +4267,7 @@
     myPoints = pts;
     if (fishGear) fishGear.points = pts;
     const sp = $("shop-points"); if (sp && sp.textContent !== "加载中…") sp.textContent = pts + " 积分";
-    if (myFishTotal != null) $("fish-meta").textContent = "共钓 " + myFishTotal + " 条 · 积分余额 " + pts + " 分 · 稀有以上全房播报";
+    if (myFishTotal != null) $("fish-meta").textContent = "累计共钓 " + myFishTotal + " 条 · 积分余额 " + pts + " 分 · 稀有以上全房播报";
   }
   function applySpotArt() {
     if (!window.CHAT_ART || !fishGear) return;
@@ -4667,7 +4667,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=215").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=216").then((r) => r.update()).catch(() => {});
 </script>
 
 
