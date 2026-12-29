@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.196";
+const VERSION = "2026-12-29.197";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -535,7 +535,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const hour = d.getUTCHours();
       const night = hour >= 19 || hour < 6;
       const dawnDusk = (hour >= 5 && hour < 8) || (hour >= 17 && hour < 20);
-      const kingStart = (seed * 7 + hour * 13) % 50; const minute = d.getUTCMinutes(); const king = hour >= 9 && hour < 19 && minute >= kingStart && minute < kingStart + 10; return { w, night, dawnDusk, king, kingStart };
+      const kingStart = (seed * 7 + hour * 13) % 50; const minute = d.getUTCMinutes(); const king = hour >= 9 && hour < 19 && minute >= kingStart && minute < kingStart + 10; return { w, night, dawnDusk, king, kingStart, hour };
     };
     if (msg.type === "fish_gear") {
       if (!att.clientId) return;
