@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>聊天室 · 91wangjian</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
@@ -448,6 +449,8 @@
   .avatar.sys-avatar svg { width: 55%; height: 55%; }
   #layout { display: flex; height: 100vh; height: 100dvh; }
   #main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  html[data-theme="night"] #main-col, html[data-theme="night"] #log { background:#0d1626; }
+  html[data-theme="cyber"] #main-col, html[data-theme="cyber"] #log { background:#07070c; }
   #sidebar {
     width: 216px; flex: none; display: flex; flex-direction: column;
     border-left: 1px solid var(--line); background: rgba(255,255,255,.38);
@@ -673,7 +676,8 @@
     /* ===== 主题 ===== */
   html[data-theme="night"] { --blue:#5b8cff; --blue-dark:#8fb0ff; --ink:#e6edf7; --muted:#8fa3bd;
     --line:rgba(120,160,255,.18); --card:rgba(22,32,48,.9); }
-  html[data-theme="night"] body { background: radial-gradient(circle, rgba(120,160,255,.08) 1.2px, transparent 1.3px) 0 0/26px 26px,
+  html[data-theme="night"] { color-scheme: dark; }
+  html[data-theme="night"] body { background-color:#0d1626; background: radial-gradient(circle, rgba(120,160,255,.08) 1.2px, transparent 1.3px) 0 0/26px 26px,
     linear-gradient(180deg,#0b1220,#111c2e 40%,#0d1626); }
   html[data-theme="night"] .bubble { background:#1c2a3f; color:var(--ink); }
   html[data-theme="night"] .row.mine .bubble { background:linear-gradient(135deg,#3b6fe0,#2b52b8); color:#fff; }
@@ -891,7 +895,8 @@
   html[data-theme="linear"] #rail { background:#fff; }
   html[data-theme="linear"] .rail-ic.on { background:#111; box-shadow:none; }
   html[data-theme="cyber"] { --blue:#00c8d8; --blue-dark:#00f0ff; --ink:#e8f6ff; --muted:#7dd7e8; --line:#1e2a3a; --card:#0d1220; }
-  html[data-theme="cyber"] body { background:#07070c; }
+  html[data-theme="cyber"] { color-scheme: dark; }
+  html[data-theme="cyber"] body { background-color:#07070c; background:#07070c; }
   html[data-theme="cyber"] #rail { background:#0a0a12; }
   html[data-theme="cyber"] .rail-ic.on { background:#fcee0a; color:#000; box-shadow:0 0 18px rgba(252,238,10,.55); }
   html[data-theme="cyber"] .row { border-left:2px solid transparent; border-radius:0; }
