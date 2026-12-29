@@ -4393,13 +4393,16 @@
     if (fishPhase === "idle" && Date.now() >= fishCooldownUntil) { const b = $("fish-cast"); b.disabled = false; b.click(); }
     fishAutoTimer = setTimeout(fishAutoLoop, 1200);
   }
-  $("fish-auto").onclick = () => {
-    fishAuto = !fishAuto;
+  function setFishAuto(on) {
+    fishAuto = on;
+    try { localStorage.setItem("fish-auto", on ? "1" : "0"); } catch (e) {}
     $("fish-auto").classList.toggle("on", fishAuto);
     $("fish-auto").textContent = "挂机垂钓：" + (fishAuto ? "开（关掉窗口也会继续）" : "关");
     clearTimeout(fishAutoTimer);
     if (fishAuto) fishAutoLoop();
-  };
+  }
+  $("fish-auto").onclick = () => setFishAuto(!fishAuto);
+  try { if (localStorage.getItem("fish-auto") === "1") setFishAuto(true); } catch (e) {}
   const SHOP_ITEMS = [
     { id: "color_rose", name: "樱花粉昵称", price: 50, kind: "color", value: "#e85d9e", bg: "linear-gradient(140deg,#ffe3f0,#ffc2dc)" },
     { id: "color_ocean", name: "海洋蓝昵称", price: 50, kind: "color", value: "#1e9be0", bg: "linear-gradient(140deg,#dff3ff,#b3e0fb)" },
@@ -4536,7 +4539,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=198").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=199").then((r) => r.update()).catch(() => {});
 </script>
 
 
