@@ -1071,7 +1071,7 @@
   <div id="member-main">
     <div class="m-crown">👑</div>
     <h3>开通会员</h3>
-    <div class="m-price"><s>¥9.9/月</s> 体验期 <b>¥0</b> · 扫码即开通</div>
+    <div class="m-price"><b>¥9.9</b>/月</div>
     <div class="m-benefits">
       👑 名字旁金色会员徽章，全房间可见<br>
       ✨ 在线列表与资料卡会员标识<br>
@@ -1086,9 +1086,8 @@
     <div class="m-hint" id="m-status">二维码生成中…</div>
     <div class="m-actions">
       <button type="button" class="ghost" id="m-close">关闭</button>
-      <button type="button" id="m-direct">本机直接开通</button>
     </div>
-    <div class="m-hint">体验期模拟支付，不会实际扣费 · 有效期 30 天</div>
+    <div class="m-hint">有效期 30 天</div>
   </div>
   <div id="member-success">
     <div class="ok-ic">👑</div>
@@ -1961,7 +1960,7 @@
     </ul>
     <h4>会员</h4>
     <ul>
-      <li>点左侧皇冠开通会员：微信/支付宝扫码即开通（体验期不扣费），名字旁点亮金色会员徽章，有效期 30 天</li>
+      <li>点左侧皇冠开通会员：微信/支付宝扫码支付，名字旁点亮金色会员徽章，有效期 30 天</li>
     </ul>
     <h4>外观</h4>
     <ul>
@@ -1977,7 +1976,7 @@
     </ul>`;
   const HELP_LOG = `
     <h4>2026-12-29 · 会员徽章</h4>
-    <ul><li>左侧皇冠扫码开通会员（体验期不扣费），金色徽章全房间可见</li>
+    <ul><li>左侧皇冠扫码开通会员，金色徽章全房间可见</li>
     <li>历史消息静默加载不再跳屏</li></ul>
     <h4>2026-12-28 · 机器人与语音</h4>
     <ul><li>哆啦A梦机器人常驻在线列表，@它聊天；违规三级处罚</li>
@@ -2270,7 +2269,7 @@
     }
   }
 
-  // ---- 会员：扫码开通（体验期模拟支付，不扣费） ----
+  // ---- 会员：扫码开通 ----
   let memberChannel = "wechat";
   let pendingMemberToken = null;
   let pendingMemberUrl = null;
@@ -2335,7 +2334,6 @@
   $("m-close").onclick = closeMember;
   $("member-mask").onclick = closeMember;
   $("m-done").onclick = closeMember;
-  $("m-direct").onclick = () => { if (pendingMemberUrl) window.open(pendingMemberUrl, "_blank"); };
   function onMemberOrder(m) {
     pendingMemberToken = m.token;
     pendingMemberUrl = location.origin + (location.hostname.startsWith("chat.") ? "/member/claim" : "/chat/member/claim") +
@@ -2344,9 +2342,9 @@
     const remain = Math.max(0, Math.round((m.expires - Date.now()) / 60000));
     $("m-status").textContent = (selfMemberUntil > Date.now()
       ? "你已是会员（至 " + new Date(selfMemberUntil).toLocaleDateString("zh-CN") + "），扫码续期 30 天 · "
-      : "") + "二维码 " + remain + " 分钟内有效，扫码后自动开通";
+      : "") + "二维码 " + remain + " 分钟内有效";
     loadQrLib().then(() => drawMemberQr(pendingMemberUrl)).catch(() => {
-      $("m-status").textContent = "二维码加载失败，点「本机直接开通」也可以";
+      $("m-status").textContent = "二维码加载失败，关闭后重新打开试试";
     });
   }
   function onMemberGranted(m) {

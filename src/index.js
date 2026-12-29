@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.138";
+const VERSION = "2026-12-29.139";
 const MEMBER_DAYS = 30;
 const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
@@ -325,7 +325,7 @@ h1{font-size:24px;margin:0 0 10px}p{color:#8a6d1a;line-height:1.7;margin:0 0 22p
 a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;text-decoration:none;font-weight:700;padding:14px;border-radius:14px}
 .note{font-size:12px;color:#b39b5e;margin-top:14px}</style></head>
 <body><div class="card"><div class="ic">${ok ? "👑" : "⏰"}</div><h1>${title}</h1><p>${body}</p>
-<a href="https://chat.91wangjian.com">回到聊天室</a><div class="note">体验期模拟支付，未实际扣费</div></div></body></html>`,
+<a href="https://chat.91wangjian.com">回到聊天室</a></div></body></html>`,
       { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
     const order = token
       ? this.sql.exec("SELECT token, client_id, name, channel, expires, claimed FROM member_orders WHERE token = ?", token).toArray()[0]
