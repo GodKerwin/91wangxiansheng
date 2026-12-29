@@ -2570,14 +2570,14 @@
     const placeToolbar = () => {
       const r = bubble.getBoundingClientRect();
       const logR = log.getBoundingClientRect();
-      toolbar.style.position = "fixed";
+      toolbar.style.setProperty("position", "fixed", "important");
       toolbar.style.right = "auto";
       const tw = 248;
       let left = m.name === myName() ? r.right - tw : r.left;
       left = Math.max(logR.left + 6, Math.min(left, logR.right - tw - 6));
-      toolbar.style.left = left + "px";
+      toolbar.style.setProperty("left", left + "px", "important");
       // 固定在气泡上方；上方空间不够（贴近顶部）时翻到气泡下方
-      toolbar.style.top = (r.top < 120 ? r.bottom + 2 : r.top - 40) + "px";
+      toolbar.style.setProperty("top", (r.top < 120 ? r.bottom + 2 : r.top - 40) + "px", "important");
       toolbar.style.zIndex = "60";
     };
     row.addEventListener("mouseenter", placeToolbar);
@@ -4717,7 +4717,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=239").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=240").then((r) => r.update()).catch(() => {});
 </script>
 
 
