@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.183";
+const VERSION = "2026-12-29.184";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -54,7 +54,7 @@ export class ChatRoom {
     this.sql.exec("CREATE TABLE IF NOT EXISTS polls (id INTEGER PRIMARY KEY AUTOINCREMENT, creator TEXT NOT NULL, question TEXT NOT NULL, options TEXT NOT NULL, created INTEGER NOT NULL, ends INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS poll_votes (poll_id INTEGER NOT NULL, client_id TEXT NOT NULL, choice INTEGER NOT NULL, PRIMARY KEY (poll_id, client_id))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS fishers (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, last_cast INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0)");
-    for (const col of ["rod INTEGER DEFAULT 1", "bait INTEGER DEFAULT 0", "spot INTEGER DEFAULT 0", "combo INTEGER DEFAULT 0", "quest_day TEXT", "quest_count INTEGER DEFAULT 0", "quest_claimed INTEGER DEFAULT 0"]) {
+    for (const col of ["rod INTEGER DEFAULT 1", "bait INTEGER DEFAULT 0", "spot INTEGER DEFAULT 0", "combo INTEGER DEFAULT 0", "quest_day TEXT", "quest_count INTEGER DEFAULT 0", "quest_claimed INTEGER DEFAULT 0", "rod_trait TEXT DEFAULT ''"]) {
       try { this.sql.exec("ALTER TABLE fishers ADD COLUMN " + col); } catch (e) {}
     }
     this.sql.exec("CREATE TABLE IF NOT EXISTS fish_catches (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, name TEXT NOT NULL, fish TEXT NOT NULL, rarity INTEGER NOT NULL, weight REAL NOT NULL, ts INTEGER NOT NULL)");
@@ -607,23 +607,25 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         { rarity: 3, label: "史诗", pts: 30, names: ["长江白鲟", "中华鲟", "金龙鱼", "海月水母", "大海马"] },
         { rarity: 4, label: "传说", pts: 100, names: ["达氏鲟", "昭和锦鲤", "漂流瓶", "鲸鲨", "半月斗鱼"] },
       ];
-      const gear = this.sql.exec("SELECT rod, bait, spot, combo FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] || { rod: 1, bait: 0, spot: 0, combo: 0 };
+      const gear = this.sql.exec("SELECT rod, bait, spot, combo, rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] || { rod: 1, bait: 0, spot: 0, combo: 0 };
       const wx = fishWeather();
       const boost = (gear.rod - 1) * 2 + gear.bait * 3 + gear.spot * 4
         + (wx.w === "小雨" ? 4 : wx.w === "雾" ? 2 : wx.w === "大风" ? -2 : 0)
         + (wx.night ? 3 : wx.dawnDusk ? 2 : 0)
-        + Math.min(gear.combo || 0, 5) + (wx.king ? 8 : 0);
+        + Math.min(gear.combo || 0, gear.rod_trait === "combo" ? 10 : 5) + (wx.king ? 8 : 0);
       const baseCuts = quality === "perfect" ? [30, 58, 80, 94] : quality === "good" ? [42, 70, 86, 96] : [52, 78, 91, 98];
       const cuts = baseCuts.map((c) => Math.max(5, c - boost));
       const roll = Math.random() * 100;
       const tier = roll < cuts[0] ? FISH[0] : roll < cuts[1] ? FISH[1] : roll < cuts[2] ? FISH[2] : roll < cuts[3] ? FISH[3] : FISH[4];
       const traitRoll = Math.random() * 100;
-      const trait = traitRoll < 3 ? "prismatic" : traitRoll < 12 ? "glow" : traitRoll < 30 ? "alternate" : "normal";
+      const tm = gear.rod_trait === "magnet" ? 1.8 : 1;
+      const trait = traitRoll < 3 * tm ? "prismatic" : traitRoll < 12 * tm ? "glow" : traitRoll < 30 * tm ? "alternate" : "normal";
       const traitName = { prismatic: "棱彩", glow: "发光", alternate: "异色", normal: "" }[trait];
       const fish = traitName + tier.names[Math.floor(Math.random() * tier.names.length)];
       let pts = Math.round(tier.pts * { prismatic: 4, glow: 2, alternate: 1.5, normal: 1 }[trait]);
       const luckRoll = Math.random() * 100;
-      const luck = luckRoll < 3 ? "split" : luckRoll < 6 ? "golden" : luckRoll < 9 ? "blessing" : null;
+      const lm = gear.rod_trait === "lucky" ? 2 : 1;
+      const luck = luckRoll < 3 * lm ? "split" : luckRoll < 6 * lm ? "golden" : luckRoll < 9 * lm ? "blessing" : null;
       if (luck === "golden") pts *= 3;
       if (luck === "split") pts *= 3;
       const weight = Math.round((0.1 + Math.random() * (tier.rarity + 1) * 1.8) * 10) / 10;
@@ -663,11 +665,23 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (att.clientId) {
         for (const r of this.sql.exec("SELECT fish, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY fish", att.clientId).toArray()) species[r.fish] = r.n;
       }
-      const gearRow = att.clientId ? this.sql.exec("SELECT total, rod, bait, spot, combo FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
+      const gearRow = att.clientId ? this.sql.exec("SELECT total, rod, bait, spot, combo, rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
       const qday2 = new Date(Date.now() + 8*3600e3).toISOString().slice(0,10);
       const qrow = att.clientId ? this.sql.exec("SELECT quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
       const quest = qrow && qrow.quest_day === qday2 ? { count: qrow.quest_count || 0, claimed: qrow.quest_claimed || 0 } : { count: 0, claimed: 0 };
       ws.send(JSON.stringify({ type: "fish_board", top, recent, me: me || null, collection, species, gear: gearRow || null, weather: fishWeather(), quest }));
+      return;
+    }
+    if (msg.type === "fish_trait") {
+      if (!att.clientId || !["lucky", "combo", "magnet"].includes(msg.trait)) return;
+      const cur = this.sql.exec("SELECT rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      if (cur && cur.rod_trait && cur.rod_trait !== msg.trait) {
+        const prow = this.pointsRow(att.clientId);
+        if (!prow || prow.points < 200) { ws.send(JSON.stringify({ type: "fish_trait", ok: false, error: "积分不足，改装需 200 分" })); return; }
+        this.addPoints(att.clientId, att.name, -200);
+      }
+      this.sql.exec("UPDATE fishers SET rod_trait = ? WHERE client_id = ?", msg.trait, att.clientId);
+      ws.send(JSON.stringify({ type: "fish_trait", ok: true, trait: msg.trait }));
       return;
     }
     if (msg.type === "fish_quest_claim") {

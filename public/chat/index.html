@@ -3708,6 +3708,9 @@
         onFishResult(m);
       } else if (m.type === "fish_gear") {
         fishGear = m.gear; fishWeatherInfo = m.weather; renderGear();
+      } else if (m.type === "fish_trait") {
+        if (m.ok) { if (fishGear) fishGear.rod_trait = m.trait; renderGear(); addSys("鱼竿已改装为" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait]); }
+        else addSys(m.error || "改装失败");
       } else if (m.type === "fish_quest") {
         fishQuest = m.quest; renderGear();
         if (m.ok) addSys("每日钓鱼任务完成，+" + m.reward + " 积分（共 " + m.points + "）");
@@ -4163,7 +4166,10 @@
           '<button type="button" class="gear-chip' + (g.bait === i ? " on" : "") + '" data-bait="' + i + '">' + n
           + (i ? " " + [0, 30, 80, 150, 300][i] + "分" : " 免费") + '</button>').join("") + '</div>'
       + '<div class="gear-row"><span class="gear-label">鱼竿</span><button type="button" class="gear-chip" id="rod-up">'
-      + (g.rod >= 8 ? ROD_NAMES[8] + " · 已满级" : ROD_NAMES[g.rod] + " → " + ROD_NAMES[g.rod + 1] + " " + ROD_COST[g.rod] + " 分") + '</button></div>';
+      + (g.rod >= 8 ? ROD_NAMES[8] + " · 已满级" : ROD_NAMES[g.rod] + " → " + ROD_NAMES[g.rod + 1] + " " + ROD_COST[g.rod] + " 分") + '</button></div>'
+      + '<div class="gear-row"><span class="gear-label">竿型</span>' + [["lucky","幸运型 · 幸运事件×2"],["combo","连击型 · 连击上限10"],["magnet","磁吸型 · 词条鱼×1.8"]].map(([k,n]) =>
+          '<button type="button" class="gear-chip' + (g.rod_trait === k ? " on" : "") + '" data-trait="' + k + '">' + n + '</button>').join("")
+      + (g.rod_trait ? '<span style="font-size:12px;color:#888">改装 200 分</span>' : '<span style="font-size:12px;color:#888">首次免费选</span>') + '</div>';
     box.querySelectorAll("[data-spot]").forEach((b) => b.onclick = () => send({ type: "fish_gear", action: "set_spot", spot: +b.dataset.spot }));
     box.querySelectorAll("[data-bait]").forEach((b) => b.onclick = () => {
       const bait = +b.dataset.bait;
@@ -4174,6 +4180,7 @@
     if (qc) qc.onclick = () => send({ type: "fish_quest_claim" });
     const up = $("rod-up");
     if (up) up.onclick = () => send({ type: "fish_gear", action: "buy_rod" });
+    box.querySelectorAll("[data-trait]").forEach((b) => b.onclick = () => send({ type: "fish_trait", trait: b.dataset.trait }));
   }
   const FISH_DESC = {
     "小鲫鱼":"塘里最常见的居民，银鳞在阳光下闪闪发亮。", "小鲤鱼":"红得像一团小火苗，游起来尾巴摇个不停。",
@@ -4453,7 +4460,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=183").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=184").then((r) => r.update()).catch(() => {});
 </script>
 
 
