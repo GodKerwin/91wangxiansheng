@@ -1767,6 +1767,12 @@
   .swal2-toast .swal2-icon { width:26px !important; height:26px !important; margin:0 8px 0 0 !important; }
   .swal2-toast .swal2-icon .swal2-icon-content { font-size:15px !important; }
   .swal2-container { z-index:10000 !important; }
+
+  .fish-auto-row { display:flex; align-items:center; gap:10px; margin-top:12px; font-weight:700; }
+  .switch { width:56px; height:32px; border-radius:999px; border:2px solid #d9c491; background:#e8e2d2; position:relative; cursor:pointer; transition:background .25s; padding:0; }
+  .switch .switch-knob { position:absolute; top:2px; left:2px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); transition:left .25s; }
+  .switch.on { background:linear-gradient(135deg,#37c3a5,#1593d6); border-color:transparent; }
+  .switch.on .switch-knob { left:26px; }
 </style>
 <link rel="stylesheet" href="sweetalert2.min.css">
 <script src="sweetalert2.min.js"></script>
@@ -2011,7 +2017,7 @@
         <div class="fish-result" id="fish-result"></div>
       </div>
       <button type="button" class="fish-cast-btn" id="fish-cast">抛竿钓鱼</button>
-      <button type="button" id="fish-auto">挂机垂钓：关</button>
+      <div class="fish-auto-row"><span>挂机垂钓</span><button type="button" id="fish-auto" class="switch" role="switch" aria-checked="false" aria-label="挂机垂钓开关"><span class="switch-knob"></span></button><span id="fish-auto-state">关</span></div>
       <div id="fish-gear"></div>
     </div>
     <div id="fish-pane-dex" hidden><div id="fish-ach"></div><div class="dex-grid" id="dex-grid"></div><div id="dex-desc">点一条鱼看介绍</div></div>
@@ -4437,7 +4443,7 @@
       send({ type: "fish_reel" });
       return;
     }
-    fishPhase = "casting";
+    fishPhase = "casting"; fishPhaseSince = Date.now();
     $("catch-card").classList.remove("show");
     $("pond").classList.add("casting");
     $("fish-result").textContent = "抛竿中…";
@@ -4462,16 +4468,19 @@
     }, m.biteMs);
   }
   let fishAuto = false, fishAutoTimer = null;
+  let fishPhaseSince = Date.now();
   function fishAutoLoop() {
     if (!fishAuto) return;
-    if (fishPhase === "idle" && Date.now() >= fishCooldownUntil) { const b = $("fish-cast"); b.disabled = false; b.click(); }
+    if (fishPhase !== "idle" && Date.now() - fishPhaseSince > 15000) { fishPhase = "idle"; $("fish-cast").disabled = false; }
+    if (fishPhase === "idle" && Date.now() >= fishCooldownUntil) { const b = $("fish-cast"); b.disabled = false; fishPhaseSince = Date.now(); b.click(); }
     fishAutoTimer = setTimeout(fishAutoLoop, 1200);
   }
   function setFishAuto(on) {
     fishAuto = on;
     try { localStorage.setItem("fish-auto", on ? "1" : "0"); } catch (e) {}
     $("fish-auto").classList.toggle("on", fishAuto);
-    $("fish-auto").textContent = "挂机垂钓：" + (fishAuto ? "开（关掉窗口也会继续）" : "关");
+    $("fish-auto").setAttribute("aria-checked", fishAuto ? "true" : "false");
+    $("fish-auto-state").textContent = fishAuto ? "开（关掉窗口也会继续）" : "关";
     clearTimeout(fishAutoTimer);
     if (fishAuto) fishAutoLoop();
   }
@@ -4613,7 +4622,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=210").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=211").then((r) => r.update()).catch(() => {});
 </script>
 
 
