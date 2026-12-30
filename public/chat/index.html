@@ -56,6 +56,18 @@
   #announce-bar.open { display: flex; }
   #announce-bar svg { width: 17px; height: 17px; flex: none; }
   #announce-bar .x { margin-left: auto; border: 0; background: none; cursor: pointer; color: #a98c3a; font-size: 14px; flex: none; }
+  #quota-bar {
+    display: none; margin: 8px 12px 0; padding: 9px 14px; border-radius: 12px; font-size: 13.5px;
+    background: rgba(255,241,214,.96); border: 1px solid #e8b64c; color: #6b4a08;
+    align-items: center; gap: 9px; line-height: 1.45; max-width: calc(100% - 24px); box-sizing: border-box;
+  }
+  #quota-bar.open { display: flex; }
+  #quota-bar svg { width: 17px; height: 17px; flex: none; }
+  #quota-text { min-width: 0; overflow-wrap: anywhere; }
+  html[data-theme="night"] #quota-bar, html[data-theme="cyber"] #quota-bar {
+    background: #2a1f08; color: #f5d98b; border-color: #7a5c14; }
+  html[data-theme="linear"] #quota-bar { background: #fff3d6; color: #5c4512; }
+  html[data-theme="paper"] #quota-bar { background: #f7e8c8; color: #6b4d1f; }
   #update-bar button {
     margin-left: auto; border: 0; border-radius: 999px; padding: 5px 14px; cursor: pointer;
     background: #fff; color: var(--blue-dark); font-size: 13px; font-weight: 600;
@@ -540,7 +552,7 @@
   #main-col { padding: 0 6px; }
   header { padding: 16px 20px 12px; }
   #player { margin: 12px 14px 0; padding: 13px 15px; }
-  #admin-bar, #announce-bar, #update-bar { margin: 10px 14px 0; }
+  #admin-bar, #announce-bar, #update-bar, #quota-bar { margin: 10px 14px 0; }
   #log { padding: 12px 18px 18px; }
   @media (max-width: 1100px) {
     #sidebar { width: 220px; }
@@ -551,7 +563,7 @@
     #main-col { padding: 0; }
     header { padding: 14px 16px 10px; }
     #player { margin: 8px 10px 0; padding: 11px 12px; }
-    #admin-bar, #announce-bar, #update-bar { margin: 8px 10px 0; }
+    #admin-bar, #announce-bar, #update-bar, #quota-bar { margin: 8px 10px 0; }
     #log { padding: 8px 12px 16px; }
   }
   #arena { display: none; margin: 10px 14px 0; padding: 10px 14px; max-height: 46vh; overflow-y: auto; border-radius: 16px;
@@ -1550,7 +1562,7 @@
   #online-list > *:hover { background:rgba(255,255,255,.75); transform:translateX(2px); }
   #player { border-radius:18px; box-shadow:0 12px 30px -16px rgba(11,111,180,.45); border:1px solid rgba(21,147,230,.14); }
   #player img.cover { border-radius:12px; box-shadow:0 4px 14px -4px rgba(20,49,74,.4); }
-  #announce-bar, #update-bar { border-radius:14px; box-shadow:0 8px 22px -12px rgba(20,49,74,.35); }
+  #announce-bar, #update-bar, #quota-bar { border-radius:14px; box-shadow:0 8px 22px -12px rgba(20,49,74,.35); }
   #fish-modal, #shop-modal, #poll-modal, #board-modal, #member-modal, #help-card, #profile-card, #invite-card, #fb-modal {
     border-radius:22px !important; box-shadow:0 30px 70px -22px rgba(8,45,75,.5) !important; border:1px solid rgba(21,147,230,.14); }
   button { -webkit-tap-highlight-color:transparent; }
@@ -1588,7 +1600,7 @@
     #send { min-height:44px; padding:0 18px; }
     .icon-btn, #emoji-btn, #img-btn, #mic-btn { min-width:40px; min-height:40px; }
     #player { margin:8px 10px 0; padding:10px 12px; }
-    #announce-bar, #update-bar { margin:8px 10px 0; font-size:13px; }
+    #announce-bar, #update-bar, #quota-bar { margin:8px 10px 0; font-size:13px; }
     #fish-modal, #shop-modal, #poll-modal, #board-modal, #member-modal, #help-card,
     #profile-card, #invite-card, #fb-modal, #arena, #battle-history {
       width:94vw !important; max-width:94vw !important; max-height:88dvh !important;
@@ -1624,7 +1636,7 @@
     header { flex-wrap:nowrap; overflow:hidden; }
     header h1 { white-space:nowrap; }
     #help-btn, #feedback-btn { padding:6px 10px !important; font-size:12.5px !important; white-space:nowrap; flex:none; }
-    #announce-bar, #update-bar, #admin-bar { width:auto; }
+    #announce-bar, #update-bar, #admin-bar, #quota-bar { width:auto; }
     #composer { width:auto; }
     .row { max-width:100%; }
   }
@@ -2313,7 +2325,7 @@
   <div class="fs-head fish">
     <button type="button" class="fs-close" id="fish-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     <h3>钓鱼塘</h3>
-    <p id="fish-meta">30 秒一竿，稀有鱼全房播报，卖鱼得积分</p>
+    <p id="fish-meta">30 秒一竿，史诗以上全房播报，卖鱼得积分</p>
   </div>
   <div class="fs-body">
     <div id="fish-ticker" title="点看最近上鱼列表"></div>
@@ -2422,6 +2434,7 @@
   <button type="button" id="adm-pause">暂停/继续</button>
   <button type="button" id="adm-announce">发公告</button>
   <button type="button" id="adm-metrics">额度报表</button>
+  <button type="button" id="adm-quota">额度演练</button>
   <span style="color:#8a6d1a">点用户头像打开资料卡可禁言/踢人，消息悬停可删除</span>
 </div>
 <div id="update-bar">版本已更新，刷新后使用新版<button type="button" onclick="location.reload()">刷新</button></div>
@@ -2456,6 +2469,7 @@
   <div class="row"><button id="invite-decline" type="button">拒绝</button><button id="invite-accept" type="button">接受挑战</button></div>
 </div></div>
 <div id="announce-bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span id="announce-text"></span><button class="x" type="button" title="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+<div id="quota-bar" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg><span id="quota-text"></span></div>
 <div id="typing"></div>
 <div id="log"></div>
 <button id="to-bottom" type="button">↓ 回到底部</button>
@@ -2514,7 +2528,7 @@
   }
   const CLIENT_ID = localStorage.getItem("chat-client-id");
   let ws = null, retry = 0, replyTo = null, unread = 0, typingTimer = null, lastTypingSent = 0, onlineNames = [];
-  let lastMsgId = 0, stableTimer = null; // v267 reconnect catch-up cursor
+  let lastMsgId = 0, stableTimer = null; // v268 reconnect catch-up cursor
   const rowsById = new Map();
   let historyCache = [];
   let lastRendered = null, lastDateLabel = "";
@@ -2950,6 +2964,27 @@
     };
   }
 
+  // ---- v268 额度降级横幅 ----
+  let quotaState = null;
+  const QUOTA_TEXT = {
+    1: "今日额度已用过半，榜单刷新会稍慢一点，聊天不受影响。",
+    2: "今日额度偏紧，榜单和资料刷新间隔已加大，聊天不受影响。",
+    3: "额度保护中：挂机垂钓、后台补钓和机器人已暂停，手动钓鱼和聊天正常。",
+    4: "额度保护中：只保障聊天和已确认的结算，钓鱼/商城/擂台/礼物/投票/会员等新操作暂时暂停。",
+  };
+  function showQuota(q) {
+    if (!q) return;
+    quotaState = q;
+    window.__quota = q;
+    const bar = $("quota-bar");
+    if (!q.level) { bar.classList.remove("open"); return; }
+    $("quota-text").textContent = QUOTA_TEXT[q.level] || QUOTA_TEXT[1];
+    bar.classList.add("open");
+    if (q.level >= 3) {
+      try { if (typeof fishAuto !== "undefined" && fishAuto) setFishAuto(false); } catch (e) {}
+    }
+  }
+
   // ---- 一起听歌 ----
   const audio = $("audio");
   const musicBase = location.hostname.startsWith("chat.") ? "/music/" : "/chat/music/";
@@ -3317,7 +3352,7 @@
     </ul>
     <h4>钓鱼与商城</h4>
     <ul>
-      <li>玩法面板进钓鱼塘：30 秒一竿，浮漂动时点提竿，越快稀有度越高；普通到传说五档，卖鱼得积分，稀有以上全房播报</li>
+      <li>玩法面板进钓鱼塘：30 秒一竿，浮漂动时点提竿，越快稀有度越高；普通到传说五档，卖鱼得积分，史诗以上全房播报</li>
       <li>30 种鱼图鉴收集，另有异色/发光/棱彩词条图鉴；成就徽章、每日任务、鱼王时段（9:00–19:00 每小时随机 10 分钟加成）</li>
       <li>四季鱼汛：当季 4 种鱼概率×2；钓到漂流瓶开宝物，10 种宝物收藏在图鉴里；顶部「最近上鱼」轮播点开看全房渔获</li>
       <li>每日天气与夜钓/晨昏窗口影响鱼口，装备区会显示今日天气和完美连击</li>
@@ -3348,6 +3383,8 @@
       <li>遇到 bug 或想要新功能，点顶部「反馈」告诉房主</li>
     </ul>`;
   const HELP_LOG = `
+    <h4>2026-12-30 · 额度保护阶梯</h4>
+    <ul><li>当日用量过半后逐步放慢榜单刷新，额度紧时暂停挂机垂钓/补钓/机器人，极紧时只保障聊天与结算，顶部横幅会说明当前状态</li></ul>
     <h4>2026-12-30 · 服务端额度与稳定性优化</h4>
     <ul><li>钓鱼榜单全房共享快照、最近上鱼实时更新；断线重连只补漏掉的消息</li>
     <li>钓鱼积分与图鉴结算更可靠，重启恢复也不会重复发放</li></ul>
@@ -4093,6 +4130,13 @@
   $("adm-skip").onclick = () => adminAction("skip");
   $("adm-pause").onclick = () => adminAction(musicState.playing ? "pause" : "resume");
   $("adm-metrics").onclick = () => send({ type: "metrics" });
+  $("adm-quota").onclick = async () => {
+    const cur = quotaState ? ("当前 " + quotaState.level + " 级，用量约 " + Math.round((quotaState.ratio || 0) * 100) + "%") : "";
+    const v = await uiPrompt("额度演练：" + cur + "。输入模拟比例 0-100，留空清除模拟", quotaState && quotaState.simulate != null ? String(quotaState.simulate) : "");
+    if (v === null) return;
+    const t = String(v).trim();
+    send({ type: "admin_quota", simulate: t === "" ? null : Math.min(100, Math.max(0, Number(t) || 0)) });
+  };
   window.__sendMetrics = () => send({ type: "metrics" });
   $("adm-announce").onclick = async () => {
     const text = await uiPrompt("公告内容（留空清除公告）");
@@ -4243,6 +4287,8 @@
         onMemberGranted(m);
       } else if (m.type === "announcement") {
         showAnnouncement(m.announcement);
+      } else if (m.type === "quota_state") {
+        showQuota(m.quota);
       } else if (m.type === "you") {
         selfMemberUntil = m.memberUntil || 0;
         $("rail-checkin").classList.toggle("todo", !m.checkedToday);
@@ -4256,6 +4302,7 @@
         }
       } else if (m.type === "history") {
         showAnnouncement(m.announcement);
+        showQuota(m.quota);
         if (m.music) { musicState = m.music; renderMusic(); } renderBattle(m.battle || null);
         if (m.mode === "after" && !m.resync) {
           // Reconnect catch-up: append only missing messages, keep scroll/log.
@@ -4669,7 +4716,7 @@
     myPoints = pts;
     if (fishGear) fishGear.points = pts;
     const sp = $("shop-points"); if (sp && sp.textContent !== "加载中…") sp.textContent = pts + " 积分";
-    if (myFishTotal != null) $("fish-meta").textContent = "累计共钓 " + myFishTotal + " 条 · 积分余额 " + pts + " 分 · 稀有以上全房播报";
+    if (myFishTotal != null) $("fish-meta").textContent = "累计共钓 " + myFishTotal + " 条 · 积分余额 " + pts + " 分 · 史诗以上全房播报";
   }
   function fitRodLine() {
     const pond = document.querySelector(".pond"), rod = $("rod-img"), bob = document.querySelector(".pond .bobber"), line = $("rod-line");
@@ -4855,6 +4902,7 @@
     drawBoard(window.__fishBoardKey || "total");
     tabs.addEventListener("click", (e) => { if (e.target.dataset.board) window.__fishBoardKey = e.target.dataset.board; });
     const tk = $("fish-ticker");
+    if (localStorage.getItem("fish-ticker-off")==="1") { tk.style.display="none"; }
     const items = m.recent || [];
     window.__fishRecent = items;
     clearInterval(window.__fishTkTimer);
@@ -4863,11 +4911,11 @@
       const drawTk = () => {
         const r = items[ti % items.length];
         tk.innerHTML = "";
-        const lab = document.createElement("span"); lab.className = "tk-label"; lab.textContent = "最近上鱼";
+        const lab = document.createElement("span"); lab.className = "tk-label"; lab.textContent = "史诗上鱼";
         const it = document.createElement("span"); it.className = "tk-item";
         it.textContent = r.name + " · 【" + RARITY_LABELS[r.rarity] + "】" + r.fish + (r.n > 1 ? " ×" + r.n : "") + " · " + r.weight + " 斤";
         const more = document.createElement("span"); more.className = "tk-more"; more.textContent = "列表 ›";
-        tk.append(lab, it, more);
+        const x=document.createElement("span");x.className="tk-more";x.textContent="✕";x.title="关闭播报";x.onclick=(e)=>{e.stopPropagation();localStorage.setItem("fish-ticker-off","1");tk.style.display="none";clearInterval(window.__fishTkTimer);};tk.append(lab, it, more, x);
       };
       drawTk();
       window.__fishTkTimer = setInterval(() => {
@@ -4876,7 +4924,7 @@
         setTimeout(() => { ti++; drawTk(); }, 360);
       }, 3500);
     } else {
-      tk.innerHTML = '<span class="tk-label">最近上鱼</span><span class="tk-item">暂无渔获，来抛第一竿</span>';
+      tk.innerHTML = '<span class="tk-label">史诗上鱼</span><span class="tk-item">暂无史诗渔获</span>';
     }
   }
   document.querySelectorAll("[data-fish-tab]").forEach((b) => {
@@ -4916,7 +4964,7 @@
     $("pond").classList.add("casting");
     $("fish-result").textContent = "抛竿中…";
     $("fish-cast").disabled = true;
-    setTimeout(() => send({ type: "fish_cast" }), 700);
+    setTimeout(() => send({ type: "fish_cast", auto: !!fishAuto }), 700);
   };
   function onFishWait(m) {
     fishPhase = "waiting";
@@ -5098,7 +5146,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=267").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=268").then((r) => r.update()).catch(() => {});
 </script>
 
 

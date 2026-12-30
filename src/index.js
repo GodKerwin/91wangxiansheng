@@ -1,10 +1,13 @@
-const VERSION = "2026-12-30.267";
+const VERSION = "2026-12-30.268";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
 import { weekStartBeijing, addPoints as settleAddPoints, recordCatchAgg as settleRecordCatchAgg,
   insertSettleEvent, settlePending, pendingSettleCount, applySettlePayloads } from "./core/settle.js";
 import { runAggBackfill } from "./core/backfill.js";
+import { QuotaGovernor } from "./core/quota.js";
+import { fairQueue, advanceQueue } from "./modules/music.js";
+import { simulateBattle } from "./modules/battle.js";
 // Derived views over the single content source (content/fish-content.json)
 const FISH_TIERS = FISH_CONTENT.rarities.map((r) => ({ rarity: r.id, label: r.label, pts: r.pts,
   names: FISH_CONTENT.species.filter((sp) => sp.rarity === r.id).map((sp) => sp.name) }));
@@ -40,10 +43,14 @@ export class ChatRoom {
     this.sql = state.storage.sql;
     this.metrics = new SqlMetrics();
     this.db = new Db(this.sql, this.metrics, (fn) => state.storage.transactionSync(fn));
+    // v268 quota ladder: observe every metered statement (incl. schema
+    // DDL below); persisted base/config load lazily in ensureInit.
+    this.quota = new QuotaGovernor(this.db);
+    this.db.onRecord = (module, rr, rw) => this.quota.observe(rr, rw);
     // schema gate: wake reads 1 meta row, skips ~90 DDL. New table/col MUST bump version.
     try {
       const v = this.db.queryOne("schema", "version_check", "SELECT value FROM schema_meta WHERE key = 'version'");
-      if (v && Number(v.value) >= 20270103) return;
+      if (v && Number(v.value) >= 20270104) return;
     } catch (e) {}
     this.db.execute("schema", "create", 
       "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL)"
@@ -129,7 +136,13 @@ export class ChatRoom {
     // 2026-12-30 复扫：删无查询/主键前缀冗余索引（热路径写放大），schema bump 保证执行
     for (const ix of ["idx_reactions_msg","idx_messages_ts","idx_images_ts","idx_reactions_name","idx_mutes_until","idx_bans_until","idx_song_log_ts","idx_battles_ts","idx_members_until","idx_polls_ends","idx_poll_votes_poll","idx_fishers_name","idx_orders_client","idx_profile_wins"])
       this.db.execute("schema", "drop", "DROP INDEX IF EXISTS " + ix);
-    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270103')");
+    // v268 quota ladder persistence: daily totals + admin config/flags.
+    // PKs serve the point lookups; updated_at indexes serve prune/audit.
+    this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS quota_daily (day TEXT PRIMARY KEY, rows_read INTEGER NOT NULL DEFAULT 0, rows_written INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)");
+    this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_quota_daily_updated ON quota_daily(updated_at)");
+    this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS quota_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL DEFAULT 0)");
+    this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_quota_config_updated ON quota_config(updated_at)");
+    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270104')");
   }
 
   memberRow(clientId) {
@@ -167,6 +180,7 @@ export class ChatRoom {
   ensureInit() {
     if (this._initDone) return;
     this._initDone = true;
+    try { this.quota.load(); } catch (e) { console.log("[quota] " + (e && e.message || e)); }
     try { runAggBackfill(this.db, FISH_TIERS); } catch (e) { console.log("[backfill] " + (e && e.message || e)); }
     try {
       const r = settlePending(this.db, FISH_TIERS, null);
@@ -188,9 +202,31 @@ export class ChatRoom {
       presenceCachedNames: this._presenceByName ? this._presenceByName.size : 0,
       presenceCachedMembers: this._memberByClient ? this._memberByClient.size : 0,
       fishBatchClients: this._fishBatch ? this._fishBatch.size : 0,
+      quota: this.quota.state(),
     };
   }
 
+  // ---- v268 quota ladder wiring ----
+  // Safe-point tick: advance stepwise recovery, flush batched totals,
+  // broadcast on level change. Called at message/fetch/alarm entry.
+  quotaTick() {
+    try {
+      const changed = this.quota.tick();
+      this.quota.maybeFlush();
+      if (changed) this.broadcast({ type: "quota_state", version: VERSION, quota: this.quota.state() });
+      return changed;
+    } catch (e) { return false; }
+  }
+  quotaLevel() { return this.quota ? this.quota.level : 0; }
+  // Gate a handler at/above minLevel. Admins bypass so the ladder can
+  // always be inspected/undone. Returns true when blocked (error sent).
+  quotaGate(ws, att, minLevel, label) {
+    if (att && att.admin) return false;
+    if (this.quotaLevel() < minLevel) return false;
+    ws.send(JSON.stringify({ type: "error", quotaLevel: this.quotaLevel(),
+      text: "额度保护中（" + this.quotaLevel() + " 级）：" + label + "已暂停，聊天不受影响，稍后再试" }));
+    return true;
+  }
   weekStartBeijing(now) { return weekStartBeijing(now); }
   recordCatchAgg(clientId, name, entries) {
     settleRecordCatchAgg(this.db, FISH_TIERS, clientId, name, entries);
@@ -358,22 +394,22 @@ export class ChatRoom {
   // updated on every catch. Display collapse happens in fish_board.
   pushRecent(entries) {
     if (!this._recentCatches) this._recentCatches = [];
-    for (const e of entries) this._recentCatches.unshift(e);
+    for (const e of entries) if (e.rarity >= 3) this._recentCatches.unshift(e);
     if (this._recentCatches.length > 24) this._recentCatches.length = 24;
   }
   recentCatches() {
     if (!this._recentCatches) {
       this.metrics.cacheHit("fish", "recent_cache", false);
       this._recentCatches = this.db.queryAll("fish", "recent_cold_load",
-        "SELECT name, fish, rarity, weight, ts FROM fish_catches ORDER BY id DESC LIMIT 24");
+        "SELECT name, fish, rarity, weight, ts FROM fish_catches WHERE rarity >= 3 ORDER BY id DESC LIMIT 24");
     } else {
       this.metrics.cacheHit("fish", "recent_cache", true);
     }
     const recent = [];
     for (const r of this._recentCatches) {
-      const last = recent[recent.length - 1];
-      if (last && last.name === r.name && last.fish === r.fish && last.weight === r.weight &&
-          Math.abs(last.ts - r.ts) < 2000) last.n = (last.n || 1) + 1;
+      if (r.rarity < 3) continue;
+      const hit = recent.find((x) => x.name === r.name && x.fish === r.fish && Math.abs(x.ts - r.ts) < 300000);
+      if (hit) { hit.n++; hit.weight = Math.max(hit.weight, r.weight); }
       else recent.push({ ...r, n: 1 });
       if (recent.length >= 8) break;
     }
@@ -383,7 +419,11 @@ export class ChatRoom {
   // many users open the panel. Personal data is assembled separately.
   publicBoards() {
     const now = Date.now();
-    if (this._boardCache && now - this._boardCache.snapshotTs < 60000) {
+    // L1+ extends the shared snapshot 60s -> 120s (TTL cap). The
+    // boardSharedCache grey flag off restores per-request rebuild.
+    const boardTtl = this.quotaLevel() >= 1 ? 120000 : 60000;
+    if (this.quota.flags.boardSharedCache &&
+        this._boardCache && now - this._boardCache.snapshotTs < boardTtl) {
       this.metrics.cacheHit("fish", "board_public", true);
       return this._boardCache;
     }
@@ -446,81 +486,28 @@ export class ChatRoom {
     else this.db.execute("battle", "delete_battle_state", "DELETE FROM battle_state WHERE id = 1");
     this.broadcast({ type: "battle", version: VERSION, battle: b });
   }
-  simulateBattle(a, b) {
-    const TEMPLATES = [
-      [["重拳连打","hit",10,16,1],["破甲一击","hit",13,19,2],["残血收割","exec",12,18,2],["崩山绝技","ult",24,32,0]],
-      [["疾风三连","hit",10,15,1],["回春掌","drain",11,16,2],["铁壁架势","guard",0,0,3],["天崩地裂","ult",23,31,0]],
-      [["试探直拳","hit",10,14,1],["蓄力重炮","hit",15,20,3],["饮血刃","drain",12,17,2],["绝命一击","ult",25,33,0]],
-      [["扫堂腿","hit",10,15,1],["金钟罩","guard",0,0,3],["断筋手","exec",11,17,2],["雷霆万钧","ult",23,30,0]],
-      [["连环掌","hit",11,16,1],["穿心指","hit",13,18,2],["嗜血狂攻","drain",10,15,1],["万剑归宗","ult",24,33,0]],
-      [["崩拳","hit",12,17,2],["回旋踢","hit",10,15,1],["绝杀令","exec",13,19,3],["开天辟地","ult",26,33,0]],
-      [["绵掌","hit",10,14,1],["护体罡气","guard",0,0,2],["吸星大法","drain",11,16,2],["降龙十八掌","ult",24,32,0]],
-      [["虎爪","hit",11,16,1],["夺命剪","exec",12,18,2],["蓄势待发","hit",14,20,3],["虎啸山林","ult",23,31,0]],
-    ];
-    const i1 = Math.floor(Math.random() * TEMPLATES.length);
-    let i2 = Math.floor(Math.random() * TEMPLATES.length);
-    if (i2 === i1) i2 = (i2 + 1) % TEMPLATES.length;
-    const mk = (name, tpl) => ({ name, hp: 100, en: 20, shield: false, rage: false,
-      skills: tpl.map(([n,t,lo,hi,cd]) => ({ n, t, lo, hi, cd, left: 0 })) });
-    const A = mk(a, TEMPLATES[i1]), B = mk(b, TEMPLATES[i2]);
-    const events = [];
-    let turn = Math.random() < 0.5 ? 0 : 1;
-    const fighters = [A, B];
-    events.push({ kind: "intro", a: snap(A), b: snap(B), text: a + " VS " + b + "，" + fighters[turn].name + " 先手！" });
-    for (let round = 1; round <= 60; round++) {
-      const atk = fighters[turn], def = fighters[1 - turn];
-      if (atk.hp <= 30 && !atk.rage) { atk.rage = true; events.push({ kind: "status", a: snap(A), b: snap(B), text: atk.name + " 血量告急，进入狂怒！" }); }
-      let skill;
-      const ult = atk.skills.find((x) => x.t === "ult");
-      if (atk.en >= 100) skill = ult;
-      else {
-        let pool = atk.skills.filter((x) => x.t !== "ult" && x.left <= 0 && !(x.t === "guard" && atk.shield));
-        pool = pool.filter((x) => !(x.t === "exec" && def.hp > 30 && Math.random() < 0.65));
-        pool = pool.filter((x) => !(x.t === "drain" && atk.hp > 55 && Math.random() < 0.6));
-        skill = pool.length && Math.random() < 0.82
-          ? pool[Math.floor(Math.random() * pool.length)]
-          : { n: "重拳", t: "hit", lo: 7, hi: 11, cd: 0, left: 0 };
-      }
-      if (skill.t === "guard") {
-        atk.shield = true; atk.en = Math.min(100, atk.en + 14);
-        events.push({ kind: "guard", atk: atk.name, skill: skill.n, a: snap(A), b: snap(B),
-          text: atk.name + " 使出「" + skill.n + "」，架起护盾" });
-      } else {
-        let dmg = Math.round(skill.lo + Math.random() * (skill.hi - skill.lo));
-        dmg = Math.round(dmg * (0.88 + Math.random() * 0.24));
-        const crit = Math.random() < 0.12;
-        if (crit) dmg = Math.round(dmg * 1.8);
-        if (skill.t === "exec" && def.hp <= 30) dmg = Math.round(dmg * 1.4);
-        if (atk.rage) dmg = Math.round(dmg * 1.15);
-        let blocked = false;
-        if (def.shield) { dmg = Math.max(1, Math.round(dmg * 0.45)); def.shield = false; blocked = true; }
-        def.hp = Math.max(0, def.hp - dmg);
-        let heal = 0;
-        if (skill.t === "drain" && atk.hp <= 55 && def.hp > 0) {
-          heal = Math.min(100 - atk.hp, Math.round(dmg * 0.45)); atk.hp += heal;
-        }
-        if (skill.t === "ult") atk.en = 0;
-        else { atk.en = Math.min(100, atk.en + 16 + Math.floor(Math.random() * 9)); def.en = Math.min(100, def.en + 10); }
-        events.push({ kind: "hit", atk: atk.name, skill: skill.n, dmg, crit, ult: skill.t === "ult",
-          blocked, heal, a: snap(A), b: snap(B),
-          text: atk.name + "「" + skill.n + "」" + (crit ? "暴击！" : "") + "打掉 " + def.name + " " + dmg + " 血" +
-            (blocked ? "（护盾减伤）" : "") + (heal ? "，吸回 " + heal + " 血" : "") });
-      }
-      if (skill.cd) skill.left = skill.cd + 1;
-      for (const f of fighters) for (const x of f.skills) if (x.left > 0) x.left -= 1;
-      if (def.hp <= 0) {
-        events.push({ kind: "ko", winner: atk.name, a: snap(A), b: snap(B),
-          text: def.name + " 倒下了！" + atk.name + " 获胜（剩余 " + atk.hp + " 血）" });
-        return { a: pub(A), b: pub(B), events, winner: atk.name };
-      }
-      turn = 1 - turn;
+  simulateBattle(a, b) { return simulateBattle(a, b); }
+  // Fish broadcast throttle: first epic+ goes out immediately, further
+  // catches within 60s aggregate into one summary (flushed on next catch
+  // after the window or by alarm). Cuts room-wide sys messages + downlink.
+  fishBroadcast(name, label, fish, weight, pts) {
+    const now = Date.now();
+    if (!this._fishBcAt || now - this._fishBcAt >= 60000) {
+      if (this._fishBcQueue && this._fishBcQueue.length) this.flushFishBroadcast();
+      this._fishBcAt = now;
+      this.sysMessage(name + " 钓到了【" + label + "】" + fish + "（" + weight + " 斤），+" + pts + " 积分", "poke");
+    } else {
+      (this._fishBcQueue = this._fishBcQueue || []).push({ name, label, fish });
     }
-    const winner = A.hp === B.hp ? (Math.random() < 0.5 ? A : B) : (A.hp > B.hp ? A : B);
-    events.push({ kind: "ko", winner: winner.name, a: snap(A), b: snap(B),
-      text: "60 回合打满，" + winner.name + " 凭血量优势获胜！" });
-    function snap(f) { return { hp: f.hp, en: f.en, shield: f.shield, rage: f.rage }; }
-    function pub(f) { return { name: f.name, skills: f.skills.map((x) => x.n) }; }
-    return { a: pub(A), b: pub(B), events, winner: winner.name };
+  }
+  flushFishBroadcast() {
+    const q = this._fishBcQueue || [];
+    this._fishBcQueue = [];
+    if (!q.length) return;
+    const by = new Map();
+    for (const e of q) { const k = e.name + "|" + e.fish; const v = by.get(k) || { ...e, n: 0 }; v.n++; by.set(k, v); }
+    const parts = [...by.values()].slice(0, 5).map((e) => e.name + "【" + e.label + "】" + e.fish + (e.n > 1 ? "×" + e.n : ""));
+    this.sysMessage("钓鱼播报：" + parts.join("、") + (by.size > 5 ? " 等" + by.size + "项" : ""), "poke", false);
   }
   sysMessage(text, kind = "text", persist = true) {
     const now = Date.now();
@@ -534,31 +521,17 @@ export class ChatRoom {
     this.broadcast({ type: "msg", version: VERSION, id, name: "系统", text, ts: now, kind, imageId: null, reply: null, reactions: {} });
   }
 
-  fairQueue(queue) {
-    const seen = {};
-    return queue
-      .map((song, i) => {
-        const round = seen[song.by] || 0;
-        seen[song.by] = round + 1;
-        return { song, round, i };
-      })
-      .sort((a, b) => a.round - b.round || a.i - b.i)
-      .map((x) => x.song);
-  }
-
+  fairQueue(queue) { return fairQueue(queue); }
   advanceMusic() {
-    const m = this.music();
-    m.current = m.queue.shift() || null;
-    m.startedAt = Date.now();
-    m.pausedAt = 0;
-    m.playing = !!m.current;
-    m.skipVotes = [];
+    const m = advanceQueue(this.music());
     this.saveMusic(m);
     return m;
   }
 
   async alarm() {
     this.ensureInit();
+    this.quotaTick();
+    this.quota.maybeFlush(Date.now(), true);
     console.log(this.metrics.summaryLine());
     if (this._fishFlushDue && Date.now() >= this._fishFlushDue - 500) {
       this._fishFlushDue = 0;
@@ -578,6 +551,7 @@ export class ChatRoom {
 
   async fetch(request) {
     this.ensureInit();
+    this.quotaTick();
     const url = new URL(request.url);
     if (url.pathname.endsWith("/announce") && request.method === "POST") {
       let body;
@@ -811,6 +785,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     this.ensureInit();
+    this.quotaTick();
     this.metrics.request(msg.type);
     const att = ws.deserializeAttachment() || { name: "", sentAt: [], imgAt: [] };
     if (!att.name) att.name = clean(msg.name, MAX_NAME) || "访客";
@@ -878,6 +853,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         if (!lastId && hist.messages.length) hist.lastId = hist.messages[hist.messages.length - 1].id;
         ws.send(JSON.stringify({ type: "history", version: VERSION,
           announcement: this.announcement(), music: this.music(), battle: this.battle(),
+          quota: this.quota.state(),
           messages: hist.messages, mode: hist.mode, resync: hist.resync,
           hasMore: hist.hasMore, lastId: hist.lastId }));
       } catch (e) {
@@ -897,6 +873,21 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
 
 
 
+    if (msg.type === "admin_quota") {
+      // Admin only; QA_METRICS (local drill only, never set in prod)
+      // mirrors the existing metrics bypass so qa/v268-test can drive it.
+      if (!att.admin && !(this.env && this.env.QA_METRICS)) {
+        ws.send(JSON.stringify({ type: "error", text: "没有管理员权限" }));
+        return;
+      }
+      const before = this.quota.level;
+      const state = this.quota.configure(msg);
+      this.quota.maybeFlush(Date.now(), true);
+      ws.send(JSON.stringify({ type: "quota_state", version: VERSION, quota: state }));
+      if (state.level !== before)
+        this.broadcast({ type: "quota_state", version: VERSION, quota: state }, ws);
+      return;
+    }
     if (msg.type === "metrics") {
       if (!att.admin && !(this.env && this.env.QA_METRICS)) {
         ws.send(JSON.stringify({ type: "error", text: "没有管理员权限" }));
@@ -912,6 +903,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const hist = this.historyAfter(lastId, 50);
       ws.send(JSON.stringify({ type: "history", version: VERSION,
         announcement: this.announcement(), music: this.music(), battle: this.battle(),
+        quota: this.quota.state(),
         messages: hist.messages, mode: hist.mode, resync: hist.resync,
         hasMore: hist.hasMore, lastId: hist.lastId }));
       return;
@@ -927,6 +919,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const kingStart = (seed * 7 + hour * 13) % 50; const minute = d.getUTCMinutes(); const king = hour >= 9 && hour < 19 && minute >= kingStart && minute < kingStart + 10; return { w, night, dawnDusk, king, kingStart, hour };
     };
     if (msg.type === "fish_gear") {
+      if ((msg.action === "buy_rod" || msg.action === "buy_bait") &&
+          this.quotaGate(ws, att, 4, "钓鱼装备购买")) return;
       this.flushFishBatch(att.clientId); // flush before read/spend
       if (!att.clientId) return;
       this.db.execute("fish", "insert_fishers", "INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, 0, 0, 0) ON CONFLICT(client_id) DO NOTHING", att.clientId, att.name);
@@ -966,6 +960,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "fish_cast") {
+      if (this.quotaGate(ws, att, 4, "钓鱼")) return;
+      if (msg.auto && this.quotaGate(ws, att, 3, "挂机垂钓")) return;
       if (!att.clientId) return;
       const now = Date.now();
       const batch0 = this._fishBatch && this._fishBatch.get(att.clientId);
@@ -1093,13 +1089,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const questNow = { count: questCount, claimed: questClaimed };
       ws.send(JSON.stringify({ type: "fish_result", treasure, fish, rarity: tier.rarity, label: tier.label,
         weight, pts, points, total, quest: questNow, cooldown: luck === "blessing" ? 0 : 30, luck, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
-      if (tier.rarity >= 2 || trait === "glow" || trait === "prismatic") {
-        this.sysMessage(att.name + " 钓到了【" + tier.label + "】" + fish + "（" + weight + " 斤），+" + pts + " 积分", "poke");
+      if (tier.rarity >= 3) {
+        this.fishBroadcast(att.name, tier.label, fish, weight, pts);
       }
       return;
     }
     if (msg.type === "fish_catchup") {
-      this.flushFishBatch(att.clientId); // flush before read/spend
+      this.flushFishBatch(att.clientId); // settlement flush stays allowed
+      if (this.quotaGate(ws, att, 3, "后台补钓")) return;
       if (!att.clientId) return;
       const now = Date.now();
       const gear = this.db.queryOne("fish", "select_fishers", "SELECT rod, bait, spot, rod_trait, last_cast, last_catchup FROM fishers WHERE client_id = ?", att.clientId);
@@ -1192,9 +1189,10 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!this._collectionCache) this._collectionCache = new Map();
       let personal = att.clientId ? this._fishPersonalCache.get(att.clientId) : null;
       let cached = false, retryAfterMs = 0;
-      if (personal && nowB - personal.ts < 30000) {
+      const personalMs = this.quotaLevel() >= 2 ? 60000 : 30000; // L2 board refresh slows
+      if (personal && nowB - personal.ts < personalMs) {
         cached = true;
-        retryAfterMs = 30000 - (nowB - personal.ts);
+        retryAfterMs = personalMs - (nowB - personal.ts);
         this.metrics.cacheHit("fish", "board_personal", true);
       } else {
         this.metrics.cacheHit("fish", "board_personal", false);
@@ -1202,7 +1200,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           "SELECT total, best, last_cast, rod, bait, spot, combo, rod_trait, quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?",
           att.clientId) : null;
         let collectionRows = att.clientId ? this._collectionCache.get(att.clientId) : null;
-        if (collectionRows && nowB - collectionRows.ts < 60000) {
+        const collectionTtl = this.quotaLevel() >= 1 ? 120000 : 60000; // L1 cache extension
+        if (collectionRows && nowB - collectionRows.ts < collectionTtl) {
           this.metrics.cacheHit("fish", "collection_cache", true);
           collectionRows = collectionRows.rows;
         } else {
@@ -1260,6 +1259,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
     if (msg.type === "fish_trait") {
       this.flushFishBatch(att.clientId); // flush before read/spend
+      if (this.quotaGate(ws, att, 4, "鱼竿改装")) return;
       if (!att.clientId || !FISH_CONTENT.rodTraits.some((t) => t.key === msg.trait)) return;
       this.db.execute("fish", "insert_fishers", "INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, 0, 0, 0) ON CONFLICT(client_id) DO NOTHING", att.clientId, att.name);
       const cur = this.db.queryOne("fish", "select_fishers", "SELECT rod_trait FROM fishers WHERE client_id = ?", att.clientId);
@@ -1297,6 +1297,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
     if (msg.type === "shop_state" || msg.type === "shop_buy" || msg.type === "shop_equip") {
       this.flushFishBatch(att.clientId); // flush before read/spend points
+      if (msg.type === "shop_buy" && this.quotaGate(ws, att, 4, "积分商城购买")) return;
       const ITEMS = {
         color_rose: { kind: "color", value: "#e85d9e", price: 50 },
         color_ocean: { kind: "color", value: "#1e9be0", price: 50 },
@@ -1348,6 +1349,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
 
     if (msg.type === "checkin") {
       this.flushFishBatch(att.clientId); // flush before points absolute write
+      if (this.quotaGate(ws, att, 4, "签到")) return;
       if (!att.clientId) { ws.send(JSON.stringify({ type: "error", text: "还没连上，稍后再试" })); return; }
       const today = this.beijingDay();
       const row = this.pointsRow(att.clientId);
@@ -1370,7 +1372,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
     if (msg.type === "points_board") {
       let rows;
-      if (this._pointsBoardCache && Date.now() - this._pointsBoardCache.ts < 30000) {
+      const pointsTtl = this.quotaLevel() >= 2 ? 120000 : this.quotaLevel() >= 1 ? 60000 : 30000;
+      if (this._pointsBoardCache && Date.now() - this._pointsBoardCache.ts < pointsTtl) {
         this.metrics.cacheHit("points", "board_cache", true);
         rows = this._pointsBoardCache.rows;
       } else {
@@ -1387,6 +1390,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "poll_create") {
+      if (this.quotaGate(ws, att, 4, "发起投票")) return;
       const question = clean(msg.question, 60);
       const options = (Array.isArray(msg.options) ? msg.options : []).map((o) => clean(o, 20)).filter(Boolean).slice(0, 6);
       if (!question || options.length < 2) { ws.send(JSON.stringify({ type: "error", text: "投票要有问题和至少两个选项" })); return; }
@@ -1429,6 +1433,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "member_order") {
+      if (this.quotaGate(ws, att, 4, "会员开通")) return;
       const channel = msg.channel === "alipay" ? "alipay" : "wechat";
       const tier = MEMBER_TIERS[msg.tier] ? Number(msg.tier) : 1;
       if (!att.clientId) { ws.send(JSON.stringify({ type: "error", text: "还没连上，稍后再试" })); return; }
@@ -1571,6 +1576,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "music_add" && msg.song && msg.song.id) {
+      if (this.quotaGate(ws, att, 4, "点歌")) return;
       const song = {
         id: String(msg.song.id).slice(0, 120),
         title: clean(msg.song.title, 80) || "未知歌曲",
@@ -1665,6 +1671,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
 
 
     if (msg.type === "battle_invite") {
+      if (this.quotaGate(ws, att, 4, "擂台邀战")) return;
       const target = clean(msg.target, MAX_NAME);
       const err = (t) => ws.send(JSON.stringify({ type: "error", text: t }));
       if (!target || target === att.name) return;
@@ -1679,6 +1686,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "battle_respond") {
+      if (msg.accept && this.quotaGate(ws, att, 4, "擂台开打")) return;
       const cur = this.battle();
       if (!cur || cur.phase !== "invited" || cur.to !== att.name || cur.expires < Date.now()) return;
       if (!msg.accept) {
@@ -1775,6 +1783,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "gift") {
+      if (this.quotaGate(ws, att, 4, "送礼物")) return;
       const target = clean(msg.target, MAX_NAME);
       const gifts = { heart: "小心心", rose: "玫瑰", balloon: "热气球", car: "跑车", rocket: "火箭", carnival: "嘉年华" };
       const gift = gifts[msg.gift] ? msg.gift : null;
@@ -1815,15 +1824,16 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const cachedP = this._profileCache.get(target);
       const online = this.state.getWebSockets()
         .some((w) => w.readyState === 1 && w.deserializeAttachment()?.name === target);
-      if (cachedP && nowP - cachedP.ts < 10000) {
+      const profileMs = this.quotaLevel() >= 2 ? 30000 : 10000; // L2 expensive-query limit
+      if (cachedP && nowP - cachedP.ts < profileMs) {
         this.metrics.cacheHit("profile", "profile_cache", true);
         ws.send(JSON.stringify({ ...cachedP.payload, online,
-          cached: true, retryAfterMs: Math.max(0, 10000 - (nowP - lastAsk)) }));
+          cached: true, retryAfterMs: Math.max(0, profileMs - (nowP - lastAsk)) }));
         return;
       }
-      if (nowP - lastAsk < 10000 && cachedP) {
+      if (nowP - lastAsk < profileMs && cachedP) {
         ws.send(JSON.stringify({ ...cachedP.payload, online,
-          cached: true, retryAfterMs: 10000 - (nowP - lastAsk) }));
+          cached: true, retryAfterMs: profileMs - (nowP - lastAsk) }));
         return;
       }
       this.metrics.cacheHit("profile", "profile_cache", false);
@@ -1834,10 +1844,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         target) || {};
       if (!this._songCache) this._songCache = new Map();
       const sc = this._songCache.get(target);
-      const songs = sc && nowP - sc.ts < 60000 ? sc.songs
+      const songTtl = this.quotaLevel() >= 1 ? 120000 : 60000;
+      const songs = sc && nowP - sc.ts < songTtl ? sc.songs
         : this.db.queryAll("profile", "songs",
             "SELECT title FROM song_log WHERE name = ? ORDER BY id DESC LIMIT 5", target).map((r) => r.title);
-      if (!sc || nowP - sc.ts >= 60000) this._songCache.set(target, { ts: nowP, songs });
+      if (!sc || nowP - sc.ts >= songTtl) this._songCache.set(target, { ts: nowP, songs });
       const ps = this.db.queryOne("profile", "battle_stats",
         "SELECT wins, losses FROM profile_stats WHERE name = ?", target);
       // sig/avatar from presence cache when warm, else one query each
@@ -1867,6 +1878,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "set_poke_text") {
+      if (this.quotaGate(ws, att, 4, "戳一戳文案设置")) return;
       const txt = clean(msg.txt, 20);
       if (textBlocked(txt)) { ws.send(JSON.stringify({ type: "error", text: "这类内容不能发，换一句吧" })); return; }
       if (txt) this.db.execute("admin", "insert_poke_texts", "INSERT OR REPLACE INTO poke_texts (name, txt, ts) VALUES (?, ?, ?)", att.name, txt, Date.now());
@@ -1875,6 +1887,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "set_sig") {
+      if (this.quotaGate(ws, att, 4, "签名设置")) return;
       const sig = clean(msg.sig, 40);
       if (textBlocked(sig)) {
         ws.send(JSON.stringify({ type: "error", text: "这类内容不能发，换一句吧" }));
@@ -1888,6 +1901,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "set_avatar") {
+      if (this.quotaGate(ws, att, 4, "头像设置")) return;
       if (msg.remove) {
         this.invalidatePresenceName(att.name);
         this.db.execute("presence", "delete_avatars", "DELETE FROM avatars WHERE name = ?", att.name);
@@ -1907,6 +1921,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "rename_migrate") {
+      if (this.quotaGate(ws, att, 4, "资料迁移")) return;
       const from = clean(msg.from, MAX_NAME);
       if (from && from !== att.name) {
         this.db.execute("presence", "insert_signatures", "INSERT OR IGNORE INTO signatures (name, sig, ts) SELECT ?, sig, ts FROM signatures WHERE name = ?", att.name, from);
@@ -1917,6 +1932,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "feedback") {
+      if (this.quotaGate(ws, att, 4, "问题反馈")) return;
       const kind = ["bug", "feature", "other"].includes(msg.kind) ? msg.kind : "other";
       const text = clean(msg.text, 500);
       if (!text) return;
@@ -1987,6 +2003,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "image" || msg.type === "video" || msg.type === "voice") {
+      if (this.quotaGate(ws, att, 4, "图片/视频/语音发送")) return;
       const isVideo = msg.type === "video";
       const isVoice = msg.type === "voice";
       const mime = String(msg.mime || "");
@@ -2086,6 +2103,10 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (!q) { this.botSay("@" + att.name + " 我在呢，有什么事吗？"); return; }
+    if (this.quotaLevel() >= 3 && !att.admin) {
+      this.botSay("@" + att.name + " 额度保护中，机器人先休息一会儿，聊天不受影响。");
+      return;
+    }
     const day = new Date().toISOString().slice(0, 10);
     const used = this.db.queryOne("bot", "select_bot_usage", "SELECT cnt FROM bot_usage WHERE day = ?", day)?.cnt || 0;
     if (used >= 200) { this.botSay("@" + att.name + " 今天口袋里的能量用完了，明天再聊吧。"); return; }
@@ -2114,6 +2135,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
   }
 
   async webSocketClose(ws) {
+    try { this.quotaTick(); } catch (e) {}
     try { const a = ws && ws.deserializeAttachment(); if (a && a.clientId) this.flushFishBatch(a.clientId); } catch (e) {}
     this.broadcastPresence();
     const online = this.state.getWebSockets().filter((w) => w.readyState === 1).length;

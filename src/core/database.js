@@ -7,6 +7,8 @@ export class Db {
     this.sql = sql;
     this.metrics = metrics;
     this._transactionSync = transactionSync;
+    this.txDepth = 0;      // >0 inside transactionSync (quota flush defers)
+    this.onRecord = null;  // optional (module, rowsRead, rowsWritten) hook
   }
   _run(module, action, query, params) {
     let cursor;
@@ -14,6 +16,7 @@ export class Db {
       cursor = this.sql.exec(query, ...params);
       const rows = cursor.toArray();
       try { this.metrics.record(module, action, cursor.rowsRead, cursor.rowsWritten); } catch (e) {}
+      try { if (this.onRecord) this.onRecord(module, cursor.rowsRead, cursor.rowsWritten); } catch (e) {}
       return rows;
     } catch (e) {
       try {
@@ -35,6 +38,7 @@ export class Db {
     return this._run(module, action, query, params);
   }
   transaction(module, action, fn) {
+    this.txDepth += 1;
     try {
       const out = this._transactionSync(fn);
       try { this.metrics.record(module, action + ":tx", 0, 0); } catch (e) {}
@@ -42,6 +46,8 @@ export class Db {
     } catch (e) {
       try { this.metrics.record(module, action + ":tx", 0, 0, true); } catch (_) {}
       throw e;
+    } finally {
+      this.txDepth -= 1;
     }
   }
 }
