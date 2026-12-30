@@ -1,4 +1,4 @@
-const VERSION = "2026-12-30.263";
+const VERSION = "2026-12-30.264";
 import FISH_CONTENT from "../content/fish-content.json";
 // Derived views over the single content source (content/fish-content.json)
 const FISH_TIERS = FISH_CONTENT.rarities.map((r) => ({ rarity: r.id, label: r.label, pts: r.pts,
@@ -33,6 +33,11 @@ export class ChatRoom {
     this.state = state;
     this.env = env;
     this.sql = state.storage.sql;
+    // hotfix v264 schema gate: wake reads 1 meta row, skips ~90 DDL. New table/col MUST bump version.
+    try {
+      const v = this.sql.exec("SELECT value FROM schema_meta WHERE key = 'version'").toArray()[0];
+      if (v && Number(v.value) >= 20261230) return;
+    } catch (e) {}
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL)"
     );
@@ -111,6 +116,9 @@ export class ChatRoom {
     if (!mcols.includes("level")) this.sql.exec("ALTER TABLE members ADD COLUMN level INTEGER NOT NULL DEFAULT 1");
     const ocols = this.sql.exec("PRAGMA table_info(member_orders)").toArray().map((r) => r.name);
     if (!ocols.includes("tier")) this.sql.exec("ALTER TABLE member_orders ADD COLUMN tier INTEGER NOT NULL DEFAULT 1");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_fish_client_ts ON fish_catches(client_id, ts)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+    this.sql.exec("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20261230')");
   }
 
   memberUntil(clientId) {
@@ -167,7 +175,7 @@ export class ChatRoom {
       .toArray()
       .reverse();
     const reacts = this.sql
-      .exec("SELECT msg_id, emoji, COUNT(*) AS n FROM reactions WHERE msg_id IN (SELECT id FROM messages ORDER BY id DESC LIMIT 200) GROUP BY msg_id, emoji")
+      .exec("SELECT msg_id, emoji, COUNT(*) AS n FROM reactions WHERE msg_id IN (SELECT id FROM messages ORDER BY id DESC LIMIT 40) GROUP BY msg_id, emoji")
       .toArray();
     const byMsg = {};
     for (const r of reacts) {
@@ -189,21 +197,51 @@ export class ChatRoom {
 
   prune() {
     const now = Date.now();
-    if (this._lastPrune && now - this._lastPrune < 600000) return;
+    if (this._lastPrune && now - this._lastPrune < 3600000) return;
+    try {
+      const r = this.sql.exec("SELECT value FROM schema_meta WHERE key = 'prune_ts'").toArray()[0];
+      if (r && now - Number(r.value) < 3600000) { this._lastPrune = Number(r.value); return; }
+      this.sql.exec("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('prune_ts', ?)", String(now));
+    } catch (e) {}
     this._lastPrune = now;
-    this.sql.exec(
-      "DELETE FROM reactions WHERE msg_id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)",
-      KEEP_MESSAGES
-    );
-    this.sql.exec(
-      "DELETE FROM images WHERE id NOT IN (SELECT image_id FROM messages WHERE image_id IS NOT NULL) AND id NOT IN (SELECT recalled_image_id FROM messages WHERE recalled_image_id IS NOT NULL) AND id NOT IN (SELECT image_id FROM avatars)"
-    );
-    this.sql.exec(
-      "DELETE FROM messages WHERE id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)",
-      KEEP_MESSAGES
-    );
+    // hotfix v264: range delete by PK threshold, no NOT IN full scans; images orphan cleanup paused
+    const maxId = this.sql.exec("SELECT MAX(id) AS m FROM messages").one().m || 0;
+    const cut = maxId - KEEP_MESSAGES;
+    if (cut > 0) {
+      this.sql.exec("DELETE FROM reactions WHERE msg_id <= ?", cut);
+      this.sql.exec("DELETE FROM messages WHERE id <= ?", cut);
+    }
   }
 
+  // hotfix v264 batch layer: fish state increments accumulate in memory, flush <=10min.
+  // fish_catches detail rows still inserted per catch (dex/recent consistency).
+  // Loss window: DO recycle/deploy before flush loses <=10min state increments
+  // (combo/quest/total/last_cast/points delta); detail rows already persisted.
+  flushFishBatch(clientId) {
+    if (!this._fishBatch) return;
+    const flushOne = (cid, b) => {
+      this.sql.exec(
+        "INSERT INTO fishers (client_id, name, last_cast, total, best, combo, quest_day, quest_count, quest_claimed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, last_cast = excluded.last_cast, total = excluded.total, best = excluded.best, combo = excluded.combo, quest_day = excluded.quest_day, quest_count = excluded.quest_count, quest_claimed = excluded.quest_claimed",
+        cid, b.name, b.last_cast, b.total, b.best, b.combo, b.quest_day, b.quest_count, b.quest_claimed);
+      if (b.pointsDelta) this.addPoints(cid, b.name, b.pointsDelta);
+    };
+    if (clientId) {
+      const b = this._fishBatch.get(clientId);
+      if (b) { flushOne(clientId, b); this._fishBatch.delete(clientId); }
+    } else {
+      for (const [cid, b] of this._fishBatch) flushOne(cid, b);
+      this._fishBatch.clear();
+    }
+  }
+  scheduleFishFlush() {
+    const due = Date.now() + 600000;
+    if (this._fishFlushDue && this._fishFlushDue <= due) return;
+    this._fishFlushDue = due;
+    const m = this.music();
+    let at = due;
+    if (m.current && m.playing) at = Math.min(at, m.startedAt + (m.current.duration || 0) * 1000);
+    if (at > Date.now()) this.state.storage.setAlarm(at);
+  }
   music() {
     const rows = this.sql.exec("SELECT data FROM music_state WHERE id = 1").toArray();
     if (!rows.length) return { current: null, queue: [], startedAt: 0, pausedAt: 0, playing: false };
@@ -341,10 +379,15 @@ export class ChatRoom {
   }
 
   async alarm() {
+    if (this._fishFlushDue && Date.now() >= this._fishFlushDue - 500) {
+      this._fishFlushDue = 0;
+      this.flushFishBatch();
+    }
     const m = this.music();
     if (m.current && m.playing && Date.now() >= m.startedAt + (m.current.duration || 0) * 1000 - 500) {
       this.advanceMusic();
     }
+    if (this._fishBatch && this._fishBatch.size) this.scheduleFishFlush();
   }
 
   announcement() {
@@ -464,11 +507,12 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       .map((ws) => ws.deserializeAttachment()?.name)
       .filter(Boolean))];
     if (!names.includes("哆啦A梦")) names.unshift("哆啦A梦");
-    if (!this._presenceCache || Date.now() - this._presenceCache.ts > 30000) {
+    if (!this._presenceCache || Date.now() - this._presenceCache.ts > 600000) { // hotfix v264: 10min TTL, online-only below
       const sigs0 = { "哆啦A梦": "机器人 · @我聊天" }, avatars0 = {}, cosmetics0 = {};
-      for (const r of this.sql.exec("SELECT name, sig FROM signatures").toArray()) sigs0[r.name] = r.sig;
-      for (const r of this.sql.exec("SELECT name, image_id FROM avatars").toArray()) avatars0[r.name] = r.image_id;
-      for (const r of this.sql.exec("SELECT name, color, frame FROM cosmetics WHERE color IS NOT NULL OR frame IS NOT NULL").toArray()) cosmetics0[r.name] = { color: r.color, frame: r.frame };
+      const ph = names.map(() => "?").join(",");
+      for (const r of this.sql.exec("SELECT name, sig FROM signatures WHERE name IN (" + ph + ")", ...names).toArray()) sigs0[r.name] = r.sig;
+      for (const r of this.sql.exec("SELECT name, image_id FROM avatars WHERE name IN (" + ph + ")", ...names).toArray()) avatars0[r.name] = r.image_id;
+      for (const r of this.sql.exec("SELECT name, color, frame FROM cosmetics WHERE name IN (" + ph + ") AND (color IS NOT NULL OR frame IS NOT NULL)", ...names).toArray()) cosmetics0[r.name] = { color: r.color, frame: r.frame };
       this._presenceCache = { ts: Date.now(), sigs: sigs0, avatars: avatars0, cosmetics: cosmetics0 };
     }
     const { sigs, avatars, cosmetics } = this._presenceCache;
@@ -588,6 +632,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const kingStart = (seed * 7 + hour * 13) % 50; const minute = d.getUTCMinutes(); const king = hour >= 9 && hour < 19 && minute >= kingStart && minute < kingStart + 10; return { w, night, dawnDusk, king, kingStart, hour };
     };
     if (msg.type === "fish_gear") {
+      this.flushFishBatch(att.clientId); // flush before read/spend
       if (!att.clientId) return;
       this.sql.exec("INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, 0, 0, 0) ON CONFLICT(client_id) DO NOTHING", att.clientId, att.name);
       const g = this.sql.exec("SELECT total, rod, bait, spot, bait_owned FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
@@ -625,7 +670,9 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!att.clientId) return;
       const now = Date.now();
       const f = this.sql.exec("SELECT last_cast FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
-      const wait = f ? 30000 - (now - f.last_cast) : 0;
+      const batch0 = this._fishBatch && this._fishBatch.get(att.clientId);
+      const lastCast = batch0 ? batch0.last_cast : (f ? f.last_cast : 0);
+      const wait = lastCast ? 30000 - (now - lastCast) : 0;
       if (wait > 0) {
         ws.send(JSON.stringify({ type: "fish_result", cooldown: Math.ceil(wait / 1000) }));
         return;
@@ -643,7 +690,9 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!pending) return;
       this.fishPending.delete(att.clientId);
       const reaction = now - pending.biteAt;
-      const f = this.sql.exec("SELECT total, best FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      const fDb = this.sql.exec("SELECT total, best FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      const batchPrev = this._fishBatch && this._fishBatch.get(att.clientId);
+      const f = batchPrev ? { total: batchPrev.total, best: batchPrev.best } : fDb;
       if (reaction < -150 || reaction > 1200) {
         this.sql.exec(
           "INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, ?, 0, 0) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, last_cast = excluded.last_cast",
@@ -654,7 +703,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       }
       const quality = reaction < 350 ? "perfect" : reaction < 700 ? "good" : "normal";
       const FISH = FISH_TIERS;
-      const gear = this.sql.exec("SELECT rod, bait, spot, combo, rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] || { rod: 1, bait: 0, spot: 0, combo: 0 };
+      const gearDb = this.sql.exec("SELECT rod, bait, spot, combo, rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] || { rod: 1, bait: 0, spot: 0, combo: 0 };
+      const gear = batchPrev ? { ...gearDb, combo: batchPrev.combo } : gearDb;
       const wx = fishWeather();
       const B = FISH_CONTENT.boost;
       const boost = (gear.rod - 1) * B.rodPerLevel + gear.bait * B.baitPerTier + gear.spot * B.spotPerTier
@@ -682,39 +732,40 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const total = (f ? f.total : 0) + (luck === "split" ? 3 : 1);
       const best = Math.max(f ? f.best : 0, tier.rarity);
       const combo = quality === "perfect" ? (gear.combo || 0) + 1 : 0;
-      this.sql.exec(
-        "INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, ?, ?, ?) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, last_cast = excluded.last_cast, total = excluded.total, best = excluded.best",
-        att.clientId, att.name, luck === "blessing" ? now - 30000 : now, total, best);
-      this.sql.exec("UPDATE fishers SET combo = ? WHERE client_id = ?", combo, att.clientId);
       const qday = new Date(now + 8*3600e3).toISOString().slice(0,10);
-      const qr = this.sql.exec("SELECT quest_day, quest_count FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
+      const qr = batchPrev ? { quest_day: batchPrev.quest_day, quest_count: batchPrev.quest_count, quest_claimed: batchPrev.quest_claimed }
+        : this.sql.exec("SELECT quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
       const gain = luck === "split" ? 3 : 1;
-      if (!qr || qr.quest_day !== qday) this.sql.exec("UPDATE fishers SET quest_day = ?, quest_count = ?, quest_claimed = 0 WHERE client_id = ?", qday, gain, att.clientId);
-      else this.sql.exec("UPDATE fishers SET quest_count = quest_count + ? WHERE client_id = ?", gain, att.clientId);
-      const dayStart = Date.parse(qday + "T00:00:00+08:00");
-      const todayN = this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ? AND ts >= ?", att.clientId, dayStart).toArray()[0].n + gain;
-      const qrow2 = this.sql.exec("SELECT quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
-      const questNow = { count: todayN, claimed: qrow2 ? qrow2.quest_claimed : 0 };
+      const sameDay = qr && qr.quest_day === qday;
+      const questCount = sameDay ? (qr.quest_count || 0) + gain : gain;
+      const questClaimed = sameDay ? (qr.quest_claimed || 0) : 0;
+      // hotfix v264 batch: accumulate state, flush <=10min (was 3 fishers writes + 1 points write per catch)
+      if (!this._fishBatch) this._fishBatch = new Map();
+      this._fishBatch.set(att.clientId, {
+        name: att.name, last_cast: luck === "blessing" ? now - 30000 : now,
+        total, best, combo, quest_day: qday, quest_count: questCount, quest_claimed: questClaimed,
+        pointsDelta: (batchPrev ? batchPrev.pointsDelta : 0) + pts,
+      });
+      this.scheduleFishFlush();
+      const questNow = { count: questCount, claimed: questClaimed };
       for (let i = 0; i < gain; i++) this.sql.exec("INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts) VALUES (?, ?, ?, ?, ?, ?)",
         att.clientId, att.name, fish, tier.rarity, weight, now);
       const prow = this.pointsRow(att.clientId);
-      const points = (prow ? prow.points : 0) + pts;
-      this.sql.exec(
-        "INSERT INTO points (client_id, name, points, streak, last_day) VALUES (?, ?, ?, 0, NULL) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, points = excluded.points",
-        att.clientId, att.name, points);
+      const points = (prow ? prow.points : 0) + (batchPrev ? batchPrev.pointsDelta : 0) + pts; // batched, flushed <=10min
       let treasure = null;
       if (fish.replace(/^(棱彩|发光|异色)/, "") === FISH_CONTENT.treasureSourceSpecies) {
         treasure = FISH_CONTENT.treasures[Math.floor(Math.random() * FISH_CONTENT.treasures.length)];
         this.sql.exec("INSERT INTO treasures (client_id, item, n) VALUES (?, ?, 1) ON CONFLICT(client_id, item) DO UPDATE SET n = n + 1", att.clientId, treasure);
       }
       ws.send(JSON.stringify({ type: "fish_result", treasure, fish, rarity: tier.rarity, label: tier.label,
-        weight, pts, points, total: this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ?", att.clientId).toArray()[0].n + gain, quest: questNow, cooldown: luck === "blessing" ? 0 : 30, luck, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
+        weight, pts, points, total, quest: questNow, cooldown: luck === "blessing" ? 0 : 30, luck, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
       if (tier.rarity >= 2 || trait === "glow" || trait === "prismatic") {
         this.sysMessage(att.name + " 钓到了【" + tier.label + "】" + fish + "（" + weight + " 斤），+" + pts + " 积分", "poke");
       }
       return;
     }
     if (msg.type === "fish_catchup") {
+      this.flushFishBatch(att.clientId); // flush before read/spend
       if (!att.clientId) return;
       const now = Date.now();
       const since = Math.min(Number(msg.since) || now, now);
@@ -754,36 +805,35 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "fish_board") {
-      if (this._boardsCache && Date.now() - this._boardsCache.ts < 60000) {
-        const c = this._boardsCache;
-        var top = c.top, boards = c.boards, recent = c.recent;
-      } else {
-      const topQ = this.sql.exec("SELECT name, COUNT(*) AS total, MAX(rarity) AS best FROM fish_catches GROUP BY client_id ORDER BY total DESC LIMIT 10").toArray();
-      const weekAgo = Date.now() - 7 * 86400e3;
-      const boards = {
-        total: topQ.map((r) => ({ name: r.name, v: r.total + " 条" })),
-        legend: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE rarity = " + (FISH_TIERS.length - 1) + " GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.n + " 条传说" })),
-        trait: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE fish LIKE '异色%' OR fish LIKE '发光%' OR fish LIKE '棱彩%' OR fish LIKE '闪光%' GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.n + " 条词条鱼" })),
-        heavy: this.sql.exec("SELECT name, fish, MAX(weight) AS w FROM fish_catches GROUP BY client_id ORDER BY w DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.fish + " " + r.w + " 斤" })),
-        week: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE ts > ? GROUP BY client_id ORDER BY n DESC LIMIT 10", weekAgo).toArray().map((r) => ({ name: r.name, v: "本周 " + r.n + " 条" })),
-        score: this.sql.exec("SELECT name, SUM(CASE rarity " + FISH_CONTENT.rarities.map((r) => "WHEN " + (r.id|0) + " THEN " + (r.pts|0)).join(" ") + " ELSE 0 END) AS n FROM fish_catches GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: "渔获价值 " + r.n + " 分" })),
-      };
-      const recentRaw = this.sql.exec("SELECT name, fish, rarity, weight, ts FROM fish_catches ORDER BY id DESC LIMIT 24").toArray();
-      const recentQ = [];
-      for (const r of recentRaw) { const last = recentQ[recentQ.length-1]; if (last && last.name===r.name && last.fish===r.fish && last.weight===r.weight && Math.abs(last.ts-r.ts)<2000) last.n=(last.n||1)+1; else recentQ.push({...r, n:1}); if (recentQ.length>=8) break; }
-      this._boardsCache = { ts: Date.now(), top: topQ, boards, recent: recentQ };
-      var top = topQ, recent = recentQ;
+      this.flushFishBatch(att.clientId); // flush before read/spend
+      // hotfix v264: six fish_catches full-table GROUP BY boards OFF (row-read bleed).
+      // Frontend renders empty boards as 暂无数据. Recent catches kept (PK desc LIMIT 24, cached 60s).
+      let recent;
+      if (this._recentCache && Date.now() - this._recentCache.ts < 60000) recent = this._recentCache.recent;
+      else {
+        const recentRaw = this.sql.exec("SELECT name, fish, rarity, weight, ts FROM fish_catches ORDER BY id DESC LIMIT 24").toArray();
+        recent = [];
+        for (const r of recentRaw) { const last = recent[recent.length-1]; if (last && last.name===r.name && last.fish===r.fish && last.weight===r.weight && Math.abs(last.ts-r.ts)<2000) last.n=(last.n||1)+1; else recent.push({...r, n:1}); if (recent.length>=8) break; }
+        this._recentCache = { ts: Date.now(), recent };
       }
+      const top = [];
+      const boards = { total: [], legend: [], trait: [], heavy: [], week: [], score: [] };
       const meRow = att.clientId
         ? this.sql.exec("SELECT total, best, last_cast FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
-      const meCount = att.clientId ? this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ?", att.clientId).toArray()[0].n : 0;
+      const meCount = meRow ? (meRow.total || 0) : 0; // hotfix v264: redundant fishers.total, no COUNT scan
       const me = meRow ? { ...meRow, total: meCount } : null;
-      const collection = att.clientId
-        ? this.sql.exec("SELECT rarity, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY rarity", att.clientId).toArray() : [];
-      const species = {};
-      if (att.clientId) {
-        for (const r of this.sql.exec("SELECT fish, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY fish", att.clientId).toArray()) species[r.fish] = r.n;
+      // hotfix v264: personal dex aggregates cached 5min per client (was full personal scan per panel open)
+      this._dexCache = this._dexCache || new Map();
+      let dex = att.clientId ? this._dexCache.get(att.clientId) : null;
+      if (att.clientId && (!dex || Date.now() - dex.ts > 300000)) {
+        const collection0 = this.sql.exec("SELECT rarity, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY rarity", att.clientId).toArray();
+        const species0 = {};
+        for (const r of this.sql.exec("SELECT fish, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY fish", att.clientId).toArray()) species0[r.fish] = r.n;
+        dex = { ts: Date.now(), collection: collection0, species: species0 };
+        this._dexCache.set(att.clientId, dex);
       }
+      const collection = dex ? dex.collection : [];
+      const species = dex ? dex.species : {};
       const gearRow0 = att.clientId ? this.sql.exec("SELECT total, rod, bait, spot, combo, rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
       const gearRow = gearRow0 ? { ...gearRow0, total: meCount } : { total: 0, rod: 1, bait: 0, spot: 0, combo: 0, rod_trait: "" };
       const qday2 = new Date(Date.now() + 8*3600e3).toISOString().slice(0,10);
@@ -797,6 +847,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "fish_trait") {
+      this.flushFishBatch(att.clientId); // flush before read/spend
       if (!att.clientId || !FISH_CONTENT.rodTraits.some((t) => t.key === msg.trait)) return;
       this.sql.exec("INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, 0, 0, 0) ON CONFLICT(client_id) DO NOTHING", att.clientId, att.name);
       const cur = this.sql.exec("SELECT rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
@@ -815,6 +866,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "fish_quest_claim") {
+      this.flushFishBatch(att.clientId); // flush before read/spend
       const TIERS = FISH_CONTENT.dailyQuestTiers.map((t) => [t.count, t.reward]);
       const qday = new Date(Date.now() + 8*3600e3).toISOString().slice(0,10);
       const qr = att.clientId ? this.sql.exec("SELECT quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
@@ -899,7 +951,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "points_board") {
-      const rows = this.sql.exec("SELECT name, points, streak FROM points ORDER BY points DESC LIMIT 20").toArray();
+      const rows = this.sql.exec("SELECT name, points, streak FROM points ORDER BY points DESC LIMIT 20").toArray(); // indexed, ~20 rows, kept
       const me = this.pointsRow(att.clientId);
       ws.send(JSON.stringify({ type: "points_board", rows,
         me: me ? { points: me.points, streak: me.streak, checkedToday: me.last_day === this.beijingDay() } : null }));
@@ -1326,15 +1378,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const online = this.state.getWebSockets()
         .some((w) => w.readyState === 1 && w.deserializeAttachment()?.name === target);
       // battles 只有 id/data/ts 三列，胜负在 data JSON 里（from/to/winner），不能按列查
-      let wins = 0, losses = 0;
-      if (!this._battlesCache || Date.now() - this._battlesCache.ts > 60000) this._battlesCache = { ts: Date.now(), rows: this.sql.exec("SELECT data FROM battles").toArray() };
-      for (const r of this._battlesCache.rows) {
-        try {
-          const b = JSON.parse(r.data);
-          if (b.winner === target) wins++;
-          else if (b.from === target || b.to === target) losses++;
-        } catch {}
-      }
+      let wins = 0, losses = 0; // hotfix v264: battles full-table scan OFF, profile shows 0/0 until optimized
       ws.send(JSON.stringify({
         type: "profile", name: target,
         msgCount: agg.n || 0, imageCount: agg.imgs || 0,
@@ -1595,7 +1639,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     this.broadcast({ type: "msg", version: VERSION, id, name: "哆啦A梦", text, ts: now, kind: "text", imageId: null, reply: null, reactions: {} });
   }
 
-  async webSocketClose() {
+  async webSocketClose(ws) {
+    try { const a = ws && ws.deserializeAttachment(); if (a && a.clientId) this.flushFishBatch(a.clientId); } catch (e) {}
     this.broadcastPresence();
     const online = this.state.getWebSockets().filter((w) => w.readyState === 1).length;
     if (online === 0) {

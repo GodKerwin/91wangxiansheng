@@ -3984,7 +3984,7 @@
       } else if (m.type === "fish_catchup_result") {
         syncPoints(m.points);
         toast("后台垂钓收获：" + m.casts + " 条鱼，+" + m.pts + " 积分" + (m.best ? "，最佳【" + RARITY_LABELS[m.best.rarity] + "】" + m.best.fish : ""));
-        if (!$("fish-modal").hidden) send({type:"fish_board"}, true);
+        if ($("fish-modal").classList.contains("open")) send({type:"fish_board"}, true); // hotfix v264: .hidden never set, guard was always true
       } else if (m.type === "fish_result") {
         onFishResult(m);
         if (m.treasure) setTimeout(() => toast("漂流瓶里开出宝物：" + m.treasure, "ok"), 1600);
@@ -4424,7 +4424,7 @@
       setTimeout(() => card.classList.remove("show"), 3400);
       myFishTotal = m.total; if (m.quest) fishQuest = m.quest; if (fishGear && m.combo != null) fishGear.combo = m.combo; syncPoints(m.points); renderGear();
 
-      send({ type: "fish_board" }, true);
+      if ($("fish-modal").classList.contains("open")) send({ type: "fish_board" }, true); // hotfix v264: no board pull while idle panel closed
     }
     clearInterval(fishTimer);
     fishTimer = setInterval(syncFishBtn, 500);
@@ -4871,7 +4871,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=263").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=264").then((r) => r.update()).catch(() => {});
 </script>
 
 
