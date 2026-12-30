@@ -5146,7 +5146,7 @@ html.fui-ready .catchup-popup .swal2-confirm { background:none !important; borde
   let SPOTS = [], SPOT_UP = [], SPOT_UNLOCK = [], BAITS = [], BAIT_PRICES = [];
   let SEASON_NAMES = [], SEASON_UP = [], ROD_COST = [], ROD_NAMES = [], ROD_MAX = 0; // ROD_MAX 由 fish-content.json 驱动
   let ROD_TRAITS = [], ROD_TRAIT_COSTS = [0, 200, 400], TREASURE_ALL = [], QUEST_TIERS = [], ACHIEVEMENTS = [];
-  const fishContentReady = fetch("/chat/fish-content.json?v=274").then((r) => r.json()).then((cfg) => {
+  const fishContentReady = fetch("/chat/fish-content.json?v=275").then((r) => r.json()).then((cfg) => {
     FISH_CONTENT = cfg;
     RARITY_LABELS = cfg.rarities.map((r) => r.label);
     RARITY_COLORS = cfg.rarities.map((r) => r.color);
@@ -5231,13 +5231,15 @@ html.fui-ready .catchup-popup .swal2-confirm { background:none !important; borde
       card.querySelector(".c-name").textContent = m.fish;
       requestAnimationFrame(() => card.classList.add("show"));
       setTimeout(() => card.classList.remove("show"), 3400);
-      myFishTotal = m.total; if (m.quest) fishQuest = m.quest; if (fishGear && m.combo != null) fishGear.combo = m.combo; syncPoints(m.points); renderGear();
+      myFishTotal = m.total; if (m.quest) fishQuest = m.quest;
+      if (fishGear) { fishGear.total = m.total; if (m.combo != null) fishGear.combo = m.combo; }
+      syncPoints(m.points); renderGear();
       // 增量更新图鉴/宝物/缓存，不再定时重拉 fish_board（面板只加载一次）
       if (m.fish) {
-        fishSpecies[m.fish] = (fishSpecies[m.fish] || 0) + 1;
+        fishSpecies[m.fish] = (fishSpecies[m.fish] || 0) + (m.luck === "split" ? 3 : 1); // 分裂鱼钩一竿三条，图鉴增量按实际条数
         if (fishBoardCache) {
           fishBoardCache.species = fishSpecies;
-          if (fishBoardCache.me) { fishBoardCache.me.total = m.total; fishBoardCache.me.best = Math.max(fishBoardCache.me.best || 0, m.weight || 0); }
+          if (fishBoardCache.me) { fishBoardCache.me.total = m.total; fishBoardCache.me.best = Math.max(fishBoardCache.me.best || 0, m.rarity || 0); }
           if (m.treasure) {
             const tr = (window.__treasures = window.__treasures || []);
             const hit = tr.find((x) => x.item === m.treasure);
@@ -5267,7 +5269,7 @@ html.fui-ready .catchup-popup .swal2-confirm { background:none !important; borde
   // 补钓/重连标脏下次打开单次刷新，另有手动「↻ 刷新」。缓存只作首绘与重复打开渲染，
   // 每会话首次打开仍拉一次校准，已购态不会被旧缓存钉死。
   let fishBoardLoaded = false, fishBoardLoadingAt = 0, fishBoardCache = null;
-  const fishCacheKey = () => "chat-fish-panel-v274-" + CLIENT_ID;
+  const fishCacheKey = () => "chat-fish-panel-v275-" + CLIENT_ID;
   const beijingDayStr = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   function saveFishCache() {
     try {
@@ -5810,7 +5812,7 @@ html.fui-ready .catchup-popup .swal2-confirm { background:none !important; borde
     if (fishUiLoaded) return;
     fishUiLoaded = true;
     const sc = document.createElement("script");
-    sc.src = "/chat/fish-ui-assets.js?v=274";
+    sc.src = "/chat/fish-ui-assets.js?v=275";
     document.head.append(sc);
   }
   // 美术素材懒加载（插画 data URI 独立文件，打开玩法时才载）
@@ -5823,12 +5825,12 @@ html.fui-ready .catchup-popup .swal2-confirm { background:none !important; borde
     // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
     const loadExpansionArt = () => {
       const scx = document.createElement("script");
-      scx.src = "/chat/art-expansion.js?v=274";
+      scx.src = "/chat/art-expansion.js?v=275";
       scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
       document.head.append(scx);
     };
     const sc = document.createElement("script");
-    sc.src = "/chat/art-data.js?v=274";
+    sc.src = "/chat/art-data.js?v=275";
     sc.onerror = loadExpansionArt;
     sc.onload = () => {
       loadExpansionArt();
@@ -5870,7 +5872,7 @@ html.fui-ready .catchup-popup .swal2-confirm { background:none !important; borde
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=274").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=275").then((r) => r.update()).catch(() => {});
 </script>
 
 

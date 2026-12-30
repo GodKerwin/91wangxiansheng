@@ -1,5 +1,5 @@
 // v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
-const VERSION = "2026-12-30.274";
+const VERSION = "2026-12-30.275";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
@@ -543,10 +543,34 @@ export class ChatRoom {
     }
     this.metrics.cacheHit("fish", "board_public", false);
     const wkNow = this.weekStartBeijing(now);
-    const boardQ = (col, fmt, where = "", args = []) => this.db.queryAll("fish", "board_public",
-      "SELECT name, total, best, " + col + " AS v, heavy_fish FROM fish_board_agg " + where +
-      " ORDER BY " + col + " DESC LIMIT 10", ...args)
-      .filter((r) => r.v > 0).map((r) => ({ name: r.name, v: fmt(r) }));
+    // v275 计数一致：榜单合并未结算 batch 增量（此前 agg 只在 flush 后更新，
+    // 挂机中榜单总条数比「我共钓」少最多 10 分钟的量）。batch 在内存，零新增 SQL。
+    const batchDelta = new Map();
+    if (this._fishBatch) for (const b of this._fishBatch.values()) {
+      const d = batchDelta.get(b.name) || { total: 0, legend: 0, trait: 0, week_count: 0, score: 0, heavy: 0, heavy_fish: null };
+      for (const e of (b.aggEntries ? b.aggEntries.values() : [])) {
+        d.total += e.n; d.week_count += e.n;
+        if (e.rarity >= 4) d.legend += e.n;
+        if (/^(棱彩|发光|异色|闪光)/.test(e.fish)) d.trait += e.n;
+        d.score += ((FISH_TIERS.find((t) => t.rarity === e.rarity) || {}).pts || 0) * e.n;
+        if (e.weight > d.heavy) { d.heavy = e.weight; d.heavy_fish = e.fish; }
+      }
+      batchDelta.set(b.name, d);
+    }
+    const boardQ = (col, fmt, where = "", args = []) => {
+      const rows = this.db.queryAll("fish", "board_public",
+        "SELECT name, total, best, " + col + " AS v, heavy_fish FROM fish_board_agg " + where +
+        " ORDER BY " + col + " DESC LIMIT 30", ...args);
+      const byName = new Map(rows.map((r) => [r.name, r]));
+      for (const [name, d] of batchDelta) {
+        if (!byName.has(name)) byName.set(name, { name, total: 0, best: 0, v: 0, heavy_fish: null });
+        const r = byName.get(name);
+        if (col === "heavy") { if (d.heavy > r.v) { r.v = d.heavy; r.heavy_fish = d.heavy_fish; } }
+        else r.v += d[col] || 0;
+      }
+      return [...byName.values()].filter((r) => r.v > 0)
+        .sort((x, y) => y.v - x.v).slice(0, 10).map((r) => ({ name: r.name, v: fmt(r) }));
+    };
     const boards = {
       total: boardQ("total", (r) => r.v + " 条"),
       legend: boardQ("legend", (r) => r.v + " 条传说+"), // 传说及以上（含神话）
@@ -1304,6 +1328,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         aggEntries,
       });
       this.scheduleFishFlush();
+      this._boardCache = null;
       this.pushRecent(Array.from({ length: gain },
         () => ({ name: att.name, fish, rarity: tier.rarity, weight, ts: now })));
       if (treasure) this.invalidatePersonal(att.clientId);
@@ -1401,6 +1426,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (catchRows.some((r) => r.rarity >= 3))
         this.broadcast({ type: "fish_recent", recent: this.recentCatches() });
       this.invalidatePersonal(att.clientId);
+      this._boardCache = null;
       // v272 外出收获汇总卡数据：结算时顺手统计（aggEntries/treasureItems 已有），
       // 不新增 SQL。史诗以上逐鱼、稀有逐鱼、普通/优良合并计数。
       const aggList = [...aggEntries.values()];
