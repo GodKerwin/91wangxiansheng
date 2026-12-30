@@ -2327,7 +2327,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   transition:filter .15s,transform .08s; }
 /* v273 在线「🎣 钓鱼中」文字小标签（A 干净档：主题色胶囊，零位图） */
 .online-row .o-name { flex-wrap:wrap; row-gap:2px; }
-.online-row .o-name-text { flex:1 1 0; min-width:0; }
+.online-row .o-name-text { flex:1 1 72px; min-width:0; }
 .online-row .o-fishing { flex:none; white-space:nowrap; font-size:10.5px; font-weight:700;
   line-height:1.5; padding:0 7px; border-radius:99px; color:var(--blue);
   background:color-mix(in srgb, var(--blue) 13%, transparent);
@@ -2704,6 +2704,18 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
 @media (max-width:520px) { .fd-stage { height:204px; } .fd-banner b { font-size:21px; } }
 @media (prefers-reduced-motion:reduce) {
   .fd-card, .fd-stage .fd-art, .fd-bubble, .fd-card.r5:hover .fd-shine { animation:none !important; } }
+/* v278 昵称优先完整显示：徽章换行第二行、邀战不挤压；资料卡/排行同类防截断 */
+#profile-card .p-head > div { min-width:0; flex:1; }
+#profile-card .p-name { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px;
+  min-width:0; overflow-wrap:anywhere; }
+#fish-modal .fish-recent .board-row > span:first-child { flex:1; min-width:0;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#fish-modal .fish-recent .board-row > span:last-child { flex:none; white-space:nowrap; }
+/* v278 咬钩徽章五态必隐藏：仅 biting 可见，其余态 opacity+visibility 双关 */
+#fish-modal .pond .bite-mark { opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity .15s ease, visibility .15s; }
+#fish-modal .pond[data-phase="biting"] .bite-mark { opacity:1; visibility:visible; }
+#fish-modal .pond.badge-off .bite-mark { display:none !important; }
 </style>
 </head>
 
@@ -5177,6 +5189,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     };
     ws.onclose = () => {
       clearTimeout(stableTimer);
+      if (typeof setPondPhase === "function") setPondPhase("idle");
       sendBtn.disabled = true;
       presence.textContent = "已断开，重连中…";
       retry += 1;
@@ -6002,9 +6015,11 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       + '</span></span><span>' + r.weight + ' 斤</span></div>').join("") + '</div>' : "暂无渔获";
     Swal.fire({ title: "最近上鱼", html, confirmButtonText: "关闭" });
   };
-  const closeFish = () => { $("fish-modal").classList.remove("open"); $("fish-mask").classList.remove("open"); };
+  const closeFish = () => { $("fish-modal").classList.remove("open"); $("fish-mask").classList.remove("open");
+    $("pond").classList.add("badge-off"); }; // v278 关面板咬钩徽章必隐藏
   $("rail-fish").onclick = () => {
     $("fish-modal").classList.add("open"); $("fish-mask").classList.add("open");
+    $("pond").classList.remove("badge-off");
     // 只加载一次：先缓存渲染（内存/localStorage，已购态立即正确），
     // 本会话未加载才发一次 fish_board 校准；重复打开零请求。
     if (!fishGear) loadFishCache();
@@ -6021,7 +6036,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   $("fish-cast").onclick = () => {
     if (fishPhase === "waiting" || fishPhase === "biting") {
       clearTimeout(fishBiteTimer);
-      fishPhase = "idle";
+      fishPhase = "idle"; fishPhaseSince = Date.now();
       setPondPhase("reeling"); // 提竿弯竿、漂起，结算回来切 idle
       $("fish-cast").classList.remove("reel", "waiting");
       send({ type: "fish_reel" });
@@ -6051,7 +6066,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       btn.classList.add("reel");
       btn.textContent = "提竿！";
       fishBiteTimer = setTimeout(() => {
-        if (fishPhase === "biting") btn.click();
+        if (fishPhase === "biting") { setPondPhase("reeling"); btn.click(); } // 脱钩窗口结束徽章先消失
       }, fishAuto ? 260 : 1300);
     }, m.biteMs);
   }
@@ -6060,7 +6075,9 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   function fishAutoLoop() {
     if (!fishAuto) return;
     try { localStorage.setItem("fish-auto-ts", String(Date.now())); } catch (e) {}
-    if (fishPhase !== "idle" && Date.now() - fishPhaseSince > 15000) { fishPhase = "idle"; $("fish-cast").disabled = false; }
+    if (fishPhase !== "idle" && Date.now() - fishPhaseSince > 15000) {
+      fishPhase = "idle"; setPondPhase("idle"); clearTimeout(fishBiteTimer);
+      const b = $("fish-cast"); b.disabled = false; b.classList.remove("reel", "waiting"); }
     if (fishPhase === "idle" && Date.now() >= fishCooldownUntil) { const b = $("fish-cast"); b.disabled = false; fishPhaseSince = Date.now(); b.click(); }
     fishAutoTimer = setTimeout(fishAutoLoop, 1200);
   }

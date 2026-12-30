@@ -54,10 +54,10 @@ ok("播报条固定布局（文字 flex:1 单行截断/列表 flex:none 贴右�
   && html.includes("#fish-modal #fish-ticker .tk-more { margin-left:auto;")
   && html.includes("flex:none; white-space:nowrap; }")
   && html.includes("tk.append(lab, it, more, x)"));
-ok("在线钓鱼中文字标签（胶囊/主题色/名字先截断）",
+ok("在线钓鱼中文字标签（胶囊/主题色/昵称优先徽章换行）",
   html.includes('fs.textContent = "🎣 钓鱼中"')
   && html.includes(".online-row .o-fishing { flex:none; white-space:nowrap;")
-  && html.includes(".online-row .o-name-text { flex:1 1 0; min-width:0; }"));
+  && html.includes(".online-row .o-name-text { flex:1 1 72px; min-width:0; }"));
 // ---- v276 纯CSS皮革按钮 + 咬钩小徽章 + 身份找回 ----
 ok("v276 页签木托盘分段（托盘渐变+选中整段深青皮革+铆钉背景层）",
   html.includes("#fish-modal .fs-tabs { display:flex; gap:6px; background:linear-gradient(180deg,#e6cf9e,#d9ba7c);")
