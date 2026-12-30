@@ -1888,6 +1888,21 @@
   @keyframes rodBend3{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-.8deg)}}
   .pond.casting #rod-img{animation:rodBend3 3.2s ease-in-out infinite}
   .pond.biting #rod-img{animation:rodBend3 .32s ease-in-out infinite}
+</style><style>
+  /* rod tiers v261: progressive color, glow, length */
+  .pond[data-rod="1"]{--rodw:56%} .pond[data-rod="2"]{--rodw:57.5%} .pond[data-rod="3"]{--rodw:59%}
+  .pond[data-rod="4"]{--rodw:60.5%} .pond[data-rod="5"]{--rodw:62%} .pond[data-rod="6"]{--rodw:63.5%}
+  .pond[data-rod="7"]{--rodw:65%} .pond[data-rod="8"]{--rodw:67%}
+  #rod-img{width:var(--rodw,60%)!important}
+  @media(min-width:521px){#rod-img{width:calc(var(--rodw,60%) * .78)!important}}
+  .pond[data-rod="1"] #rod-img{filter:sepia(.65) saturate(1.15) brightness(1.02) drop-shadow(0 4px 6px rgba(0,20,50,.30))}
+  .pond[data-rod="2"] #rod-img{filter:hue-rotate(52deg) saturate(.85) drop-shadow(0 4px 6px rgba(0,20,50,.30))}
+  .pond[data-rod="3"] #rod-img{filter:saturate(.55) brightness(1.08) hue-rotate(-8deg) drop-shadow(0 4px 6px rgba(0,20,50,.30))}
+  .pond[data-rod="4"] #rod-img{filter:hue-rotate(-16deg) saturate(1.05) drop-shadow(0 4px 6px rgba(0,20,50,.30))}
+  .pond[data-rod="5"] #rod-img{filter:hue-rotate(-30deg) saturate(1.2) brightness(1.03) drop-shadow(0 4px 7px rgba(20,60,140,.40))}
+  .pond[data-rod="6"] #rod-img{filter:hue-rotate(24deg) saturate(1.45) drop-shadow(0 0 7px rgba(124,58,237,.45))}
+  .pond[data-rod="7"] #rod-img{filter:hue-rotate(42deg) saturate(1.6) brightness(1.05) drop-shadow(0 0 9px rgba(190,60,200,.50))}
+  .pond[data-rod="8"] #rod-img{filter:sepia(.75) saturate(2.3) hue-rotate(-14deg) brightness(1.06) drop-shadow(0 0 11px rgba(245,179,1,.65))}
 </style></head>
 <body>
 <div id="layout">
@@ -4847,7 +4862,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=260").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=261").then((r) => r.update()).catch(() => {});
 </script>
 
 
