@@ -1903,7 +1903,196 @@
   .pond[data-rod="6"] #rod-img{filter:hue-rotate(24deg) saturate(1.45) drop-shadow(0 0 7px rgba(124,58,237,.45))}
   .pond[data-rod="7"] #rod-img{filter:hue-rotate(42deg) saturate(1.6) brightness(1.05) drop-shadow(0 0 9px rgba(190,60,200,.50))}
   .pond[data-rod="8"] #rod-img{filter:sepia(.75) saturate(2.3) hue-rotate(-14deg) brightness(1.06) drop-shadow(0 0 11px rgba(245,179,1,.65))}
-</style><style>@media(max-width:520px){.topbar .tb-btn{padding:6px 10px;font-size:13px}.bottom-nav{padding:0 4px}.bottom-nav .bn-item{min-width:0;flex:1}}</style></head>
+  /* 2026-12-30 审计修复：深色下最近上鱼横条与输入占位字对比度 */
+  html[data-theme="night"] #fish-ticker, html[data-theme="cyber"] #fish-ticker { background:#13223a; border-color:#2c4468; color:#dceaff; }
+  html[data-theme="night"] #fish-ticker .tk-label, html[data-theme="cyber"] #fish-ticker .tk-label { color:#5eead4; }
+  html[data-theme="night"] #fish-ticker .tk-more, html[data-theme="cyber"] #fish-ticker .tk-more { color:#a8c4e4; }
+  html[data-theme="night"] input::placeholder, html[data-theme="night"] textarea::placeholder,
+  html[data-theme="cyber"] input::placeholder, html[data-theme="cyber"] textarea::placeholder { color:#8fb0d4; opacity:1; }
+  #fish-gear { background:linear-gradient(180deg,#fffdf6,#fdf6e3); border:2px solid #ead9b0; border-radius:16px; padding:14px 16px; }
+  html[data-theme="night"] #fish-gear, html[data-theme="cyber"] #fish-gear { background:#13223a; border-color:#2c4468; }
+  #fish-modal .gear-chip { border:2px solid #e0cf9f; background:#fff; border-bottom-width:3px; font-weight:600; }
+  html[data-theme="night"] #fish-modal .gear-chip, html[data-theme="cyber"] #fish-modal .gear-chip { background:#1a2c48; border-color:#33507c; color:#dceaff; }
+  #fish-modal .gear-chip.on { background:linear-gradient(135deg,#14b8a6,#0e7490); border-color:#0b5e73; color:#fff; }
+  #fish-modal .dex-grid { grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:10px; }
+  #fish-modal .dex-cell { border:2px solid #ead9b0; border-bottom-width:4px; }
+  html[data-theme="night"] #fish-modal .dex-cell, html[data-theme="cyber"] #fish-modal .dex-cell { border-color:#2c4468; }
+  @media (max-width:640px) {
+    #fish-modal { width:97vw; max-height:96dvh; border-radius:20px; }
+    #fish-modal .fs-body { padding:14px 14px 18px; }
+    #fish-modal .dex-grid { grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); }
+  }
+
+  /* v200 Toast 提示：顶部居中浮层，高于所有弹窗 */
+  #toast-wrap { position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:9999;
+    display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; width:max-content; max-width:92vw; }
+  .toast { background:rgba(20,32,48,.94); color:#fff; padding:11px 20px; border-radius:999px;
+    font-size:14px; font-weight:600; box-shadow:0 10px 30px rgba(0,0,0,.3); text-align:center;
+    animation:toastIn .25s ease; max-width:92vw; }
+  .toast.ok { background:linear-gradient(135deg,#0f9d76,#0b7a5c); }
+  .toast.err { background:linear-gradient(135deg,#e05252,#c0392b); }
+  .toast.out { opacity:0; transform:translateY(-8px); transition:all .3s ease; }
+  @keyframes toastIn { from { opacity:0; transform:translateY(-12px) scale(.96); } to { opacity:1; transform:none; } }
+
+  /* v206 SweetAlert2 定制主题（与聊天室蓝绿渐变一致） */
+  .swal2-popup { border-radius:24px !important; padding:26px 24px 22px !important; box-shadow:0 24px 60px rgba(10,40,80,.35) !important; font-family:inherit !important; }
+  .swal2-title { font-size:17px !important; font-weight:700 !important; color:#1c2b3a !important; line-height:1.55 !important; padding:0 !important; }
+  .swal2-icon { width:56px !important; height:56px !important; margin:4px auto 14px !important; border-width:3px !important; }
+  .swal2-icon .swal2-icon-content { font-size:30px !important; }
+  .swal2-icon.swal2-question { border-color:#7fd4f2 !important; color:#1593d6 !important; }
+  .swal2-actions { gap:10px !important; margin-top:20px !important; }
+  .swal2-confirm, .swal2-cancel { border-radius:999px !important; padding:11px 30px !important; font-size:14.5px !important; font-weight:700 !important; box-shadow:none !important; }
+  .swal2-confirm { background:linear-gradient(135deg,#1593d6,#37c3a5) !important; box-shadow:0 6px 16px rgba(21,147,214,.35) !important; }
+  .swal2-cancel { background:#eef3f8 !important; color:#5a6b7c !important; }
+  .swal2-input { border-radius:14px !important; border:2px solid #d7e6f2 !important; box-shadow:none !important; font-size:15px !important; }
+  .swal2-input:focus { border-color:#1593d6 !important; }
+  .swal2-toast { border-radius:999px !important; padding:10px 18px !important; box-shadow:0 12px 32px rgba(10,40,80,.28) !important; }
+  .swal2-toast .swal2-title { font-size:14px !important; }
+  .swal2-toast .swal2-icon { width:26px !important; height:26px !important; margin:0 8px 0 0 !important; }
+  .swal2-toast .swal2-icon .swal2-icon-content { font-size:15px !important; }
+  .swal2-container { z-index:10000 !important; }
+
+  .fish-auto-row { display:flex; white-space:nowrap; flex-wrap:nowrap; align-items:center; gap:10px; margin-top:12px; font-weight:700; font-size:15px; line-height:22px; height:22px; } .fish-auto-row > span { display:inline-flex; align-items:center; height:22px; line-height:22px; }
+  .switch { flex:0 0 40px; width:40px !important; height:22px !important; align-self:center; margin:0 !important; min-height:22px !important; border-radius:999px; border:2px solid #d9c491; background:#e8e2d2; position:relative; cursor:pointer; transition:background .25s; padding:0; }
+  .switch .switch-knob { position:absolute; top:1px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); transition:left .25s; }
+  .switch.on { background:linear-gradient(135deg,#37c3a5,#1593d6); border-color:transparent; }
+  .switch.on .switch-knob { left:20px; }
+
+
+  .dex-cell.r0 { border-color:#c9d4dc; background:linear-gradient(180deg,#f7fafc,#eef3f6); }
+  .dex-cell.r1 { border-color:#22c07a; background:linear-gradient(180deg,#eafff3,#d2f5e0); }
+  .dex-cell.r2 { border-color:#1c9be0; background:linear-gradient(180deg,#e3f4ff,#bfe6ff); box-shadow:0 3px 12px rgba(28,155,224,.25); }
+  .dex-cell.r3 { border-color:#8b4cf0; background:linear-gradient(180deg,#f3eaff,#ddc8ff); box-shadow:0 3px 14px rgba(139,76,240,.35); }
+  .dex-cell.r4 { border-color:#f59e0b; border-width:3px; background:linear-gradient(180deg,#fff3cf,#ffd97a); box-shadow:0 4px 18px rgba(245,158,11,.5); }
+  .dex-cell.r1 .d-count { color:#128a55; font-weight:700; }
+  .dex-cell.r2 .d-count { color:#0b76b8; font-weight:700; }
+  .dex-cell.r3 .d-count { color:#6d28d9; font-weight:700; }
+  .dex-cell.r4 .d-count { color:#b45309; font-weight:800; }
+  .dex-cell.r4 .d-name { color:#92400e; }
+  #dex-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 10px; }
+  .dex-cell .d-traits { display:flex; gap:3px; justify-content:center; margin-top:4px; flex-wrap:wrap; }
+  .d-trait { font-size:10px; padding:1px 6px; border-radius:999px; border:1px solid var(--tc,#999); color:var(--muted); opacity:.55; }
+  .d-trait.got { background:var(--tc); color:#fff; opacity:1; font-weight:700; }
+  /* foil technique adapted from simeydotme/pokemon-cards-css (shine+glare layers, color-dodge) */
+  .dex-cell.trait-alt, .dex-cell.trait-glow, .dex-cell.trait-prism { position:relative; overflow:hidden; isolation:isolate; }
+  .dex-cell.trait-alt { background:linear-gradient(160deg,#fdf2f8,#fce7f3); border-color:#db2777; }
+  .dex-cell.trait-alt svg, .dex-cell.trait-alt img { filter:hue-rotate(285deg) saturate(1.7); }
+  .dex-cell.trait-glow { background:linear-gradient(160deg,#fffbeb,#fef3c7); border-color:#d97706; }
+  .dex-cell.trait-glow svg, .dex-cell.trait-glow img { filter:brightness(1.12) saturate(1.35) drop-shadow(0 0 6px rgba(217,119,6,.55)); }
+  .dex-cell.trait-prism { background:linear-gradient(160deg,#fdf4ff,#e0e7ff 45%,#ecfeff); border:2px solid #a855f7; box-shadow:0 0 0 1px rgba(168,85,247,.35),0 6px 18px rgba(139,92,246,.35); }
+  .dex-cell.trait-prism svg, .dex-cell.trait-prism img { filter:saturate(2) hue-rotate(-12deg) drop-shadow(0 0 6px rgba(168,85,247,.55)); }
+  .dex-cell.trait-alt::before, .dex-cell.trait-glow::before, .dex-cell.trait-prism::before {
+    content:""; position:absolute; inset:0; z-index:1; pointer-events:none; mix-blend-mode:color-dodge;
+    background-size:250% 250%; animation:foilSweep 5s ease-in-out infinite alternate; }
+  .dex-cell.trait-alt::before { background-image:repeating-linear-gradient(115deg,transparent 0 18px,rgba(219,39,119,.16) 18px 20px,transparent 20px 38px),linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 48%,rgba(249,168,212,.5) 52%,transparent 70%); opacity:.55; }
+  .dex-cell.trait-glow::before { background-image:repeating-linear-gradient(115deg,transparent 0 18px,rgba(217,119,6,.18) 18px 20px,transparent 20px 38px),linear-gradient(115deg,transparent 30%,rgba(255,255,255,.8) 48%,rgba(252,211,77,.55) 52%,transparent 70%); opacity:.6; }
+  .dex-cell.trait-prism::before { background-image:repeating-linear-gradient(115deg,rgba(255,0,128,.34) 0 12px,rgba(255,180,0,.34) 12px 24px,rgba(0,220,120,.34) 24px 36px,rgba(0,140,255,.34) 36px 48px,rgba(160,0,255,.34) 48px 60px),linear-gradient(115deg,transparent 25%,rgba(255,255,255,.95) 48%,transparent 72%); opacity:1; animation-duration:2.6s; }
+  .dex-cell.trait-alt::after, .dex-cell.trait-glow::after, .dex-cell.trait-prism::after {
+    content:""; position:absolute; inset:0; z-index:2; pointer-events:none; mix-blend-mode:overlay;
+    background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.5),transparent 55%); }
+  @keyframes foilSweep { from{background-position:0% 50%} to{background-position:100% 50%} }
+</style>
+<link rel="stylesheet" href="/chat/sweetalert2.min.css">
+<script src="/chat/sweetalert2.min.js"></script>
+<style>
+  .pond .bobber { width:14px; height:26px; margin-left:-7px; border-radius:7px 7px 9px 9px/10px 10px 12px 12px;
+    background:linear-gradient(180deg,#fff 0 34%,#e63950 34% 72%,#b91c3a 100%);
+    box-shadow:inset -3px 0 5px rgba(0,0,0,.18), inset 2px 0 3px rgba(255,255,255,.7), 0 3px 5px rgba(0,30,60,.35); }
+  .pond .bobber::before { content:""; position:absolute; left:50%; top:-13px; width:3px; height:14px; margin-left:-1.5px;
+    border-radius:2px; background:linear-gradient(180deg,#ffd166,#f59e0b); box-shadow:0 0 4px rgba(255,209,102,.8); }
+  .pond .bobber::after { content:""; position:absolute; left:50%; bottom:-7px; width:34px; height:9px; margin-left:-17px;
+    border-radius:50%; background:radial-gradient(ellipse at center, rgba(10,40,80,.4), transparent 70%); }
+  @keyframes bobFloat { 0%,100%{transform:translateY(0) rotate(-3deg)} 30%{transform:translateY(-3px) rotate(2deg)} 55%{transform:translateY(1px) rotate(3deg)} 75%{transform:translateY(-2px) rotate(-2deg)} }
+  .pond.casting .bobber { animation:bobFloat 2.6s ease-in-out infinite; }
+  @keyframes bobBite { 0%,100%{transform:translateY(7px) rotate(-6deg)} 40%{transform:translateY(11px) rotate(5deg)} 70%{transform:translateY(5px) rotate(-4deg)} }
+  .pond.biting .bobber { animation:bobBite .32s ease-in-out infinite; }
+  .pond .ripple { width:44px; height:13px; border-width:2px; animation-duration:2.4s; }
+  .pond.biting .ripple { animation-duration:.9s; border-color:rgba(255,255,255,.95); }
+  .pond .bite-mark { animation:bitePop .5s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes bitePop { from{transform:scale(.3) translateY(8px);opacity:0} to{transform:scale(1) translateY(0);opacity:1} }
+  .dex-cell img { width:96px; height:72px; }
+</style>
+<style>
+  #rod-svg { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; overflow:visible; }
+  #rod-body { transition:stroke .3s; filter:drop-shadow(0 1px 2px rgba(0,20,50,.45)); }
+  .pond[data-rod="1"] #rod-body{stroke:#8a5a2b} .pond[data-rod="2"] #rod-body{stroke:#5b8a72}
+  .pond[data-rod="3"] #rod-body{stroke:#3f5a6b} .pond[data-rod="4"] #rod-body{stroke:#2e4a63}
+  .pond[data-rod="5"] #rod-body{stroke:#1f3a5f} .pond[data-rod="6"] #rod-body{stroke:#312e81}
+  .pond[data-rod="7"] #rod-body{stroke:#6d28d9} .pond[data-rod="8"] #rod-body{stroke:#d97706}
+  .pond.casting #rod-svg { animation:rodSway 3.2s ease-in-out infinite; transform-origin:8% 88%; }
+  @keyframes rodSway { 0%,100%{transform:rotate(0)} 50%{transform:rotate(-.7deg)} }
+  .pond.biting #rod-svg { animation:rodBend .32s ease-in-out infinite; }
+  @keyframes rodBend { 0%,100%{transform:rotate(1.6deg)} 50%{transform:rotate(.4deg)} }
+</style>
+<style>
+  #arena { background:linear-gradient(160deg,#1b2a4a,#101a30) !important; color:#f1f5f9 !important; }
+  #arena .fname, #arena .fmeta, #arena-log, #arena-talk { color:#f1f5f9; }
+  #arena .talk-row input { background:rgba(255,255,255,.12); color:#fff; }
+</style>
+<style>
+  #rod-img { position:absolute; left:1%; bottom:4%; width:46%; z-index:2; pointer-events:none;
+    filter:drop-shadow(0 3px 5px rgba(0,20,50,.35)); transform-origin:12% 92%; }
+  .pond.casting #rod-img { animation:rodSway 3.2s ease-in-out infinite; }
+  .pond.biting #rod-img { animation:rodBend .32s ease-in-out infinite; }
+  .pond[data-rod="1"] #rod-img{filter:sepia(.55) saturate(1.1) drop-shadow(0 3px 5px rgba(0,20,50,.35))}
+  .pond[data-rod="2"] #rod-img{filter:hue-rotate(55deg) saturate(.8) drop-shadow(0 3px 5px rgba(0,20,50,.35))}
+  .pond[data-rod="6"] #rod-img{filter:hue-rotate(35deg) saturate(1.5) drop-shadow(0 3px 5px rgba(0,20,50,.35))}
+  .pond[data-rod="7"] #rod-img{filter:hue-rotate(60deg) saturate(1.7) drop-shadow(0 3px 5px rgba(0,20,50,.35))}
+  .pond[data-rod="8"] #rod-img{filter:sepia(.7) saturate(2.2) hue-rotate(-12deg) drop-shadow(0 0 9px rgba(245,179,1,.55))}
+</style>
+<style>.gear-label{flex:none;width:auto;min-width:52px}.gear-row>span{white-space:normal}</style>
+<style>.gear-chip{display:inline-flex;align-items:center;gap:5px}.gear-chip svg{flex:none;display:block}</style>
+<style>
+  #rod-img{width:34% !important;left:2%;bottom:6%}
+  .pond[data-rod="6"] #rod-img{filter:hue-rotate(18deg) saturate(1.15) drop-shadow(0 3px 5px rgba(0,20,50,.35))}
+  .pond[data-rod="7"] #rod-img{filter:hue-rotate(28deg) saturate(1.25) drop-shadow(0 3px 5px rgba(0,20,50,.35))}
+  @keyframes rodBend2{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-1.6deg)}}
+  .pond.casting #rod-img{animation:rodBend2 3.2s ease-in-out infinite}
+  .pond.biting #rod-img{animation:rodBend2 .32s ease-in-out infinite}
+</style>
+<style>#fish-ticker{font-size:13px}#fish-ticker .tk-item{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}@media(max-width:520px){#rod-img{width:44%!important}}</style><style>
+  /* rod scene v260: first-person composition */
+  #rod-img{width:60%!important;left:-5%;bottom:-7%;filter:drop-shadow(0 4px 6px rgba(0,20,50,.30))}
+  @media(min-width:521px){#rod-img{width:47%!important;left:-3%;bottom:-9%}}
+  .pond .bobber{left:70%;bottom:29%;width:10px;height:19px;margin-left:-5px;border-radius:5px 5px 7px 7px/8px 8px 9px 9px;
+    background:linear-gradient(180deg,#fff8ee 0 36%,#d94f4f 36% 74%,#a83232 100%);
+    box-shadow:inset -2px 0 4px rgba(0,0,0,.16),inset 2px 0 3px rgba(255,255,255,.65),0 2px 4px rgba(0,30,60,.30)}
+  .pond .bobber::before{top:-10px;height:11px;width:2.5px;margin-left:-1.25px}
+  .pond .bobber::after{bottom:-5px;width:24px;height:7px;margin-left:-12px}
+  .pond.casting .bobber{bottom:27%}
+  .pond.biting .bobber{bottom:25%}
+  .pond .ripple{left:calc(70% - 22px);bottom:26%;opacity:.45}
+  #rod-line{stroke:rgba(255,255,255,.55)}
+  @keyframes rodBend3{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-.8deg)}}
+  .pond.casting #rod-img{animation:rodBend3 3.2s ease-in-out infinite}
+  .pond.biting #rod-img{animation:rodBend3 .32s ease-in-out infinite}
+</style><style>
+  /* rod tiers v261: progressive color, glow, length */
+  .pond[data-rod="1"]{--rodw:56%} .pond[data-rod="2"]{--rodw:57.5%} .pond[data-rod="3"]{--rodw:59%}
+  .pond[data-rod="4"]{--rodw:60.5%} .pond[data-rod="5"]{--rodw:62%} .pond[data-rod="6"]{--rodw:63.5%}
+  .pond[data-rod="7"]{--rodw:65%} .pond[data-rod="8"]{--rodw:67%}
+  #rod-img{width:var(--rodw,60%)!important}
+  @media(min-width:521px){#rod-img{width:calc(var(--rodw,60%) * .78)!important}}
+  .pond[data-rod="1"] #rod-img{filter:sepia(.65) saturate(1.15) brightness(1.02) drop-shadow(0 4px 6px rgba(0,20,50,.30))}
+  .pond[data-rod="2"] #rod-img{filter:hue-rotate(52deg) saturate(.85) drop-shadow(0 4px 6px rgba(0,20,50,.30))}
+  .pond[data-rod="3"] #rod-img{filter:saturate(.55) brightness(1.08) hue-rotate(-8deg) drop-shadow(0 4px 6px rgba(0,20,50,.30))}
+  .pond[data-rod="4"] #rod-img{filter:hue-rotate(-16deg) saturate(1.05) drop-shadow(0 4px 6px rgba(0,20,50,.30))}
+  .pond[data-rod="5"] #rod-img{filter:hue-rotate(-30deg) saturate(1.2) brightness(1.03) drop-shadow(0 4px 7px rgba(20,60,140,.40))}
+  .pond[data-rod="6"] #rod-img{filter:hue-rotate(24deg) saturate(1.45) drop-shadow(0 0 7px rgba(124,58,237,.45))}
+  .pond[data-rod="7"] #rod-img{filter:hue-rotate(42deg) saturate(1.6) brightness(1.05) drop-shadow(0 0 9px rgba(190,60,200,.50))}
+  .pond[data-rod="8"] #rod-img{filter:sepia(.75) saturate(2.3) hue-rotate(-14deg) brightness(1.06) drop-shadow(0 0 11px rgba(245,179,1,.65))}
+</style><style>@media(max-width:520px){.topbar .tb-btn{padding:6px 10px;font-size:13px}.bottom-nav{padding:0 4px}.bottom-nav .bn-item{min-width:0;flex:1}}</style><style>
+/* 2026-12-30 打磨：在线昵称/主题弹窗/关闭图标/鱼名标签 */
+.online-row .o-name{flex-wrap:wrap;row-gap:1px}
+.online-row .o-name-text{flex:1 1 64px}
+.online-row .o-name .o-sig{flex:1 1 100%;max-width:none}
+.online-row .o-duel{flex:none}
+#theme-pop{max-height:calc(100dvh - 80px);overflow-y:auto}
+@media(max-width:520px){#theme-pop{top:auto;bottom:88px;right:12px;max-height:calc(100dvh - 110px)}}
+.fs-close,.modal-x,#help-close,.m-close-x,#announce-bar .x{display:inline-flex;align-items:center;justify-content:center}
+.fs-close svg,.modal-x svg,#help-close svg,.m-close-x svg,#announce-bar .x svg,.reply-x svg{width:15px;height:15px;flex:none;pointer-events:none}
+</style>
+</head>
 <body>
 <div id="layout">
 <nav id="rail">
@@ -2002,7 +2191,7 @@
         <h3>开通会员</h3>
         <div class="m-sub">专属等级徽章 · 全房间可见</div>
       </div>
-      <button type="button" class="m-close-x" id="m-close-x" title="关闭">✕</button>
+      <button type="button" class="m-close-x" id="m-close-x" title="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
     <div class="m-section"><div class="m-tiers">
       <button type="button" class="m-tier" data-tier="1">
@@ -2122,7 +2311,7 @@
 <div id="fish-mask"></div>
 <div id="fish-modal">
   <div class="fs-head fish">
-    <button type="button" class="fs-close" id="fish-close">✕</button>
+    <button type="button" class="fs-close" id="fish-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     <h3>钓鱼塘</h3>
     <p id="fish-meta">30 秒一竿，稀有鱼全房播报，卖鱼得积分</p>
   </div>
@@ -2156,7 +2345,7 @@
 <div id="shop-mask"></div>
 <div id="shop-modal">
   <div class="fs-head shop">
-    <button type="button" class="fs-close" id="shop-close">✕</button>
+    <button type="button" class="fs-close" id="shop-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     <h3>积分商城</h3>
     <p>昵称颜色与头像框，全房间可见</p>
     <span class="shop-points-pill"><span class="coin">分</span><span id="shop-points">加载中…</span></span>
@@ -2180,14 +2369,14 @@
 </div>
 <div id="battle-history-mask"></div>
 <div id="battle-history">
-  <button type="button" class="modal-x" id="bh-close" aria-label="关闭">×</button>
+  <button type="button" class="modal-x" id="bh-close" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
   <h3>历史战报</h3>
   <p style="color:var(--muted);font-size:13px;margin:6px 0 14px">点任意一场观看回放；想打新局去在线列表邀战</p>
   <div id="bh-list"></div><button type="button" id="bh-more" style="display:none;width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);cursor:pointer">加载更多战报</button>
 </div>
 <div id="profile-mask"></div>
 <div id="profile-card">
-  <button type="button" class="modal-x" id="pc-close" aria-label="关闭">×</button>
+  <button type="button" class="modal-x" id="pc-close" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
   <div class="p-head">
     <div class="p-avatar" id="pc-avatar">?</div>
     <div>
@@ -2256,7 +2445,7 @@
     <h3>聊天室指南</h3>
     <button class="tab on" id="tab-tour" type="button">功能导览</button>
     <button class="tab" id="tab-log" type="button">更新日志</button>
-    <button id="help-close" type="button">✕</button>
+    <button id="help-close" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
   </div>
   <div id="help-body"></div>
 </div></div>
@@ -2265,7 +2454,7 @@
   <div id="invite-text"></div>
   <div class="row"><button id="invite-decline" type="button">拒绝</button><button id="invite-accept" type="button">接受挑战</button></div>
 </div></div>
-<div id="announce-bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span id="announce-text"></span><button class="x" type="button" title="关闭">✕</button></div>
+<div id="announce-bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span id="announce-text"></span><button class="x" type="button" title="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
 <div id="typing"></div>
 <div id="log"></div>
 <button id="to-bottom" type="button">↓ 回到底部</button>
@@ -2642,7 +2831,7 @@
       replyBar.style.display = "block";
       replyBar.textContent = "回复 " + replyTo.name + "：" + replyTo.text;
       const x = document.createElement("button");
-      x.textContent = "✕"; x.onclick = clearReply;
+      x.className = "reply-x"; x.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>'; x.setAttribute("aria-label","取消引用"); x.onclick = clearReply;
       replyBar.append(x);
       textInput.focus();
       row.classList.remove("show");
@@ -3613,7 +3802,7 @@
     pop.style.top = "auto"; pop.style.right = "auto";
     const railR = $("rail").getBoundingClientRect();
     pop.style.left = Math.min(railR.right + 10, innerWidth - 246) + "px";
-    pop.style.bottom = "16px";
+    pop.style.bottom = (innerWidth <= 520 ? "88px" : "16px");
     pop.classList.toggle("open");
   };
 
@@ -4424,7 +4613,7 @@
       setTimeout(() => card.classList.remove("show"), 3400);
       myFishTotal = m.total; if (m.quest) fishQuest = m.quest; if (fishGear && m.combo != null) fishGear.combo = m.combo; syncPoints(m.points); renderGear();
 
-      if ($("fish-modal").classList.contains("open")) send({ type: "fish_board" }, true); // hotfix v264: no board pull while idle panel closed
+      if ($("fish-modal").classList.contains("open") && Date.now() - (window.__fishBoardAt || 0) > 60000) { window.__fishBoardAt = Date.now(); send({ type: "fish_board" }, true); } // P1 节流60s，不再每竿拉board
     }
     clearInterval(fishTimer);
     fishTimer = setInterval(syncFishBtn, 500);
@@ -4871,7 +5060,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=264").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=265").then((r) => r.update()).catch(() => {});
 </script>
 
 
