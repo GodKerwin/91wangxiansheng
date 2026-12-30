@@ -2421,6 +2421,7 @@
   <button type="button" id="adm-skip">切歌</button>
   <button type="button" id="adm-pause">暂停/继续</button>
   <button type="button" id="adm-announce">发公告</button>
+  <button type="button" id="adm-metrics">额度报表</button>
   <span style="color:#8a6d1a">点用户头像打开资料卡可禁言/踢人，消息悬停可删除</span>
 </div>
 <div id="update-bar">版本已更新，刷新后使用新版<button type="button" onclick="location.reload()">刷新</button></div>
@@ -2513,6 +2514,7 @@
   }
   const CLIENT_ID = localStorage.getItem("chat-client-id");
   let ws = null, retry = 0, replyTo = null, unread = 0, typingTimer = null, lastTypingSent = 0, onlineNames = [];
+  let lastMsgId = 0, stableTimer = null; // v267 reconnect catch-up cursor
   const rowsById = new Map();
   let historyCache = [];
   let lastRendered = null, lastDateLabel = "";
@@ -2663,6 +2665,10 @@
     el._poll = poll;
   }
   function addMsg(m, scroll = true) {
+    if (m.id && m.id > 0) {
+      if (rowsById.has(m.id)) return; // reconnect catch-up dedupe
+      if (m.id > lastMsgId) lastMsgId = m.id;
+    }
     if (m.kind === "poke") {
       const el = document.createElement("div");
       el.className = "sys";
@@ -3342,6 +3348,9 @@
       <li>遇到 bug 或想要新功能，点顶部「反馈」告诉房主</li>
     </ul>`;
   const HELP_LOG = `
+    <h4>2026-12-30 · 服务端额度与稳定性优化</h4>
+    <ul><li>钓鱼榜单全房共享快照、最近上鱼实时更新；断线重连只补漏掉的消息</li>
+    <li>钓鱼积分与图鉴结算更可靠，重启恢复也不会重复发放</li></ul>
     <h4>2026-12-30 · 钓鱼场景与提醒优化</h4>
     <ul><li>钓竿场景重构图：竿柄出画、鱼线连竿尖到浮漂，8 档鱼竿外观逐档区分</li>
     <li>进房/签到/点歌等提醒只当次显示、不再进历史记录</li></ul>
@@ -4083,6 +4092,8 @@
   $("adm-clear-music").onclick = async () => { if (await uiConfirm("清空当前歌单？", "清空")) adminAction("clear_music"); };
   $("adm-skip").onclick = () => adminAction("skip");
   $("adm-pause").onclick = () => adminAction(musicState.playing ? "pause" : "resume");
+  $("adm-metrics").onclick = () => send({ type: "metrics" });
+  window.__sendMetrics = () => send({ type: "metrics" });
   $("adm-announce").onclick = async () => {
     const text = await uiPrompt("公告内容（留空清除公告）");
     if (text !== null) adminAction("announce", { text });
@@ -4103,7 +4114,13 @@
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const wsPath = location.hostname.startsWith("chat.") ? "/ws" : "/chat/ws";
     ws = new WebSocket(proto + "//" + location.host + wsPath);
-    ws.onopen = () => { retry = 0; sendBtn.disabled = false; send({ type: "join" }); adminLogin(); };
+    ws.onopen = () => {
+      sendBtn.disabled = false;
+      send({ type: "join", lastId: lastMsgId });
+      adminLogin();
+      clearTimeout(stableTimer);
+      stableTimer = setTimeout(() => { retry = 0; }, 30000); // stable 30s clears backoff
+    };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if (m.version) {
@@ -4149,6 +4166,12 @@
           document.body.classList.add("shaking");
           if (document.hidden) document.title = "有人戳你 · 聊天室";
         }
+      } else if (m.type === "metrics") {
+        window.__metrics = m.report;
+        console.log("[metrics]", m.report);
+        const t = m.report && m.report.totals || {};
+        toast("额度报表：SQL " + (t.sqlCount || 0) + " 次，行读 " + (t.rowsRead || 0) +
+          "，行写 " + (t.rowsWritten || 0) + "（明细见控制台）", "ok");
       } else if (m.type === "profile") {
         if (m.name === profileTarget) {
           $("pc-status").innerHTML = m.online
@@ -4192,7 +4215,9 @@
         if (m.me) myFishTotal = m.me.total;
         if (m.gear) { fishGear = m.gear; fishWeatherInfo = m.weather; }
         syncPoints(m.points); if (m.gear) renderGear();
-        window.__treasures = m.treasures || []; renderFishBoard(m);
+        window.__treasures = m.treasures || [];
+        window.__fishSnapshotTs = m.snapshotTs || null;
+        renderFishBoard(m);
       } else if (m.type === "shop_state") {
         syncPoints(m.points); renderShop(m);
       } else if (m.type === "poll_update") {
@@ -4232,21 +4257,33 @@
       } else if (m.type === "history") {
         showAnnouncement(m.announcement);
         if (m.music) { musicState = m.music; renderMusic(); } renderBattle(m.battle || null);
-        historyCache = m.messages;
-        log.innerHTML = ""; rowsById.clear(); lastRendered = null; lastDateLabel = "";
-        if (!m.messages.length) addSys("还没有人说话，来发第一条吧");
-        m.messages.forEach((x) => addMsg(x, false));
-        oldestId = m.messages.length ? m.messages[0].id : 0;
-        historyDone = m.messages.length < 40;
-        // 用户已经开始上滑看历史时，不再被延时/图片加载拽回底部
-        const toBottom = () => { if (!userScrolled) log.scrollTop = log.scrollHeight; };
-        requestAnimationFrame(toBottom);
-        [80, 250, 600, 1200].forEach((t) => setTimeout(toBottom, t));
-        log.querySelectorAll("img,video").forEach((el) => {
-          el.addEventListener("load", toBottom, { once: true });
-          el.addEventListener("loadedmetadata", toBottom, { once: true });
-        });
+        if (m.mode === "after" && !m.resync) {
+          // Reconnect catch-up: append only missing messages, keep scroll/log.
+          for (const x of m.messages) {
+            if (!rowsById.has(x.id)) historyCache.push(x);
+            addMsg(x, false);
+          }
+          if (m.lastId && m.lastId > lastMsgId) lastMsgId = m.lastId;
+          if (m.hasMore) send({ type: "history_after", lastId: lastMsgId });
+          else if (!userScrolled) log.scrollTop = log.scrollHeight;
+        } else {
+          historyCache = m.messages;
+          log.innerHTML = ""; rowsById.clear(); lastRendered = null; lastDateLabel = "";
+          lastMsgId = 0;
+          if (!m.messages.length) addSys("还没有人说话，来发第一条吧");
+          m.messages.forEach((x) => addMsg(x, false));
+          oldestId = m.messages.length ? m.messages[0].id : 0;
+          historyDone = m.messages.length < 40;
+          const toBottom = () => { if (!userScrolled) log.scrollTop = log.scrollHeight; };
+          requestAnimationFrame(toBottom);
+          [80, 250, 600, 1200].forEach((t) => setTimeout(toBottom, t));
+          log.querySelectorAll("img,video").forEach((el) => {
+            el.addEventListener("load", toBottom, { once: true });
+            el.addEventListener("loadedmetadata", toBottom, { once: true });
+          });
+        }
       } else if (m.type === "msg") {
+        if (m.id && rowsById.has(m.id)) return;
         historyCache.push(m);
         addMsg(m);
       } else if (m.type === "recalled") {
@@ -4339,6 +4376,7 @@
       }
     };
     ws.onclose = () => {
+      clearTimeout(stableTimer);
       sendBtn.disabled = true;
       presence.textContent = "已断开，重连中…";
       retry += 1;
@@ -5060,7 +5098,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=266").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=267").then((r) => r.update()).catch(() => {});
 </script>
 
 
