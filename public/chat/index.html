@@ -2153,7 +2153,169 @@
 .fs-close svg,.modal-x svg,#help-close svg,.m-close-x svg,#announce-bar .x svg,.reply-x svg{width:15px;height:15px;flex:none;pointer-events:none}
 </style>
 <style>/* v270 12点审计深色修复 */html[data-theme="night"] #form{background:#16233a;color:var(--ink)}html[data-theme="night"] #music-q,html[data-theme="cyber"] #music-q{background:#101b2c;color:var(--ink)}html[data-theme="night"] #music-q::placeholder,html[data-theme="cyber"] #music-q::placeholder{color:#8fa3bd;opacity:1}</style>
+<style>
+/* ===== v273 钓鱼 UI：套二木框田园（C 重游戏档，仅钓鱼面板内）=====
+   素材经 fish-ui-assets.js 懒加载注入 CSS 变量；未加载时走渐变兜底，不破版。
+   套一金边/紫丝带仅三处高光：传说/神话钓获卡、外出收获本段最佳、图鉴神话条目。
+   木框/皮革/丝带素材禁止出现在钓鱼面板之外（本块选择器全部限定 #fish-modal/.catchup-popup）。 */
+#fish-modal { background:linear-gradient(180deg,#fffaf0,#fdf3d8); color:#3a2f14;
+  border:10px solid #a97c50; border-image:linear-gradient(180deg,#c49a68,#8a6238) 1;
+  border-radius:18px; box-shadow:0 24px 60px rgba(60,40,5,.4); }
+html[data-theme="night"] #fish-modal, html[data-theme="cyber"] #fish-modal {
+  background:linear-gradient(180deg,#fffaf0,#fdf3d8); filter:brightness(.86) saturate(.95); }
+#fish-modal .fs-head.fish { min-height:104px; display:flex; flex-direction:column; justify-content:flex-end;
+  background:var(--fui-pond,linear-gradient(120deg,#0b6fae,#37c3a5)) center 38%/cover no-repeat; }
+#fish-modal .fs-head.fish::before { background:linear-gradient(180deg,transparent 40%,rgba(58,38,10,.35)); }
+#fish-modal .fs-head.fish h3 { align-self:flex-start; background:rgba(58,38,10,.72); color:#ffe9b8;
+  padding:3px 14px; border-radius:99px; font-size:17px; letter-spacing:2px; }
+#fish-modal .fs-head.fish p { align-self:flex-start; background:rgba(58,38,10,.6); color:#ffe9b8;
+  padding:2px 12px; border-radius:99px; font-size:12.5px; }
+#fish-modal .fs-close { background:rgba(58,38,10,.55); }
+#fish-modal .fs-body { background:transparent; }
+#fish-modal .fs-tabs button { background:#fffdf6; border:2px solid #d9c491; color:#7a5a1e;
+  border-radius:99px; transition:filter .15s,transform .08s; }
+#fish-modal .fs-tabs button:hover { filter:brightness(1.04); }
+#fish-modal .fs-tabs button:active { transform:scale(.97); }
+#fish-modal .fs-tabs button.on { background:var(--fui-btn-teal,linear-gradient(135deg,#14b8a6,#0e7490)) center/100% 100% no-repeat;
+  border-color:#0b5566; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.5); }
+#fish-modal .pond { border:6px solid #a97c50; border-radius:16px;
+  box-shadow:0 10px 26px rgba(90,60,20,.28), inset 0 0 0 2px rgba(255,255,255,.35); }
+/* 鱼竿融入（CSS 层）：暖色校正 + 边缘羽化 + 左下接触阴影，锚点沿用 transform-origin */
+#fish-modal #rod-img { -webkit-mask-image:radial-gradient(130% 130% at 32% 68%,#000 74%,transparent 99%);
+  mask-image:radial-gradient(130% 130% at 32% 68%,#000 74%,transparent 99%); }
+#fish-modal .pond::before { content:""; position:absolute; left:-4%; bottom:-3%; width:52%; height:20%;
+  background:radial-gradient(ellipse at 30% 80%,rgba(40,25,5,.42),transparent 70%);
+  filter:blur(3px); z-index:1; pointer-events:none; }
+#fish-modal .pond[data-rod="1"] #rod-img { filter:sepia(.5) saturate(1.18) brightness(1.04) drop-shadow(2px 5px 6px rgba(60,35,5,.45)); }
+#fish-modal .pond[data-rod="2"] #rod-img { filter:hue-rotate(48deg) saturate(.9) sepia(.12) brightness(1.03) drop-shadow(2px 5px 6px rgba(60,35,5,.45)); }
+#fish-modal .pond[data-rod="3"] #rod-img { filter:saturate(.6) brightness(1.1) sepia(.14) drop-shadow(2px 5px 6px rgba(60,35,5,.45)); }
+#fish-modal .pond[data-rod="4"] #rod-img { filter:hue-rotate(-14deg) saturate(1.08) sepia(.1) brightness(1.03) drop-shadow(2px 5px 6px rgba(60,35,5,.45)); }
+#fish-modal .pond[data-rod="5"] #rod-img { filter:hue-rotate(-28deg) saturate(1.22) sepia(.08) brightness(1.05) drop-shadow(2px 5px 7px rgba(20,50,120,.45)); }
+#fish-modal .pond[data-rod="6"] #rod-img { filter:hue-rotate(22deg) saturate(1.45) sepia(.06) drop-shadow(0 0 8px rgba(124,58,237,.5)); }
+#fish-modal .pond[data-rod="7"] #rod-img { filter:hue-rotate(40deg) saturate(1.6) sepia(.06) brightness(1.06) drop-shadow(0 0 10px rgba(190,60,200,.55)); }
+#fish-modal .pond[data-rod="8"] #rod-img { filter:sepia(.7) saturate(2.2) hue-rotate(-12deg) brightness(1.08) drop-shadow(0 0 12px rgba(245,179,1,.7)); }
+#fish-modal .pond[data-rod="9"] #rod-img { filter:saturate(.14) brightness(.76) contrast(1.16) sepia(.08) drop-shadow(0 0 9px rgba(94,234,212,.5)); }
+#fish-modal .pond[data-rod="10"] #rod-img { filter:sepia(.42) saturate(1.5) brightness(.86) hue-rotate(-16deg) drop-shadow(0 0 12px rgba(249,115,22,.65)); }
+#fish-modal .fish-cast-btn { height:52px; padding:0; border-radius:14px; letter-spacing:3px;
+  background:var(--fui-btn-orange,linear-gradient(135deg,#f59e0b,#ea7c1e)) center/100% 100% no-repeat;
+  text-shadow:0 1px 3px rgba(0,0,0,.45); box-shadow:0 6px 16px rgba(160,90,10,.35); }
+#fish-modal .fish-cast-btn:hover:not(:disabled) { filter:brightness(1.1); transform:none; }
+#fish-modal .fish-cast-btn:active:not(:disabled) { transform:scale(.98); }
+#fish-modal #fish-cast.fish-cast-btn:disabled { filter:grayscale(.7) brightness(.94); background:var(--fui-btn-orange,linear-gradient(135deg,#f59e0b,#ea7c1e)) center/100% 100% no-repeat; }
+#fish-modal #fish-cast.reel { filter:brightness(1.14) saturate(1.2); animation:reelPulse .45s ease-in-out infinite alternate; }
+#fish-modal .fish-auto-row { height:40px; line-height:40px; color:#3a2f14; }
+#fish-modal .fish-auto-row > span { height:40px; line-height:40px; }
+#fish-modal #fish-auto.switch { flex:0 0 92px; width:92px !important; height:38px !important; min-height:38px !important;
+  border:none; border-radius:99px; background:var(--fui-switch-off,linear-gradient(135deg,#8a7648,#6b5836)) center/contain no-repeat;
+  transition:filter .15s,transform .08s; }
+#fish-modal #fish-auto.switch:hover { filter:brightness(1.08); }
+#fish-modal #fish-auto.switch:active { transform:scale(.96); }
+#fish-modal #fish-auto.switch.on { background:var(--fui-switch-on,linear-gradient(135deg,#14b8a6,#0e7490)) center/contain no-repeat; }
+#fish-modal #fish-auto .switch-knob { display:none; }
+#fish-modal #fish-auto-state { color:#8a7648; font-weight:800; min-width:1.2em; }
+#fish-modal .fish-auto-row:has(#fish-auto.on) #fish-auto-state { color:#0f6e82; }
+#fish-modal #fish-ticker { background:#fffdf6; border:2px solid #e0cf9f; color:#3a2f14;
+  height:38px; min-height:38px; padding:0 14px; flex-wrap:nowrap; gap:8px; }
+#fish-modal #fish-ticker .tk-label { color:#0f6e82; flex:none; white-space:nowrap; }
+#fish-modal #fish-ticker .tk-item { flex:1 1 auto; min-width:0; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; }
+#fish-modal #fish-ticker .tk-more { margin-left:auto; color:#8a7648; flex:none; white-space:nowrap; }
+#fish-modal #fish-ticker .tk-x { margin-left:0; color:#8a7648; flex:none; white-space:nowrap; }
+#fish-modal #fish-gear { background:linear-gradient(180deg,#fffdf6,#fdf6e3); border:2px solid #ead9b0;
+  border-radius:16px; padding:14px 16px; color:#3a2f14; }
+#fish-modal .gear-row { display:grid; grid-template-columns:64px 1fr; gap:8px; align-items:start; }
+#fish-modal .gear-label { width:64px; min-width:64px; padding-top:8px; color:#8a7648; font-weight:700; font-size:12.5px; white-space:nowrap; }
+#fish-modal .gear-chips { display:flex; flex-wrap:wrap; gap:8px; align-items:center; min-width:0; }
+#fish-modal .gear-text { font-size:13px; padding-top:7px; min-width:0; overflow-wrap:anywhere; }
+#fish-modal .gear-chip, html[data-theme="night"] #fish-modal .gear-chip, html[data-theme="cyber"] #fish-modal .gear-chip {
+  border:2px solid #d9c491; background:#fffdf6; color:#3a2f14; border-radius:99px; padding:7px 14px;
+  font-size:13.5px; font-weight:600; cursor:pointer; white-space:nowrap; transition:all .15s; }
+#fish-modal .gear-chip:hover { border-color:#1593d6; transform:translateY(-1px); }
+#fish-modal .gear-chip:active { transform:scale(.97); }
+#fish-modal .gear-chip.owned { border-color:#7fb89c; background:#e3f2e9; color:#14532d; }
+#fish-modal .gear-chip.on { background:var(--fui-btn-teal,linear-gradient(135deg,#14b8a6,#0e7490)) center/100% 100% no-repeat;
+  border-color:#0b5566; color:#fff; font-weight:700; text-shadow:0 1px 2px rgba(0,0,0,.5);
+  box-shadow:0 2px 6px rgba(11,85,102,.35); }
+#fish-modal #quest-claim.gear-chip { background:var(--fui-btn-orange,linear-gradient(135deg,#f59e0b,#ea7c1e)) center/100% 100% no-repeat;
+  border-color:#b45f06; color:#fff; font-weight:800; text-shadow:0 1px 2px rgba(0,0,0,.45); }
+#fish-modal .dex-cell { background:linear-gradient(180deg,#fffdf6,#fdf6e3); color:#3a2f14; }
+#fish-modal .dex-cell .d-count { color:#8a7648; }
+#fish-modal .dex-cell.r5 { border-color:#c9a227; border-width:3px; padding-top:26px;
+  background:var(--fui-ribbon-purple,linear-gradient(135deg,#6d28d9,#4c1d95)) top center/100% 24px no-repeat,
+    linear-gradient(180deg,#fdf4ff,#f3e8ff);
+  box-shadow:0 0 16px rgba(168,85,247,.45), inset 0 0 0 1px rgba(201,162,39,.6); }
+#fish-modal #dex-desc, #fish-modal #fish-ach { color:#5c4512; }
+#fish-modal .fish-recent { color:#3a2f14; }
+#fish-modal .fish-recent > div, #fish-modal .fish-recent .board-row { border-bottom-color:#ead9b0; }
+/* 钓获卡：百分比/clamp 防溢出 + 稀有度分档（普通简洁 / 史诗+放射光粒子 / 神话再加一档） */
+#fish-modal .catch-card { width:min(240px,74%); max-height:94%; padding:14px 12px 12px; box-sizing:border-box; }
+#fish-modal .catch-card .c-fish { width:min(170px,82%); }
+#fish-modal .catch-card .c-name, #fish-modal .catch-card .c-meta, #fish-modal .catch-card .c-quality { overflow-wrap:anywhere; }
+#fish-modal .catch-card.r0::before, #fish-modal .catch-card.r1::before, #fish-modal .catch-card.r2::before { display:none; }
+#fish-modal .catch-card.r3 { border:2px solid rgba(196,166,255,.9); box-shadow:0 0 30px rgba(139,92,246,.65),0 24px 54px rgba(40,10,90,.5); }
+#fish-modal .catch-card.r4 { border:3px solid #c9a227; padding-top:34px; }
+#fish-modal .catch-card.r5 { border:3px solid #c9a227; padding-top:40px;
+  box-shadow:0 0 46px rgba(255,77,109,.85),0 0 90px rgba(168,85,247,.55),0 24px 54px rgba(60,5,30,.55); }
+#fish-modal .catch-card .c-band { position:absolute; left:0; right:0; top:0; height:26px; z-index:1;
+  background:var(--fui-btn-gold,linear-gradient(135deg,#f6c453,#e8930c)) center top/100% 200% no-repeat; }
+#fish-modal .catch-card.r5 .c-band { height:34px;
+  background:var(--fui-ribbon-purple,linear-gradient(135deg,#6d28d9,#4c1d95)) center/100% 100% no-repeat; }
+#fish-modal .catch-card .c-particles { position:absolute; inset:0; z-index:0; pointer-events:none;
+  background-image:radial-gradient(circle,rgba(255,255,255,.95) 1.6px,transparent 2.4px),
+    radial-gradient(circle,rgba(255,233,184,.9) 1.3px,transparent 2px),
+    radial-gradient(circle,rgba(255,255,255,.8) 1px,transparent 1.8px);
+  background-size:74px 74px,58px 58px,44px 44px; background-position:6px 10px,26px 34px,14px 48px;
+  animation:cParticles 2.6s linear infinite; }
+#fish-modal .catch-card.r5 .c-particles { animation-duration:1.7s; filter:brightness(1.25); }
+@keyframes cParticles { from { background-position:6px 10px,26px 34px,14px 48px; }
+  to { background-position:6px -64px,26px -24px,14px 4px; } }
+/* 外出收获：丝带标题 + 汇总卡 + 本段最佳金边高光（套一仅此一处） */
+.catchup-popup { background:linear-gradient(180deg,#fffaf0,#fdf3d8) !important; color:#3a2f14;
+  border:10px solid #a97c50 !important; border-image:linear-gradient(180deg,#c49a68,#8a6238) 1 !important;
+  border-radius:18px !important; width:min(440px,94vw) !important; box-sizing:border-box; }
+html[data-theme="night"] .catchup-popup, html[data-theme="cyber"] .catchup-popup {
+  background:linear-gradient(180deg,#fffaf0,#fdf3d8) !important; filter:brightness(.88) saturate(.95); }
+.catchup-popup .catchup-head { background:transparent; padding:14px 16px 2px; }
+.catchup-popup .cu-ribbon { aspect-ratio:538/114; max-width:100%;
+  background:var(--fui-ribbon-teal,linear-gradient(135deg,#0f6e82,#0b5566)) center/100% 100% no-repeat;
+  display:flex; align-items:center; justify-content:center; color:#fff; font-size:19px; font-weight:800;
+  letter-spacing:4px; text-shadow:0 1px 3px rgba(0,0,0,.4); padding-bottom:2.5%; box-sizing:border-box; }
+.catchup-popup .cu-sub { color:#8a7648; opacity:1; margin-top:8px; }
+.catchup-popup .catchup-stat { background:#fff; border:2px solid #ecd9a8; min-width:0; }
+.catchup-popup .cu-num { overflow-wrap:anywhere; }
+.catchup-popup .catchup-best { position:relative; border:3px solid #c9a227;
+  background:linear-gradient(135deg,#3b2d6b,#6d28d9);
+  box-shadow:0 0 22px rgba(201,162,39,.55), inset 0 0 0 1px rgba(255,233,184,.7); overflow:hidden; }
+.catchup-popup .cu-chest { position:absolute; right:8px; bottom:6px; width:52px; height:auto;
+  filter:drop-shadow(0 4px 8px rgba(0,0,0,.45)); pointer-events:none; }
+.catchup-popup .catchup-rows { color:#5c4512; }
+html[data-theme="night"] .catchup-rows, html[data-theme="cyber"] .catchup-rows { color:#5c4512; }
+html[data-theme="night"] .catchup-stat, html[data-theme="cyber"] .catchup-stat { background:#fff; border-color:#ecd9a8; }
+html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchup-stat .cu-lab { color:#8a6d2f; }
+.catchup-popup .swal2-confirm { background:var(--fui-btn-teal,linear-gradient(135deg,#14b8a6,#0d9488)) center/100% 100% no-repeat !important;
+  border-radius:14px !important; padding:13px 44px !important; letter-spacing:3px;
+  text-shadow:0 1px 3px rgba(0,0,0,.45); box-shadow:0 6px 16px rgba(11,85,102,.35) !important;
+  transition:filter .15s,transform .08s; }
+/* v273 在线「🎣 钓鱼中」文字小标签（A 干净档：主题色胶囊，零位图） */
+.online-row .o-name { flex-wrap:wrap; row-gap:2px; }
+.online-row .o-name-text { flex:1 1 0; min-width:0; }
+.online-row .o-fishing { flex:none; white-space:nowrap; font-size:10.5px; font-weight:700;
+  line-height:1.5; padding:0 7px; border-radius:99px; color:var(--blue);
+  background:color-mix(in srgb, var(--blue) 13%, transparent);
+  border:1px solid color-mix(in srgb, var(--blue) 38%, transparent); }
+.online-row .o-name .member-badge { flex:none; white-space:nowrap; }
+.online-row .o-name .o-sig { flex:1 1 100%; }
+@media (max-width:520px) {
+  #fish-modal { border-width:7px; width:97vw; }
+  #fish-modal .gear-row { grid-template-columns:52px 1fr; }
+  #fish-modal .gear-label { width:52px; min-width:52px; }
+  #fish-modal .gear-chip { padding:7px 11px; font-size:13px; }
+  #fish-modal #fish-auto.switch { flex-basis:84px; width:84px !important; height:35px !important; min-height:35px !important; }
+  .catchup-popup .cu-ribbon { font-size:17px; }
+}
+</style>
 </head>
+
 <body>
 <div id="layout">
 <nav id="rail">
@@ -4354,14 +4516,15 @@
           if (m.best) {
             const trait = m.best.trait || "";
             const pure = trait && m.best.fish.startsWith(trait) ? m.best.fish.slice(trait.length) : m.best.fish;
-            bestHtml = '<div class="catchup-best"><div class="cu-best-lab">本段最佳</div>'
+            bestHtml = '<div class="catchup-best">' + (window.FISH_UI && FISH_UI.chest ? '<img class="cu-chest" alt="" src="' + FISH_UI.chest + '">' : '')
+              + '<div class="cu-best-lab">本段最佳</div>'
               + '<div class="cu-best-fish">【' + esc(RARITY_LABELS[m.best.rarity] || "") + "】" + esc(pure) + "</div>"
               + '<div class="cu-best-sub">' + (m.best.weight != null ? m.best.weight + " 斤" : "")
               + (trait ? " · " + esc(trait) : "") + "</div></div>";
           }
           Swal.fire({
             customClass: { popup: "catchup-popup" },
-            html: '<div class="catchup-head"><div class="cu-title">外出收获</div>'
+            html: '<div class="catchup-head"><div class="cu-ribbon">外出收获</div>'
               + '<div class="cu-sub">你离开的 ' + away + "，鱼竿没闲着</div></div>"
               + '<div class="catchup-stats">'
               + '<div class="catchup-stat"><div class="cu-num">' + m.casts + '</div><div class="cu-lab">共钓竿数</div></div>'
@@ -4388,6 +4551,10 @@
       } else if (m.type === "fish_quest") {
         fishQuest = m.quest; syncPoints(m.points); renderGear();
         if (m.ok) toast("每日钓鱼任务完成，+" + m.reward + " 积分（共 " + m.points + "）");
+      } else if (m.type === "fish_recent") {
+        // v273 史诗+ 实时推送：播报条/列表即时更新，不等下次开面板
+        renderTicker(m.recent || []);
+        if (window.__fishListPending) { const f = window.__fishListPending; window.__fishListPending = null; f(); }
       } else if (m.type === "fish_board") {
         fishQuest = m.quest || fishQuest;
         if (m.me) myFishTotal = m.me.total;
@@ -4438,6 +4605,8 @@
           log.scrollTop = log.scrollHeight;
         }
       } else if (m.type === "history") {
+        // v273 断线重连后若钓鱼面板开着，补拉 fish_board 同步最近上鱼
+        if ($("fish-modal").classList.contains("open")) send({ type: "fish_board" }, true);
         showAnnouncement(m.announcement);
         showQuota(m.quota);
         if (m.music) { musicState = m.music; renderMusic(); } renderBattle(m.battle || null);
@@ -4529,7 +4698,7 @@
           nm.append(nameText);
           if ((window.__fishingUntil || {})[n] > Date.now()) {
             const fs = document.createElement("span");
-            fs.className = "o-fishing"; fs.dataset.name = n; fs.title = "钓鱼中"; fs.textContent = "🎣";
+            fs.className = "o-fishing"; fs.dataset.name = n; fs.title = "钓鱼中"; fs.textContent = "🎣 钓鱼中";
             nm.append(fs);
           }
           if (lv) nm.insertAdjacentHTML("beforeend", memberBadge(lv));
@@ -4771,7 +4940,7 @@
   let SPOTS = [], SPOT_UP = [], SPOT_UNLOCK = [], BAITS = [], BAIT_PRICES = [];
   let SEASON_NAMES = [], SEASON_UP = [], ROD_COST = [], ROD_NAMES = [], ROD_MAX = 0; // ROD_MAX 由 fish-content.json 驱动
   let ROD_TRAITS = [], ROD_TRAIT_COSTS = [0, 200, 400], TREASURE_ALL = [], QUEST_TIERS = [], ACHIEVEMENTS = [];
-  const fishContentReady = fetch("/chat/fish-content.json?v=272").then((r) => r.json()).then((cfg) => {
+  const fishContentReady = fetch("/chat/fish-content.json?v=273").then((r) => r.json()).then((cfg) => {
     FISH_CONTENT = cfg;
     RARITY_LABELS = cfg.rarities.map((r) => r.label);
     RARITY_COLORS = cfg.rarities.map((r) => r.color);
@@ -4845,7 +5014,9 @@
       const card = $("catch-card");
       card.className = "catch-card r" + m.rarity + (m.trait && m.trait !== "normal" ? " t-" + m.trait : "");
       const luckText = { split: "分裂鱼钩！一竿三条", golden: "点石成金！价值×3", blessing: "河神的祝福！本竿免冷却" }[m.luck];
-      card.innerHTML = (luckText ? '<div class="c-rarity" style="color:#e8930c">✦ ' + luckText + '</div>' : '')
+      card.innerHTML = (m.rarity >= 3 ? '<div class="c-particles"></div>' : '')
+        + (m.rarity >= 4 ? '<div class="c-band"></div>' : '')
+        + (luckText ? '<div class="c-rarity" style="color:#e8930c">✦ ' + luckText + '</div>' : '')
         + (m.rarity >= 5 ? '<div class="c-rarity" style="color:#ffd6de">✦ 神话降临 ✦</div>' : '')
         + '<div class="c-rarity">' + m.label + ' · +' + m.pts + ' 积分</div>'
         + '<div class="c-fish">' + fishArt(m.fish, m.rarity) + '</div>'
@@ -4898,7 +5069,6 @@
     let st = $("pond-art-style");
     if (!st) { st = document.createElement("style"); st.id = "pond-art-style"; document.head.append(st); }
     st.textContent = '.pond{background:url("' + img + '") center/cover no-repeat}'
-      + '.fs-head.fish{background:url("' + img + '") center 30%/cover no-repeat}'
       + (window.CHAT_ART.shop ? '.fs-head.shop{background:url("' + window.CHAT_ART.shop + '") center 38%/cover no-repeat}' : "");
   }
   function renderGear() {
@@ -4914,30 +5084,31 @@
     const QT = QUEST_TIERS;
     const q = fishQuest || { count: 0, claimed: 0 };
     const qNext = QT[q.claimed];
-    const qHtml = '<div class="gear-row"><span class="gear-label">今日任务</span><span style="font-size:13px">今日已钓 ' + q.count + ' 条'
+    const qHtml = '<div class="gear-row"><span class="gear-label">今日任务</span><span class="gear-chips"><span class="gear-text">今日已钓 ' + q.count + ' 条'
       + (qNext ? ' · 下一档 ' + qNext[0] + ' 条得 ' + qNext[1] + ' 分' : ' · 全部完成')
-      + '</span>' + (qNext && q.count >= qNext[0] ? '<button type="button" class="gear-chip on" id="quest-claim">领取 ' + qNext[1] + ' 分</button>' : '') + '</div>';
+      + '</span>' + (qNext && q.count >= qNext[0] ? '<button type="button" class="gear-chip" id="quest-claim">领取 ' + qNext[1] + ' 分</button>' : '') + '</span></div>';
     document.querySelector(".pond").dataset.rod = g.rod || 1; if (window.CHAT_ART && CHAT_ART.rod) $("rod-img").src = CHAT_ART.rod;
     box.innerHTML = qHtml +
-      '<div id="fish-weather">' + wxText + (g.combo ? " · 完美连击 ×" + g.combo : "") + '</div>'
-      + '<div class="gear-row"><span class="gear-label">钓点</span>' + SPOTS.map((n, i) =>
+      '<div class="gear-row"><span class="gear-label">天气</span><span class="gear-text" id="fish-weather">' + wxText + (g.combo ? " · 完美连击 ×" + g.combo : "") + '</span></div>'
+      + '<div class="gear-row"><span class="gear-label">钓点</span><span class="gear-chips">' + SPOTS.map((n, i) =>
           '<button type="button" class="gear-chip' + (g.spot === i ? " on" : "") + '" data-spot="' + i + '">' + n
-          + (i && g.total < SPOT_UNLOCK[i] ? "（" + SPOT_UNLOCK[i] + "条解锁）" : "") + '</button>').join("") + '</div>'
-      + '<div class="gear-row"><span class="gear-label">UP鱼群</span><span style="font-size:13px">' + SPOT_UP[g.spot].join("、") + ' 概率×' + (FISH_CONTENT ? FISH_CONTENT.spotUpMultiplier : 3) + '</span></div>'
-      + '<div class="gear-row"><span class="gear-label">当季鱼汛</span><span style="font-size:13px">' + SEASON_NAMES[new Date().getMonth()] + ' · ' + SEASON_UP[new Date().getMonth()].join("、") + ' 概率×' + (FISH_CONTENT ? FISH_CONTENT.seasonUpMultiplier : 2) + '</span></div>'
-      + '<div class="gear-row"><span class="gear-label">鱼饵</span>' + BAITS.map((n, i) =>
-          '<button type="button" class="gear-chip' + (g.bait === i ? " on" : "") + '" data-bait="' + i + '">' + (BAIT_ICONS[i] || "") + n
-          + (i && !(((g.bait_owned || 0) | (g.bait ? (1 << g.bait) : 0)) & (1 << i)) ? " " + BAIT_PRICES[i] + "分" : i ? " 已购" : " 免费") + '</button>').join("") + '</div>'
-      + '<div class="gear-row"><span class="gear-label">鱼竿</span><button type="button" class="gear-chip" id="rod-up">'
-      + (g.rod >= ROD_MAX ? ROD_NAMES[ROD_MAX] + " · 已满级" : ROD_NAMES[g.rod] + " → " + ROD_NAMES[g.rod + 1] + " " + ROD_COST[g.rod] + " 分") + '</button></div>'
-      + '<div class="gear-row"><span class="gear-label">竿型</span>' + ROD_TRAITS.map((t) => { const k = t.key, n = t.label;
+          + (i && g.total < SPOT_UNLOCK[i] ? "（" + SPOT_UNLOCK[i] + "条解锁）" : "") + '</button>').join("") + '</span></div>'
+      + '<div class="gear-row"><span class="gear-label">UP鱼群</span><span class="gear-text">' + SPOT_UP[g.spot].join("、") + ' 概率×' + (FISH_CONTENT ? FISH_CONTENT.spotUpMultiplier : 3) + '</span></div>'
+      + '<div class="gear-row"><span class="gear-label">当季鱼汛</span><span class="gear-text">' + SEASON_NAMES[new Date().getMonth()] + ' · ' + SEASON_UP[new Date().getMonth()].join("、") + ' 概率×' + (FISH_CONTENT ? FISH_CONTENT.seasonUpMultiplier : 2) + '</span></div>'
+      + '<div class="gear-row"><span class="gear-label">鱼饵</span><span class="gear-chips">' + BAITS.map((n, i) => {
+          const ownedB = !i || !!(((g.bait_owned || 0) | (g.bait ? (1 << g.bait) : 0)) & (1 << i));
+          return '<button type="button" class="gear-chip' + (g.bait === i ? " on" : ownedB ? " owned" : "") + '" data-bait="' + i + '">' + (BAIT_ICONS[i] || "") + n
+          + (!ownedB ? " " + BAIT_PRICES[i] + "分" : i ? " 已购" : " 免费") + '</button>'; }).join("") + '</span></div>'
+      + '<div class="gear-row"><span class="gear-label">鱼竿</span><span class="gear-chips"><button type="button" class="gear-chip owned" id="rod-up">'
+      + (g.rod >= ROD_MAX ? ROD_NAMES[ROD_MAX] + " · 已满级" : ROD_NAMES[g.rod] + " → " + ROD_NAMES[g.rod + 1] + " " + ROD_COST[g.rod] + " 分") + '</button></span></div>'
+      + '<div class="gear-row"><span class="gear-label">竿型</span><span class="gear-chips">' + ROD_TRAITS.map((t) => { const k = t.key, n = t.label;
           const ownedT = (g.rod_trait || "").split(",").filter(Boolean);
           const has = ownedT.includes(k);
           const price = ROD_TRAIT_COSTS[Math.min(ownedT.length, ROD_TRAIT_COSTS.length - 1)];
-          return '<button type="button" class="gear-chip' + (has ? " on" : "") + '" data-trait="' + k + '">' + n + (has ? " ✓已装" : price ? " " + price + "分" : " 免费") + '</button>';
+          return '<button type="button" class="gear-chip' + (has ? " owned" : "") + '" data-trait="' + k + '">' + n + (has ? " ✓已装" : price ? " " + price + "分" : " 免费") + '</button>';
         }).join("")
-      + '<span style="font-size:12px;color:#888">' + ((g.rod_trait || "").split(",").filter(Boolean).length >= ROD_TRAITS.length ? "竿型已全部加装，效果叠加生效"
-          : "可叠加：第一个免费，后续 " + ROD_TRAIT_COSTS.slice(1).join(" / ") + " 分（余额 " + (g.points || 0) + " 分）") + '</span></div>';
+      + '<span class="gear-text" style="font-size:12px;color:#8a7648">' + ((g.rod_trait || "").split(",").filter(Boolean).length >= ROD_TRAITS.length ? "竿型已全部加装，效果叠加生效"
+          : "可叠加：第一个免费，后续 " + ROD_TRAIT_COSTS.slice(1).join(" / ") + " 分（余额 " + (g.points || 0) + " 分）") + '</span></span></div>';
     box.querySelectorAll("[data-spot]").forEach((b) => b.onclick = () => send({ type: "fish_gear", action: "set_spot", spot: +b.dataset.spot }));
     box.querySelectorAll("[data-bait]").forEach((b) => b.onclick = () => {
       const bait = +b.dataset.bait;
@@ -5003,6 +5174,32 @@
       grid.append(cell);
     }
   }
+  function renderTicker(items) {
+    const tk = $("fish-ticker");
+    if (localStorage.getItem("fish-ticker-off")==="1") { tk.style.display="none"; }
+    window.__fishRecent = items;
+    clearInterval(window.__fishTkTimer);
+    if (items.length) {
+      let ti = 0;
+      const drawTk = () => {
+        const r = items[ti % items.length];
+        tk.innerHTML = "";
+        const lab = document.createElement("span"); lab.className = "tk-label"; lab.textContent = "史诗上鱼";
+        const it = document.createElement("span"); it.className = "tk-item";
+        it.textContent = r.name + " · 【" + RARITY_LABELS[r.rarity] + "】" + r.fish + (r.n > 1 ? " ×" + r.n : "") + " · " + r.weight + " 斤";
+        const more = document.createElement("span"); more.className = "tk-more"; more.textContent = "列表 ›";
+        const x=document.createElement("span");x.className="tk-x";x.textContent="✕";x.title="关闭播报";x.onclick=(e)=>{e.stopPropagation();localStorage.setItem("fish-ticker-off","1");tk.style.display="none";clearInterval(window.__fishTkTimer);};tk.append(lab, it, more, x);
+      };
+      drawTk();
+      window.__fishTkTimer = setInterval(() => {
+        const it = tk.querySelector(".tk-item");
+        if (it) it.classList.add("out");
+        setTimeout(() => { ti++; drawTk(); }, 360);
+      }, 3500);
+    } else {
+      tk.innerHTML = '<span class="tk-label">史诗上鱼</span><span class="tk-item">暂无史诗渔获</span><span class="tk-more">列表 ›</span>';
+    }
+  }
   function renderFishBoard(m) {
     fishSpecies = m.species || {};
     window.__globalSpecies = m.globalSpecies || {};
@@ -5062,31 +5259,8 @@
     box.append(tabs, listBox);
     drawBoard(window.__fishBoardKey || "total");
     tabs.addEventListener("click", (e) => { if (e.target.dataset.board) window.__fishBoardKey = e.target.dataset.board; });
-    const tk = $("fish-ticker");
-    if (localStorage.getItem("fish-ticker-off")==="1") { tk.style.display="none"; }
-    const items = m.recent || [];
-    window.__fishRecent = items;
-    clearInterval(window.__fishTkTimer);
-    if (items.length) {
-      let ti = 0;
-      const drawTk = () => {
-        const r = items[ti % items.length];
-        tk.innerHTML = "";
-        const lab = document.createElement("span"); lab.className = "tk-label"; lab.textContent = "史诗上鱼";
-        const it = document.createElement("span"); it.className = "tk-item";
-        it.textContent = r.name + " · 【" + RARITY_LABELS[r.rarity] + "】" + r.fish + (r.n > 1 ? " ×" + r.n : "") + " · " + r.weight + " 斤";
-        const more = document.createElement("span"); more.className = "tk-more"; more.textContent = "列表 ›";
-        const x=document.createElement("span");x.className="tk-more";x.textContent="✕";x.title="关闭播报";x.onclick=(e)=>{e.stopPropagation();localStorage.setItem("fish-ticker-off","1");tk.style.display="none";clearInterval(window.__fishTkTimer);};tk.append(lab, it, more, x);
-      };
-      drawTk();
-      window.__fishTkTimer = setInterval(() => {
-        const it = tk.querySelector(".tk-item");
-        if (it) it.classList.add("out");
-        setTimeout(() => { ti++; drawTk(); }, 360);
-      }, 3500);
-    } else {
-      tk.innerHTML = '<span class="tk-label">史诗上鱼</span><span class="tk-item">暂无史诗渔获</span>';
-    }
+    renderTicker(m.recent || []);
+    if (window.__fishListPending) { const f = window.__fishListPending; window.__fishListPending = null; f(); }
   }
   document.querySelectorAll("[data-fish-tab]").forEach((b) => {
     b.onclick = () => {
@@ -5095,6 +5269,14 @@
     };
   });
   $("fish-ticker").onclick = () => {
+    // v273 打开列表先拉最新（服务端走内存缓存不查库），1.2s 未回用本地缓存兜底
+    send({ type: "fish_board" }, true);
+    let shown = false;
+    const show = () => { if (!shown) { shown = true; showFishRecentList(); } };
+    window.__fishListPending = show;
+    setTimeout(show, 1200);
+  };
+  function showFishRecentList() {
     const items = window.__fishRecent || [];
     const html = items.length ? '<div style="text-align:left;font-size:14px">' + items.map((r) =>
       '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1px solid rgba(120,140,170,.2)"><span>'
@@ -5166,7 +5348,7 @@
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible" || !fishAuto) return;
     const ts = Number(localStorage.getItem("fish-auto-ts") || 0);
-    if (ts && Date.now() - ts > 90000 && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "fish_catchup", since: ts }));
+    if (ts && Date.now() - ts > 90000 && ws && ws.readyState === 1) { loadFishUi(); ws.send(JSON.stringify({ type: "fish_catchup", since: ts })); }
     try { localStorage.setItem("fish-auto-ts", String(Date.now())); } catch (e) {}
   });
   try { if (localStorage.getItem("fish-auto") === "1") setFishAuto(true); } catch (e) {}
@@ -5262,6 +5444,15 @@
   setInterval(() => {
     $("rail-apps").classList.toggle("todo", $("rail-checkin").classList.contains("todo"));
   }, 1500);
+  // v273 钓鱼 UI 美术懒加载（63KB data URI 独立文件，打开玩法/钓鱼或补钓时才载，首屏 0 新增）
+  let fishUiLoaded = false;
+  function loadFishUi() {
+    if (fishUiLoaded) return;
+    fishUiLoaded = true;
+    const sc = document.createElement("script");
+    sc.src = "/chat/fish-ui-assets.js?v=273";
+    document.head.append(sc);
+  }
   // 美术素材懒加载（插画 data URI 独立文件，打开玩法时才载）
   let artLoaded = false;
   function loadArt() {
@@ -5272,12 +5463,12 @@
     // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
     const loadExpansionArt = () => {
       const scx = document.createElement("script");
-      scx.src = "/chat/art-expansion.js?v=272";
+      scx.src = "/chat/art-expansion.js?v=273";
       scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
       document.head.append(scx);
     };
     const sc = document.createElement("script");
-    sc.src = "/chat/art-data.js?v=272";
+    sc.src = "/chat/art-data.js?v=273";
     sc.onerror = loadExpansionArt;
     sc.onload = () => {
       loadExpansionArt();
@@ -5285,7 +5476,6 @@
       const st = document.createElement("style");
       st.id = "pond-art-style";
       st.textContent = '.pond{background:url("' + window.CHAT_ART.pond + '") center/cover no-repeat}'
-        + '.fs-head.fish{background:url("' + window.CHAT_ART.pond + '") center 30%/cover no-repeat}'
         + '.fs-head.shop{background:url("' + window.CHAT_ART.shop + '") center 38%/cover no-repeat}';
       document.head.append(st);
       renderDex();
@@ -5293,7 +5483,9 @@
     document.head.append(sc);
   }
   $("rail-apps").addEventListener("click", loadArt);
+  $("rail-apps").addEventListener("click", loadFishUi);
   $("rail-fish").addEventListener("click", loadArt);
+  $("rail-fish").addEventListener("click", loadFishUi);
   $("rail-shop").addEventListener("click", loadArt);
   // Fluent 3D 图标（微软开源，MIT）
   (function loadIcons() {
@@ -5318,7 +5510,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=272").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=273").then((r) => r.update()).catch(() => {});
 </script>
 
 
