@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "rarities": [
     {
       "id": 0,
@@ -42,263 +42,487 @@
     {
       "name": "小鲫鱼",
       "rarity": 0,
-      "desc": "塘里最常见的居民，银鳞在阳光下闪闪发亮。"
+      "desc": "塘里最常见的居民，银鳞在阳光下闪闪发亮。",
+      "habitats": [
+        "pond",
+        "river",
+        "marsh",
+        "hotspring",
+        "cold"
+      ]
     },
     {
       "name": "小鲤鱼",
       "rarity": 0,
-      "desc": "红得像一团小火苗，游起来尾巴摇个不停。"
+      "desc": "红得像一团小火苗，游起来尾巴摇个不停。",
+      "habitats": [
+        "pond",
+        "river",
+        "marsh"
+      ]
     },
     {
       "name": "泥鳅",
       "rarity": 0,
-      "desc": "滑溜溜的钻泥高手，抓它全靠手速。"
+      "desc": "滑溜溜的钻泥高手，抓它全靠手速。",
+      "habitats": [
+        "marsh",
+        "pond",
+        "river"
+      ]
     },
     {
       "name": "青虾",
       "rarity": 0,
       "desc": "个头不大，弹跳力惊人，一受惊就倒着飞。",
-      "alias": "小虾米"
+      "alias": "小虾米",
+      "habitats": [
+        "pond",
+        "river",
+        "marsh",
+        "sea",
+        "deepsea"
+      ]
     },
     {
       "name": "三角帆蚌",
       "rarity": 0,
       "desc": "壳里藏着一颗圆润的珍珠，是塘底的宝藏。",
-      "alias": "河蚌"
+      "alias": "河蚌",
+      "habitats": [
+        "pond",
+        "river",
+        "cold"
+      ]
     },
     {
       "name": "金鱼",
       "rarity": 0,
       "desc": "橙红小团子，尾巴像裙摆一样飘。",
-      "alias": "小金鱼"
+      "alias": "小金鱼",
+      "habitats": [
+        "pond",
+        "hotspring"
+      ]
     },
     {
       "name": "白条鱼",
       "rarity": 0,
-      "desc": "银白细长的小鱼，成群在水面追逐落水的小虫。"
+      "desc": "银白细长的小鱼，成群在水面追逐落水的小虫。",
+      "habitats": [
+        "river",
+        "pond"
+      ]
     },
     {
       "name": "麦穗鱼",
       "rarity": 0,
-      "desc": "个头小巧，雄鱼繁殖期鳍边泛起淡淡的蓝光。"
+      "desc": "个头小巧，雄鱼繁殖期鳍边泛起淡淡的蓝光。",
+      "habitats": [
+        "pond",
+        "marsh",
+        "river",
+        "hotspring"
+      ]
     },
     {
       "name": "柳根鱼",
       "rarity": 0,
-      "desc": "北方冷水溪流的常客，体侧一道暗纵纹，爱在流水砂石底觅食。"
+      "desc": "北方冷水溪流的常客，体侧一道暗纵纹，爱在流水砂石底觅食。",
+      "habitats": [
+        "cold",
+        "river"
+      ]
     },
     {
       "name": "鲈鱼",
       "rarity": 1,
-      "desc": "条纹利落的猎手，咬钩又准又狠。"
+      "desc": "条纹利落的猎手，咬钩又准又狠。",
+      "habitats": [
+        "river",
+        "pond",
+        "sea",
+        "cold"
+      ]
     },
     {
       "name": "草鱼",
       "rarity": 1,
-      "desc": "金鳞大个子，力气大得能把浮漂拖进水里。"
+      "desc": "金鳞大个子，力气大得能把浮漂拖进水里。",
+      "habitats": [
+        "pond",
+        "river"
+      ]
     },
     {
       "name": "黑鱼",
       "rarity": 1,
-      "desc": "一身墨纹，潜伏在水草边等猎物路过。"
+      "desc": "一身墨纹，潜伏在水草边等猎物路过。",
+      "habitats": [
+        "marsh",
+        "pond",
+        "river",
+        "hotspring"
+      ]
     },
     {
       "name": "鲶鱼",
       "rarity": 1,
-      "desc": "长须探路，夜里最活跃，什么都吃。"
+      "desc": "长须探路，夜里最活跃，什么都吃。",
+      "habitats": [
+        "river",
+        "pond",
+        "marsh",
+        "hotspring",
+        "cold"
+      ]
     },
     {
       "name": "黄鳝",
       "rarity": 1,
-      "desc": "金黄滑腻，钻洞本事一流。"
+      "desc": "金黄滑腻，钻洞本事一流。",
+      "habitats": [
+        "marsh",
+        "pond",
+        "hotspring"
+      ]
     },
     {
       "name": "鳜鱼",
       "rarity": 1,
-      "desc": "青绿斑纹的淡水贵族，肉质鲜美。"
+      "desc": "青绿斑纹的淡水贵族，肉质鲜美。",
+      "habitats": [
+        "river",
+        "pond"
+      ]
     },
     {
       "name": "河豚",
       "rarity": 1,
-      "desc": "圆滚滚带小刺，受惊就鼓成球。"
+      "desc": "圆滚滚带小刺，受惊就鼓成球。",
+      "habitats": [
+        "river",
+        "sea",
+        "deepsea"
+      ]
     },
     {
       "name": "青鱼",
       "rarity": 1,
-      "desc": "青黑色的大家伙，专吃螺蛳，力气沉稳。"
+      "desc": "青黑色的大家伙，专吃螺蛳，力气沉稳。",
+      "habitats": [
+        "river",
+        "pond"
+      ]
     },
     {
       "name": "鲢鱼",
       "rarity": 1,
-      "desc": "银鳞大头，爱在水面滤食浮游生物。"
+      "desc": "银鳞大头，爱在水面滤食浮游生物。",
+      "habitats": [
+        "pond",
+        "river"
+      ]
     },
     {
       "name": "鳙鱼",
       "rarity": 1,
-      "desc": "头大身小，身上带暗色斑纹，又叫花鲢。"
+      "desc": "头大身小，身上带暗色斑纹，又叫花鲢。",
+      "habitats": [
+        "pond",
+        "river"
+      ]
     },
     {
       "name": "虹鳟",
       "rarity": 1,
-      "desc": "侧线一道彩虹，只在清冷的活水里安家。"
+      "desc": "侧线一道彩虹，只在清冷的活水里安家。",
+      "habitats": [
+        "cold",
+        "river"
+      ]
     },
     {
       "name": "锦鲤",
       "rarity": 2,
-      "desc": "红白花纹如锦缎，钓到它的人运气都不差。"
+      "desc": "红白花纹如锦缎，钓到它的人运气都不差。",
+      "habitats": [
+        "pond"
+      ]
     },
     {
       "name": "银龙鱼",
       "rarity": 2,
-      "desc": "银鳞如甲，游动时像一条小龙巡塘。"
+      "desc": "银鳞如甲，游动时像一条小龙巡塘。",
+      "habitats": [
+        "pond",
+        "river",
+        "hotspring"
+      ]
     },
     {
       "name": "大鲵",
       "rarity": 2,
       "desc": "粉嫩憨厚，叫声像婴儿，是塘里的团宠。",
-      "alias": "娃娃鱼"
+      "alias": "娃娃鱼",
+      "habitats": [
+        "river",
+        "cold"
+      ]
     },
     {
       "name": "金钱龟",
       "rarity": 2,
-      "desc": "龟壳上天生铜钱纹，寓意招财进宝。"
+      "desc": "龟壳上天生铜钱纹，寓意招财进宝。",
+      "habitats": [
+        "marsh",
+        "pond"
+      ]
     },
     {
       "name": "美西螈",
       "rarity": 2,
       "desc": "粉色羽鳃的微笑天使，其实是蝾螈。",
-      "alias": "六角恐龙"
+      "alias": "六角恐龙",
+      "habitats": [
+        "marsh",
+        "pond",
+        "cold"
+      ]
     },
     {
       "name": "孔雀鲈",
       "rarity": 2,
-      "desc": "尾鳍带眼斑，开屏时像孔雀。"
+      "desc": "尾鳍带眼斑，开屏时像孔雀。",
+      "habitats": [
+        "river",
+        "pond",
+        "hotspring"
+      ]
     },
     {
       "name": "帝王蟹",
       "rarity": 2,
-      "desc": "深海霸主，钳子能夹碎贝壳。"
+      "desc": "深海霸主，钳子能夹碎贝壳。",
+      "habitats": [
+        "deepsea",
+        "sea"
+      ]
     },
     {
       "name": "长江刀鱼",
       "rarity": 2,
-      "desc": "长江洄游的银刀，体薄如刃，曾是长江三鲜之首，如今难得一见。"
+      "desc": "长江洄游的银刀，体薄如刃，曾是长江三鲜之首，如今难得一见。",
+      "habitats": [
+        "river",
+        "sea"
+      ]
     },
     {
       "name": "松江鲈",
       "rarity": 2,
-      "desc": "鳃盖带四道斜纹的四鳃鲈，秋冬洄游入江产卵，是松江名产。"
+      "desc": "鳃盖带四道斜纹的四鳃鲈，秋冬洄游入江产卵，是松江名产。",
+      "habitats": [
+        "river",
+        "sea"
+      ]
     },
     {
       "name": "胭脂鱼",
       "rarity": 2,
-      "desc": "幼鱼背鳍高耸如帆、体带深色横纹，长大后渐成胭脂红色。"
+      "desc": "幼鱼背鳍高耸如帆、体带深色横纹，长大后渐成胭脂红色。",
+      "habitats": [
+        "river"
+      ]
     },
     {
       "name": "唐鱼",
       "rarity": 2,
-      "desc": "产自广州白云山溪流，体侧一道金线、尾鳍泛红，是中国原生观赏鱼的代表。"
+      "desc": "产自广州白云山溪流，体侧一道金线、尾鳍泛红，是中国原生观赏鱼的代表。",
+      "habitats": [
+        "hotspring",
+        "marsh",
+        "pond"
+      ]
     },
     {
       "name": "长江白鲟",
       "rarity": 3,
-      "desc": "长吻如剑的远古来客，罕见至极。"
+      "desc": "长吻如剑的远古来客，罕见至极。",
+      "habitats": [
+        "river"
+      ]
     },
     {
       "name": "中华鲟",
       "rarity": 3,
-      "desc": "披甲带刺的江中巨兽，气场十足。"
+      "desc": "披甲带刺的江中巨兽，气场十足。",
+      "habitats": [
+        "river",
+        "sea"
+      ]
     },
     {
       "name": "金龙鱼",
       "rarity": 3,
-      "desc": "通体金光，鳞片大如钱币，富贵逼人。"
+      "desc": "通体金光，鳞片大如钱币，富贵逼人。",
+      "habitats": [
+        "pond",
+        "hotspring"
+      ]
     },
     {
       "name": "海月水母",
       "rarity": 3,
       "desc": "通体发蓝光，像一盏漂流的灯。",
-      "alias": "蓝光水母"
+      "alias": "蓝光水母",
+      "habitats": [
+        "sea",
+        "deepsea"
+      ]
     },
     {
       "name": "大海马",
       "rarity": 3,
       "desc": "金色小海马，尾巴卷成问号。",
-      "alias": "金海马"
+      "alias": "金海马",
+      "habitats": [
+        "sea"
+      ]
     },
     {
       "name": "鲥鱼",
       "rarity": 3,
-      "desc": "长江三鲜之一，银鳞细密，春夏洄游入江产卵，野生已难觅。"
+      "desc": "长江三鲜之一，银鳞细密，春夏洄游入江产卵，野生已难觅。",
+      "habitats": [
+        "river",
+        "sea"
+      ]
     },
     {
       "name": "哲罗鲑",
       "rarity": 3,
-      "desc": "北方冷水河的顶级猎手，体呈红褐、口大齿利。"
+      "desc": "北方冷水河的顶级猎手，体呈红褐、口大齿利。",
+      "habitats": [
+        "cold",
+        "river"
+      ]
     },
     {
       "name": "秦岭细鳞鲑",
       "rarity": 3,
-      "desc": "秦岭溪流特有亚种，鳞细如沙、通体金褐，只栖清冷活水。"
+      "desc": "秦岭溪流特有亚种，鳞细如沙、通体金褐，只栖清冷活水。",
+      "habitats": [
+        "cold",
+        "river"
+      ]
     },
     {
       "name": "云南金线鲃",
       "rarity": 3,
-      "desc": "滇池水系特有珍稀鲃鱼，体侧金线贯穿，细须探路。"
+      "desc": "滇池水系特有珍稀鲃鱼，体侧金线贯穿，细须探路。",
+      "habitats": [
+        "pond",
+        "river",
+        "marsh"
+      ]
     },
     {
       "name": "达氏鲟",
       "rarity": 4,
       "desc": "传说龙王打盹时垂入塘中的一根金须，绕着明珠。",
-      "alias": "龙王的胡须"
+      "alias": "龙王的胡须",
+      "habitats": [
+        "river",
+        "cold"
+      ]
     },
     {
       "name": "昭和锦鲤",
       "rarity": 4,
       "desc": "活了千年的锦鲤之王，鳍如火焰，须如龙髯。",
-      "alias": "千年锦鲤王"
+      "alias": "千年锦鲤王",
+      "habitats": [
+        "pond",
+        "marsh"
+      ]
     },
     {
       "name": "漂流瓶",
       "rarity": 4,
       "desc": "瓶中藏着一扇小门，打开能去任何地方。",
-      "alias": "任意门漂流瓶"
+      "alias": "任意门漂流瓶",
+      "habitats": [
+        "sea",
+        "deepsea",
+        "river"
+      ]
     },
     {
       "name": "鲸鲨",
       "rarity": 4,
-      "desc": "温柔的巨人，身上洒满星星斑点。"
+      "desc": "温柔的巨人，身上洒满星星斑点。",
+      "habitats": [
+        "sea",
+        "deepsea"
+      ]
     },
     {
       "name": "半月斗鱼",
       "rarity": 4,
       "desc": "传说中凤凰落羽化成的鱼，鳍如火焰。",
-      "alias": "凤凰鱼"
+      "alias": "凤凰鱼",
+      "habitats": [
+        "hotspring",
+        "pond",
+        "marsh"
+      ]
     },
     {
       "name": "鲲",
       "rarity": 5,
-      "desc": "北冥有鱼，其名为鲲——钓到它，塘子都显得小了。"
+      "desc": "北冥有鱼，其名为鲲——钓到它，塘子都显得小了。",
+      "habitats": [
+        "deepsea",
+        "sea"
+      ]
     },
     {
       "name": "龙鲤",
       "rarity": 5,
-      "desc": "须似龙髯、鳞泛金光，跃出水面时有风雷声。"
+      "desc": "须似龙髯、鳞泛金光，跃出水面时有风雷声。",
+      "habitats": [
+        "pond",
+        "river"
+      ]
     },
     {
       "name": "九尾锦鲤",
       "rarity": 5,
-      "desc": "九条尾鳍如九面锦旗，传说见者诸事顺遂。"
+      "desc": "九条尾鳍如九面锦旗，传说见者诸事顺遂。",
+      "habitats": [
+        "pond",
+        "marsh"
+      ]
     },
     {
       "name": "玄武龟",
       "rarity": 5,
-      "desc": "龟蛇同体的北方守护者，壳上刻着星图。"
+      "desc": "龟蛇同体的北方守护者，壳上刻着星图。",
+      "habitats": [
+        "cold",
+        "river",
+        "pond"
+      ]
     },
     {
       "name": "麒麟鱼",
       "rarity": 5,
-      "desc": "头生独角、通体祥云纹，只在太平年月现身。"
+      "desc": "头生独角、通体祥云纹，只在太平年月现身。",
+      "habitats": [
+        "hotspring",
+        "marsh"
+      ]
     }
   ],
   "cuts": {
@@ -386,7 +610,8 @@
         "小鲤鱼",
         "金鱼",
         "锦鲤"
-      ]
+      ],
+      "habitat": "pond"
     },
     {
       "name": "江边深潭",
@@ -396,17 +621,19 @@
         "鳜鱼",
         "大鲵",
         "中华鲟"
-      ]
+      ],
+      "habitat": "river"
     },
     {
       "name": "月光海湾",
       "unlock": 100,
       "up": [
-        "银龙鱼",
         "海月水母",
         "大海马",
-        "鲸鲨"
-      ]
+        "鲸鲨",
+        "帝王蟹"
+      ],
+      "habitat": "sea"
     },
     {
       "name": "芦苇浅滩",
@@ -416,17 +643,19 @@
         "黄鳝",
         "金钱龟",
         "美西螈"
-      ]
+      ],
+      "habitat": "marsh"
     },
     {
       "name": "深渊海沟",
       "unlock": 400,
       "up": [
         "帝王蟹",
-        "孔雀鲈",
-        "达氏鲟",
-        "半月斗鱼"
-      ]
+        "海月水母",
+        "鲸鲨",
+        "河豚"
+      ],
+      "habitat": "deepsea"
     },
     {
       "name": "冰川湖",
@@ -435,18 +664,20 @@
         "虹鳟",
         "哲罗鲑",
         "秦岭细鳞鲑",
-        "云南金线鲃"
-      ]
+        "柳根鱼"
+      ],
+      "habitat": "cold"
     },
     {
       "name": "火山温泉",
       "unlock": 1000,
       "up": [
         "唐鱼",
-        "胭脂鱼",
-        "松江鲈",
-        "长江刀鱼"
-      ]
+        "半月斗鱼",
+        "金龙鱼",
+        "银龙鱼"
+      ],
+      "habitat": "hotspring"
     }
   ],
   "spotUpMultiplier": 3,

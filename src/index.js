@@ -1,5 +1,5 @@
 // v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
-const VERSION = "2026-12-30.276";
+const VERSION = "2026-12-30.277";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
@@ -12,6 +12,15 @@ import { simulateBattle } from "./modules/battle.js";
 // Derived views over the single content source (content/fish-content.json)
 const FISH_TIERS = FISH_CONTENT.rarities.map((r) => ({ rarity: r.id, label: r.label, pts: r.pts,
   names: FISH_CONTENT.species.filter((sp) => sp.rarity === r.id).map((sp) => sp.name) }));
+// v277 栖息地：每鱼 habitats × 每钓点 habitat，鱼种池硬过滤（淡水鱼不进深海、
+// 深海种不进池塘、热带鱼不进冰川湖）。稀有度 roll 在过滤之前，概率口径不变。
+const SPECIES_HABITATS = Object.fromEntries(FISH_CONTENT.species.map((sp) => [sp.name, sp.habitats || []]));
+function habitatPool(names, spot) {
+  const hab = (FISH_CONTENT.spots[spot] || {}).habitat;
+  if (!hab) return names;
+  const pool = names.filter((n) => (SPECIES_HABITATS[n] || []).includes(hab));
+  return pool.length ? pool : names; // 配置兜底：池为空时回退全池，永不空抽
+}
 const ROD_UPGRADE_COST = Object.fromEntries(FISH_CONTENT.rods.map((r) => [r.tier, r.upgradeCost]));
 const ROD_MAX = Math.max(...FISH_CONTENT.rods.map((r) => r.tier));
 const BAIT_PRICE = Object.fromEntries(FISH_CONTENT.baits.map((b, i) => [i, b.price]));
@@ -40,9 +49,12 @@ function rollFishTier(quality, boost, gearBoost) {
   return CUT_TIERS[cuts.findIndex((c) => roll < c)] || CUT_TIERS[CUT_TIERS.length - 1];
 }
 function pickSpeciesForTier(tier, spot) {
-  // 神话均匀抽取：不吃钓点 UP / 季节加成（且神话不在 UP/季节名单内，双保险）。
-  if (tier.rarity === MYTHIC_CFG.rarity)
-    return tier.names[Math.floor(Math.random() * tier.names.length)];
+  // 神话均匀抽取：不吃钓点 UP / 季节加成（且神话不在 UP/季节名单内，双保险）；
+  // v277 只在本钓点栖息地神话内均匀（鲲深海/玄武冰川/麒麟温泉），概率不变。
+  if (tier.rarity === MYTHIC_CFG.rarity) {
+    const pool = habitatPool(tier.names, spot);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
   return pickSpecies(tier.names, spot);
 }
 const MEMBER_TIERS = {
@@ -2650,7 +2662,8 @@ function botViolation(q) {
   ];
   for (const [re, why] of rules) if (re.test(q)) return why;
   return null;
-}function pickSpecies(names, spot) {
+}function pickSpecies(allNames, spot) {
+  const names = habitatPool(allNames, spot); // v277 栖息地硬过滤，UP/季节只在原生池内加权
   const up = (FISH_CONTENT.spots[spot] || {}).up || [];
   const month = new Date(Date.now() + 8 * 3600e3).getUTCMonth();
   const seasonUp = (FISH_CONTENT.seasons[month] || {}).up || [];

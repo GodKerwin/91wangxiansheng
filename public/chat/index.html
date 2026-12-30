@@ -1753,6 +1753,12 @@
   #dex-desc { background:rgba(21,147,214,.07); border-radius:12px; padding:10px 12px; font-size:13px; }
   .catch-card { border-radius:18px; box-shadow:0 16px 40px rgba(0,0,0,.3); }
 
+  /* v277 图鉴产地小标：卡角钓点首字（塘江海滩渊冰泉），悬停看全名，未钓到也提示去哪钓 */
+  .dex-cell { position:relative; }
+  .d-hab { position:absolute; top:5px; right:5px; z-index:1; font-size:9.5px; line-height:1; font-weight:800;
+    letter-spacing:1px; color:#7a5c2e; background:rgba(255,248,230,.88); border:1px solid rgba(190,150,60,.45);
+    border-radius:999px; padding:2px 5px 2px 6px; pointer-events:none; }
+  html[data-theme="night"] .d-hab, html[data-theme="cyber"] .d-hab { color:#e8d9ae; background:rgba(30,40,60,.85); }
   .d-traits { display:flex; gap:4px; justify-content:center; margin-top:4px; }
   .d-trait { --tc:#999; padding:1px 7px; border-radius:999px; font-size:10.5px; line-height:16px; font-weight:800;
     color:#b9c6cf; border:1.5px solid #d5e0e7; background:#fff; }
@@ -5261,17 +5267,22 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   // 钓鱼 + 积分商城（竞品式 UI）
   // Fishing content: single source content/fish-content.json, synced to /chat/fish-content.json
   let FISH_CONTENT = null;
-  let RARITY_LABELS = [], RARITY_COLORS = [], FISH_DEX = [], FISH_DESC = {}, FISH_ALIAS = {};
+  let RARITY_LABELS = [], RARITY_COLORS = [], FISH_DEX = [], FISH_DESC = {}, FISH_ALIAS = {}, FISH_HABITAT = {}, FISH_HABITAT_SHORT = {};
   let SPOTS = [], SPOT_UP = [], SPOT_UNLOCK = [], BAITS = [], BAIT_PRICES = [];
   let SEASON_NAMES = [], SEASON_UP = [], ROD_COST = [], ROD_NAMES = [], ROD_MAX = 0; // ROD_MAX 由 fish-content.json 驱动
   let ROD_TRAITS = [], ROD_TRAIT_COSTS = [0, 200, 400], TREASURE_ALL = [], QUEST_TIERS = [], ACHIEVEMENTS = [];
-  const fishContentReady = fetch("/chat/fish-content.json?v=276").then((r) => r.json()).then((cfg) => {
+  const fishContentReady = fetch("/chat/fish-content.json?v=277").then((r) => r.json()).then((cfg) => {
     FISH_CONTENT = cfg;
     RARITY_LABELS = cfg.rarities.map((r) => r.label);
     RARITY_COLORS = cfg.rarities.map((r) => r.color);
     FISH_DEX = cfg.species.map((sp) => [sp.name, sp.rarity]);
     FISH_DESC = Object.fromEntries(cfg.species.map((sp) => [sp.name, sp.desc || ""]));
     FISH_ALIAS = Object.fromEntries(cfg.species.filter((sp) => sp.alias).map((sp) => [sp.name, sp.alias]));
+    FISH_HABITAT = Object.fromEntries(cfg.species.map((sp) => [sp.name,
+      cfg.spots.filter((s) => (sp.habitats || []).includes(s.habitat)).map((s) => s.name).join("、")]));
+    const HAB_SHORT = { pond: "塘", river: "江", sea: "海", marsh: "滩", deepsea: "渊", cold: "冰", hotspring: "泉" };
+    FISH_HABITAT_SHORT = Object.fromEntries(cfg.species.map((sp) => [sp.name,
+      cfg.spots.filter((s) => (sp.habitats || []).includes(s.habitat)).map((s) => HAB_SHORT[s.habitat] || "").join("")]));
     SPOTS = cfg.spots.map((sp) => sp.name);
     SPOT_UP = cfg.spots.map((sp) => sp.up);
     SPOT_UNLOCK = cfg.spots.map((sp) => sp.unlock);
@@ -5388,7 +5399,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   // 补钓/重连标脏下次打开单次刷新，另有手动「↻ 刷新」。缓存只作首绘与重复打开渲染，
   // 每会话首次打开仍拉一次校准，已购态不会被旧缓存钉死。
   let fishBoardLoaded = false, fishBoardLoadingAt = 0, fishBoardCache = null;
-  const fishCacheKey = () => "chat-fish-panel-v276-" + CLIENT_ID;
+  const fishCacheKey = () => "chat-fish-panel-v277-" + CLIENT_ID;
   const beijingDayStr = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   function saveFishCache() {
     try {
@@ -5625,18 +5636,20 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     for (const [name, rarity] of [...FISH_DEX].sort((a, b) => a[1] - b[1])) {
       const { n, traitN } = counts[name];
       const cell = document.createElement("div");
+      const habBadge = '<span class="d-hab">' + (FISH_HABITAT_SHORT[name] || "") + '</span>';
+      cell.title = "出没：" + (FISH_HABITAT[name] || "");
       if (dexView === "all") {
         const traitHtml = n ? '<div class="d-traits">' + [["异色","#e85d9e"],["发光","#f0a81c"],["棱彩","#8b5cf6"]].map(([t,c]) =>
           '<span class="d-trait' + (traitN[t] ? " got" : "") + '" style="--tc:' + c + '" title="' + t + (traitN[t] ? " ×" + traitN[t] : " 未钓到") + '">' + t + '</span>').join("") + '</div>' : "";
         cell.className = "dex-cell r" + rarity + (n ? "" : " locked");
-        cell.innerHTML = fishArt(name, rarity)
+        cell.innerHTML = habBadge + fishArt(name, rarity)
           + '<div class="d-name">' + (n ? name : "???") + '</div>'
           + '<div class="d-count">' + RARITY_LABELS[rarity] + (n ? " · ×" + n : "") + '</div>' + traitHtml;
-        cell.onclick = () => { $("dex-desc").textContent = n ? name + "：" + (FISH_DESC[name] || "") + "（异色 ×" + (traitN["异色"]||0) + " · 发光 ×" + (traitN["发光"]||0) + " · 棱彩 ×" + (traitN["棱彩"]||0) + "）" : "还没钓到它，继续抛竿吧"; };
+        cell.onclick = () => { $("dex-desc").textContent = n ? name + "：" + (FISH_DESC[name] || "") + " 出没：" + (FISH_HABITAT[name] || "") + "（异色 ×" + (traitN["异色"]||0) + " · 发光 ×" + (traitN["发光"]||0) + " · 棱彩 ×" + (traitN["棱彩"]||0) + "）" : "还没钓到它，出没：" + (FISH_HABITAT[name] || ""); };
       } else {
         const tn = traitN[dexView] || 0;
         cell.className = "dex-cell r" + rarity + (tn ? " " + traitCls[dexView] : " locked");
-        cell.innerHTML = fishArt(name, rarity)
+        cell.innerHTML = habBadge + fishArt(name, rarity)
           + '<div class="d-name">' + (tn ? dexView + name : "???") + '</div>'
           + '<div class="d-count">' + dexView + (tn ? " ×" + tn : " 未钓到") + '</div>';
         cell.onclick = () => { $("dex-desc").textContent = tn ? dexView + name + "：已钓到 " + tn + " 次。" + (FISH_DESC[name] || "") : "还没钓到" + dexView + name + "，磁吸型竿型能提高词条鱼概率"; };
@@ -5933,7 +5946,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (fishUiLoaded) return;
     fishUiLoaded = true;
     const sc = document.createElement("script");
-    sc.src = "/chat/fish-ui-assets.js?v=276";
+    sc.src = "/chat/fish-ui-assets.js?v=277";
     document.head.append(sc);
   }
   // 美术素材懒加载（插画 data URI 独立文件，打开玩法时才载）
@@ -5946,12 +5959,12 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
     const loadExpansionArt = () => {
       const scx = document.createElement("script");
-      scx.src = "/chat/art-expansion.js?v=276";
+      scx.src = "/chat/art-expansion.js?v=277";
       scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
       document.head.append(scx);
     };
     const sc = document.createElement("script");
-    sc.src = "/chat/art-data.js?v=276";
+    sc.src = "/chat/art-data.js?v=277";
     sc.onerror = loadExpansionArt;
     sc.onload = () => {
       loadExpansionArt();
@@ -5993,7 +6006,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=276").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=277").then((r) => r.update()).catch(() => {});
 </script>
 
 
