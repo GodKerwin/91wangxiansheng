@@ -2116,6 +2116,7 @@
 .fs-close,.modal-x,#help-close,.m-close-x,#announce-bar .x{display:inline-flex;align-items:center;justify-content:center}
 .fs-close svg,.modal-x svg,#help-close svg,.m-close-x svg,#announce-bar .x svg,.reply-x svg{width:15px;height:15px;flex:none;pointer-events:none}
 </style>
+<style>/* v270 12点审计深色修复 */html[data-theme="night"] #form{background:#16233a;color:var(--ink)}html[data-theme="night"] #music-q,html[data-theme="cyber"] #music-q{background:#101b2c;color:var(--ink)}html[data-theme="night"] #music-q::placeholder,html[data-theme="cyber"] #music-q::placeholder{color:#8fa3bd;opacity:1}</style>
 </head>
 <body>
 <div id="layout">
@@ -5137,12 +5138,12 @@
     // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
     const loadExpansionArt = () => {
       const scx = document.createElement("script");
-      scx.src = "/chat/art-expansion.js?v=269";
+      scx.src = "/chat/art-expansion.js?v=270";
       scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
       document.head.append(scx);
     };
     const sc = document.createElement("script");
-    sc.src = "/chat/art-data.js";
+    sc.src = "/chat/art-data.js?v=270";
     sc.onerror = loadExpansionArt;
     sc.onload = () => {
       loadExpansionArt();
@@ -5183,7 +5184,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=269").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=270").then((r) => r.update()).catch(() => {});
 </script>
 
 

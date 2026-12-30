@@ -99,6 +99,7 @@
 
 - 目标结构：`src/index.js` 保留入口和路由；`src/core/` 放 database、metrics、cache、rate-limit、quota；`src/modules/` 按 chat、user、fishing、points、battle、music、member 划分；迁移放 `migrations/`，通用工具放 `utils/`。先抽公共层，再按业务拆分。
 - **渐进式拆分**：每次只拆相关模块，保留协议兼容，禁止夹带无关重构，禁止同时重写全部功能。新功能单独分支、优化完再上（`OPTIMIZATION-PLAN.md` 用户原则）；合并新功能回主线前满足其前置条件（P1+P2 关键项、行写估算、schema 版本号 bump、回归清单全过）。
+- **美术文件版本化（2026-12-30 v270 教训）**：`art-data.js`/`art-expansion.js` 改图必须同版 bump 引用 `?v=` 与 SW cache 名，且推送文件清单必须实际包含改过的美术文件——v268/v269 修复只在本地、未入推送清单，生产旧图残片存活两版；发版后必须 curl 生产美术文件与本地比 hash/解码 bbox 核对，不许只看本地联系表报完成。长缓存（immutable）只给带版本 query 的 URL。
 - 静态资源（`QUOTA-NORMS.md` §9）：HTML 入口与内容 JSON 禁 immutable/长 max-age，长缓存只给「URL 变内容才变」的资源；改 `_headers`/SW 缓存策略同版 bump SW cache 名，并真机验证旧用户能拿到新版（防 SW 旧版钉死）；单静态文件 >500 KB 评估拆分/懒加载；面板美术独立文件懒加载，不进首屏包。
 - 身份模型现状（改动前须知）：localStorage 按域名+浏览器隔离，同浏览器一身份；服务端资料按昵称关联、资产按 clientId 关联；清数据/换浏览器看似新用户，改回原昵称恢复；封禁按 clientId 可被清数据绕过。涉及身份/资产的改动先核对这套双轨，不要假设单一主键。
 - 前端浮层纪律：所有浮层/工具条/弹窗不得展示不全或溢出，每次修改全过一遍（长昵称截断、工具条钳制、深色主题对比度）；图标/图片与文字同行用 inline-flex + align-items:center、图标固定尺寸。改 CSS 后与上一版 diff 核对删除行数，删样式必须括号匹配、禁止正则跨段删除。

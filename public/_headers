@@ -8,7 +8,7 @@
 /chat/fish-content.json
   Cache-Control: no-cache
 /chat/art-data.js
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=2592000, immutable
 /chat/icons.js
   Cache-Control: public, max-age=3600
 /chat/qrcode.js
