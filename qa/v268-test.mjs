@@ -98,11 +98,12 @@ if (!URL_) {
   console.log("(CHAT_WS unset: unit only)");
 } else {
   const RUN = Date.now().toString(36);
-  function client(name, clientId) {
+  const identityKeys = globalThis.__identityKeys ||= new Map(); // v272 身份绑定 key 跨连接复用
+function client(name, clientId) {
     const ws = new WebSocket(URL_);
     const waiters = [], inbox = [];
     ws.onmessage = (e) => {
-      const m = JSON.parse(e.data); inbox.push(m);
+      const m = JSON.parse(e.data); inbox.push(m); if (m.type === "identity_key") identityKeys.set(clientId, m.key);
       for (let i = waiters.length - 1; i >= 0; i--)
         if (waiters[i].pred(m)) { waiters[i].res(m); waiters.splice(i, 1); }
     };
@@ -117,7 +118,7 @@ if (!URL_) {
     });
     return new Promise((res) => {
       ws.onopen = () => res({ ws, inbox, waitFrom,
-        join: () => ws.send(JSON.stringify({ type: "join", name, clientId })),
+        join: () => ws.send(JSON.stringify({ type: "join", name, clientId, identityKey: identityKeys.get(clientId) || "" })),
         send: (o) => ws.send(JSON.stringify({ name, clientId, ...o })) });
     });
   }
@@ -242,7 +243,7 @@ if (!URL_) {
   mark = a.inbox.length;
   a.send({ type: "metrics" });
   const rep = (await a.waitFrom(mark, (m) => m.type === "metrics")).report;
-  ok("metrics report carries quota", rep.version === "2026-12-30.269" && !!rep.quota &&
+  ok("metrics report carries quota", /^\d{4}-\d{2}-\d{2}\.\d+$/.test(rep.version || "") && !!rep.quota &&
     rep.quota.rowsRead >= q.rowsRead);
   a.ws.close(); b.ws.close();
 }

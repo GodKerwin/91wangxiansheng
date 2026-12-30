@@ -2,12 +2,13 @@
 const URL_ = process.env.CHAT_WS || "ws://127.0.0.1:8799/chat/ws";
 let pass = 0, fail = 0;
 const ok = (name, cond) => { cond ? pass++ : fail++; console.log((cond ? "PASS" : "FAIL") + " " + name); };
+const identityKeys = globalThis.__identityKeys ||= new Map(); // v272 身份绑定 key 跨连接复用
 function client(name, clientId) {
   const ws = new WebSocket(URL_);
   const waiters = [], inbox = [];
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    inbox.push(m);
+    inbox.push(m); if (m.type === "identity_key") identityKeys.set(clientId, m.key);
     for (let i = waiters.length - 1; i >= 0; i--) {
       if (waiters[i].pred(m)) { waiters[i].res(m); waiters.splice(i, 1); }
     }
@@ -20,12 +21,13 @@ function client(name, clientId) {
   });
   return new Promise((res) => {
     ws.onopen = () => {
-      ws.send(JSON.stringify({ type: "join", name, clientId }));
+      ws.send(JSON.stringify({ type: "join", name, clientId, identityKey: identityKeys.get(clientId) || "" }));
       res({ ws, wait, inbox, send: (o) => ws.send(JSON.stringify(o)) });
     };
   });
 }
-const a = await client("钓鱼测试甲", "qa-fish-a");
+const RUN = Date.now().toString(36); // v272 身份绑定后固定 clientId 不可复跑
+const a = await client("钓鱼测试甲" + RUN, "qa-fish-a-" + RUN);
 await a.wait((m) => m.type === "you");
 
 a.send({ type: "fish_cast" });

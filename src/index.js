@@ -1,5 +1,5 @@
 // v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
-const VERSION = "2026-12-30.271";
+const VERSION = "2026-12-30.272";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
@@ -77,6 +77,70 @@ async function adminTokenOk(env, token) {
   return diff === 0;
 }
 
+// ---- v272 安全止血 helpers ----
+// 身份绑定：服务端签发随机 identityKey，只存 SHA-256 哈希（identity_keys 表）。
+// 存量 clientId 首次 join 时 TOFU 绑定并下发 key，前端存 localStorage；
+// 之后同 clientId 必须带对 key 才能 join，冒领他人 id 被拒。无需新增 secret。
+async function sha256Hex(text) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(text || "")));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function timingSafeEq(a, b) {
+  const x = String(a || ""), y = String(b || "");
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++)
+    diff |= (x.charCodeAt(i) || 0) ^ (y.charCodeAt(i) || 0);
+  return diff === 0;
+}
+// 音乐代理短期签名：join 时下发，2 小时有效。签名密钥由 ADMIN_TOKEN 派生
+// （域分隔前缀，ADMIN_TOKEN 本身不外泄；轮换管理员口令会使旧音乐签名失效，
+// 客户端重连 join 即拿到新签名）。ADMIN_TOKEN 未设置时音乐代理 fail closed。
+async function musicToken(env, exp) {
+  const secret = env && env.ADMIN_TOKEN;
+  if (typeof secret !== "string" || !secret) return null;
+  const key = await crypto.subtle.importKey("raw",
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode("music-v1:" + secret)),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("exp." + exp));
+  return exp + "." + [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+}
+async function musicTokenOk(env, token) {
+  const m = /^(\d+)\.([0-9a-f]{32})$/.exec(String(token || ""));
+  if (!m) return false;
+  const exp = Number(m[1]);
+  if (!exp || exp < Date.now() || exp > Date.now() + 3 * 3600e3) return false;
+  const expect = await musicToken(env, exp);
+  return !!expect && timingSafeEq(expect, token);
+}
+// 上传魔数校验：声明 MIME 必须与文件头一致，防 HTML/SVG 伪装图片存储型 XSS。
+function magicOk(mime, b) {
+  if (!b || b.length < 4) return false;
+  const head = (arr, off = 0) => arr.every((v, i) => b[off + i] === v);
+  const ascii = (str, off = 0) => [...str].every((c, i) => b[off + i] === c.charCodeAt(0));
+  switch (mime) {
+    case "image/jpeg": return head([0xff, 0xd8, 0xff]);
+    case "image/png": return head([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    case "image/gif": return ascii("GIF8");
+    case "image/webp": return ascii("RIFF") && ascii("WEBP", 8);
+    case "video/webm": case "audio/webm": return head([0x1a, 0x45, 0xdf, 0xa3]);
+    case "video/mp4": case "video/quicktime": case "audio/mp4": return ascii("ftyp", 4);
+    case "audio/ogg": return ascii("OggS");
+    case "audio/mpeg": return ascii("ID3") || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
+    default: return false;
+  }
+}
+// 保留名归一化：NFKC + 去零宽/空白后比较，防全角/零宽变体冒充。
+const RESERVED_NAMES = ["系统", "system", "管理员", "官方", "房主", "客服", "哆啦a梦", "doraemon", "admin", "administrator", "root"];
+function normName(name) {
+  return String(name || "").normalize("NFKC").replace(/[\u200b-\u200f\ufeff\s]/g, "").toLowerCase();
+}
+function isReservedName(name) { return RESERVED_NAMES.includes(normName(name)); }
+const SEC_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "X-Frame-Options": "SAMEORIGIN",
+};
+
 function clean(value, max) {
   return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 }
@@ -95,7 +159,7 @@ export class ChatRoom {
     // schema gate: wake reads 1 meta row, skips ~90 DDL. New table/col MUST bump version.
     try {
       const v = this.db.queryOne("schema", "version_check", "SELECT value FROM schema_meta WHERE key = 'version'");
-      if (v && Number(v.value) >= 20270104) return;
+      if (v && Number(v.value) >= 20270105) return;
     } catch (e) {}
     this.db.execute("schema", "create", 
       "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL)"
@@ -187,7 +251,9 @@ export class ChatRoom {
     this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_quota_daily_updated ON quota_daily(updated_at)");
     this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS quota_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL DEFAULT 0)");
     this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_quota_config_updated ON quota_config(updated_at)");
-    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270104')");
+    // v272 身份绑定表：client_id 主键点查，key 只存哈希。
+    this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS identity_keys (client_id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, created INTEGER NOT NULL)");
+    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270105')");
   }
 
   memberRow(clientId) {
@@ -665,10 +731,14 @@ export class ChatRoom {
     if (imgMatch && request.method === "GET") {
       const rows = this.db.queryAll("chat", "select_images", "SELECT mime, data FROM images WHERE id = ?", Number(imgMatch[1]));
       if (!rows.length) return new Response("Not found", { status: 404 });
+      const mime = (IMAGE_MIMES.has(rows[0].mime) || AUDIO_MIMES.has(rows[0].mime) || VIDEO_MIMES.has(rows[0].mime))
+        ? rows[0].mime : "application/octet-stream";
       return new Response(rows[0].data, {
         headers: {
-          "Content-Type": rows[0].mime,
+          "Content-Type": mime,
           "Cache-Control": "public, max-age=31536000, immutable",
+          ...SEC_HEADERS,
+          "Content-Security-Policy": "sandbox",
         },
       });
     }
@@ -678,7 +748,7 @@ export class ChatRoom {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.state.acceptWebSocket(server);
-    server.serializeAttachment({ name: "", sentAt: [], imgAt: [] });
+    server.serializeAttachment({ name: "", ip: request.headers.get("CF-Connecting-IP") || "" });
     // v267: history + presence are sent on join (which carries lastId for
     // reconnect catch-up), not on bare connect. Old clients join on open.
     return new Response(null, { status: 101, webSocket: client });
@@ -696,7 +766,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
 .note{font-size:12px;color:#b39b5e;margin-top:14px}</style></head>
 <body><div class="card"><div class="ic">${ok ? `<svg viewBox="0 0 48 48" width="72" height="72"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".5" stop-color="#f6c453"/><stop offset="1" stop-color="#c46a06"/></linearGradient></defs><path fill="url(#cg)" d="M7 34.5 4.8 15.2c-.1-1.2 1.2-2 2.2-1.3l8.6 6.1c.7.5 1.7.3 2.2-.4l5-8.6c.5-.9 1.9-.9 2.4 0l5 8.6c.5.7 1.5.9 2.2.4l8.6-6.1c1-.7 2.3.1 2.2 1.3L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z"/><circle cx="5.4" cy="11.6" r="3" fill="#f6c453"/><circle cx="24" cy="7.4" r="3.4" fill="#ffd97a"/><circle cx="42.6" cy="11.6" r="3" fill="#d67cf6"/><path fill="#8b7cf6" d="M24 23.4l2.7 3.6-2.7 3.6-2.7-3.6L24 23.4Z"/><rect x="7" y="38.6" width="34" height="4.6" rx="2.3" fill="#e8930c"/></svg>` : `<svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#b97a08" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>`}</div><h1>${title}</h1><p>${body}</p>
 <a href="https://chat.91wangjian.com">回到聊天室</a></div></body></html>`,
-      { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+      { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", ...SEC_HEADERS, "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:" } });
     const order = token
       ? this.db.queryOne("member", "select_member_orders", "SELECT token, client_id, name, channel, expires, claimed, tier FROM member_orders WHERE token = ?", token)
       : null;
@@ -713,7 +783,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       order.client_id, order.name, order.channel, prev?.since || now, until, level);
     this.db.execute("member", "update_member_orders", "UPDATE member_orders SET claimed = 1 WHERE token = ?", token);
     this.invalidateMemberCache(order.client_id);
-    this.broadcast({ type: "member", version: VERSION, name: order.name, until, level, token });
+    this.broadcast({ type: "member", version: VERSION, name: order.name, until, level }); // v272 token 不再全房广播
     this.broadcastPresence();
     this.sysMessage(order.name + " 开通了" + MEMBER_TIERS[level].name + "，徽章已点亮");
     const untilText = new Date(until).toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
@@ -810,7 +880,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const e = this._memberByClient.get(a.clientId);
       if (e && e.level && e.until > now) members[a.name] = Math.max(members[a.name] || 0, e.level);
     }
-    this.broadcast({ type: "presence", version: VERSION, count: names.length, names, sigs, avatars, members, cosmetics });
+    // v272 挂机垂钓标识：att.fishingUntil 内存态，90 秒无 auto 活动自动过期；
+    // 只搭 presence 广播下发 {name: until}，前端到期自摘，不新增广播/SQL。
+    const fishing = {};
+    for (const a of atts) if (a.fishingUntil && a.fishingUntil > now) fishing[a.name] = a.fishingUntil;
+    this.broadcast({ type: "presence", version: VERSION, count: names.length, names, sigs, avatars, members, cosmetics, fishing });
   }
 
   strike(ws, att, reason) {
@@ -836,28 +910,64 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     return false;
   }
 
+  // v272 限频：按身份（clientId，退化到昵称）+ IP 双桶，DO 内存态不落库。
+  // 多开连接/重连不再清零；实例回收后清零（可接受，窗口均为分钟级）。
+  // IP 桶给 limit 的 3 倍（同 NAT 多人共用出口不误伤）。
   rateOk(ws, att, key, limit, windowMs) {
     const now = Date.now();
-    att[key] = (att[key] || []).filter((t) => now - t < windowMs);
-    if (att[key].length >= limit) return false;
-    att[key].push(now);
+    if (!this._rateBuckets) this._rateBuckets = new Map();
+    const buckets = this._rateBuckets;
+    const check = (id, lim) => {
+      const arr = (buckets.get(id) || []).filter((t) => now - t < windowMs);
+      if (arr.length >= lim) { buckets.set(id, arr); return false; }
+      arr.push(now); buckets.set(id, arr); return true;
+    };
+    const ident = att.clientId || att.name || "anon";
+    if (!check(key + "|id|" + ident, limit)) return false;
+    if (att.ip && !check(key + "|ip|" + att.ip, limit * 3)) return false;
+    if (buckets.size > 4000) {
+      for (const [k, v] of buckets) if (!v.length || now - v[v.length - 1] > 3600000) buckets.delete(k);
+    }
     return true;
+  }
+  // 房间级全局桶（防多身份合流刷同一 handler）
+  rateRoom(key, limit, windowMs) {
+    const now = Date.now();
+    if (!this._rateBuckets) this._rateBuckets = new Map();
+    const id = key + "|room";
+    const arr = (this._rateBuckets.get(id) || []).filter((t) => now - t < windowMs);
+    if (arr.length >= limit) { this._rateBuckets.set(id, arr); return false; }
+    arr.push(now); this._rateBuckets.set(id, arr); return true;
   }
 
   async webSocketMessage(ws, raw) {
+    // v272 消息大小上限：合法最大为 5MB 视频 base64 约 7M 字符，8M 硬顶先于 parse。
+    if (typeof raw === "string" && raw.length > 8000000) return;
     let msg;
     try {
       msg = JSON.parse(raw);
     } catch {
       return;
     }
+    if (!msg || typeof msg.type !== "string") return;
     this.ensureInit();
     this.quotaTick();
     this.metrics.request(msg.type);
-    const att = ws.deserializeAttachment() || { name: "", sentAt: [], imgAt: [] };
-    if (!att.name) att.name = clean(msg.name, MAX_NAME) || "访客";
+    const att = ws.deserializeAttachment() || { name: "" };
+    // v272 未 join 门禁：只接受 join/admin_login，其余一律拒绝。
+    // 封堵未 join 先冒名（绕过保留名/封禁/重名检查冒充系统/机器人/他人）。
+    if (!att.joinedName && msg.type !== "join" && msg.type !== "admin_login") {
+      ws.send(JSON.stringify({ type: "error", text: "还没连上，稍后再试" }));
+      return;
+    }
 
     if (msg.type === "join") {
+      // join 限频（身份/IP/房间三桶，SQL 之前）：防 join 洪泛刷历史与 presence 广播。
+      // 身份桶用自报 clientId（join 前 att 还没有身份，否则全员共用 anon 桶误伤）
+      if (!att.joinedName && (!this.rateOk(ws, { ...att, clientId: clean(msg.clientId, 40) || att.clientId }, "joinAt", 20, 60000) || !this.rateRoom("joinAt", 120, 60000))) {
+        ws.send(JSON.stringify({ type: "error", text: "连接太频繁，歇一会儿再进" }));
+        return;
+      }
       let wanted = clean(msg.name, MAX_NAME);
       const BAD_NAME_WORDS = ["涉黄", "色情", "裸聊", "约炮", "嫖娼", "卖淫", "赌博", "博彩", "毒品", "吸毒", "诈骗", "刷单", "兼职赚钱", "加微信", "加QQ", "代购", "发票"];
       if (wanted && (textBlocked(wanted) || BAD_NAME_WORDS.some((w) => wanted.includes(w)))) {
@@ -871,6 +981,36 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           Math.floor(10 + Math.random() * 90);
       }
       const myClient = clean(msg.clientId, 40);
+      // v272 身份绑定校验：已绑定的 clientId 必须带对 identityKey；
+      // 未绑定（存量迁移/新用户）首次 join 绑定并下发 key（TOFU，见 CHANGELOG 风险说明）。
+      // 同连接已验证身份的 re-join（改名/重连补齐）不重复校验。
+      let issuedIdentityKey = null;
+      if (myClient && att.verifiedClientId !== myClient) {
+        const bound = this.db.queryOne("identity", "select_identity_keys",
+          "SELECT key_hash FROM identity_keys WHERE client_id = ?", myClient);
+        if (bound) {
+          const presented = clean(msg.identityKey, 80);
+          const okKey = presented && timingSafeEq(await sha256Hex(presented), bound.key_hash);
+          if (!okKey) {
+            if (!this.rateOk(ws, { ...att, clientId: myClient }, "identityFail", 5, 600000)) { try { ws.close(1008, "identity"); } catch {} return; }
+            ws.send(JSON.stringify({ type: "error", text: "身份验证失败：这个身份已绑定其他浏览器，换个昵称重新进入或联系房主重置" }));
+            return;
+          }
+        } else {
+          issuedIdentityKey = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, "");
+          this.db.execute("identity", "insert_identity_keys",
+            "INSERT OR IGNORE INTO identity_keys (client_id, key_hash, created) VALUES (?, ?, ?)",
+            myClient, await sha256Hex(issuedIdentityKey), Date.now());
+          // 并发首绑竞态：以库中哈希为准复核，输家拿不到 key 视为冒领拒绝。
+          const confirm = this.db.queryOne("identity", "select_identity_keys",
+            "SELECT key_hash FROM identity_keys WHERE client_id = ?", myClient);
+          if (!confirm || !timingSafeEq(confirm.key_hash, await sha256Hex(issuedIdentityKey))) {
+            ws.send(JSON.stringify({ type: "error", text: "身份验证失败：这个身份已绑定其他浏览器，换个昵称重新进入或联系房主重置" }));
+            return;
+          }
+        }
+        att.verifiedClientId = myClient;
+      }
       if (myClient) {
         const ban = this.db.queryOne("admin", "select_bans", "SELECT until FROM bans WHERE client_id = ?", myClient);
         if (ban && ban.until > Date.now()) {
@@ -880,14 +1020,21 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         }
       }
       att.clientId = myClient;
-      const taken = new Set(["系统", "system", "System", "管理员", "官方", "房主", "客服"]);
+      const taken = new Set();
+      if (isReservedName(wanted)) wanted = ""; // 保留名（含哆啦A梦/全角零宽变体）直接随机生成
+      if (!wanted) {
+        const adj = ["蓝色", "快乐", "勇敢", "安静", "闪亮", "温柔", "机智", "自由"];
+        const noun = ["猫咪", "星星", "云朵", "铃铛", "竹蜻蜓", "任意门", "铜锣烧", "时光机"];
+        wanted = adj[Math.floor(Math.random() * adj.length)] + noun[Math.floor(Math.random() * noun.length)] +
+          Math.floor(10 + Math.random() * 90);
+      }
       for (const n of this.state.getWebSockets()
           .filter((other) => other !== ws && other.readyState === 1)
           .map((other) => other.deserializeAttachment())
           .filter((a) => a && a.name && !(myClient && a.clientId === myClient))
           .map((a) => a.name)) taken.add(n);
       let name = wanted;
-      while (taken.has(name)) {
+      while (taken.has(name) || isReservedName(name)) {
         name = wanted.slice(0, MAX_NAME - 3) + Math.floor(10 + Math.random() * 90);
       }
       const sameJoin = att.joinedName === name && att.clientId === myClient && !!myClient;
@@ -907,7 +1054,9 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (prow && prow.name !== name)
         this.db.execute("points", "rename", "UPDATE points SET name = ? WHERE client_id = ?", name, myClient);
       const batchPts = myClient && this._fishBatch && this._fishBatch.get(myClient);
-      ws.send(JSON.stringify({ type: "you", name, member: myLevel, memberUntil: until || null,
+      if (issuedIdentityKey) ws.send(JSON.stringify({ type: "identity_key", key: issuedIdentityKey }));
+      const musicTok = await musicToken(this.env, Date.now() + 2 * 3600e3);
+      ws.send(JSON.stringify({ type: "you", name, member: myLevel, memberUntil: until || null, musicToken: musicTok,
         points: (prow ? prow.points : 0) + (batchPts ? batchPts.pointsDelta : 0),
         streak: prow ? prow.streak : 0,
         checkedToday: !!prow && prow.last_day === this.beijingDay() }));
@@ -930,11 +1079,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       }
       void sameJoin;
       this.broadcastPresence();
-      if (myLevel === 3) {
-        const already = this.state.getWebSockets().some((other) => other !== ws && other.readyState === 1 &&
-          (other.deserializeAttachment() || {}).name === name);
-        if (!already) this.sysMessage("钻石会员 " + name + " 进入了聊天室", "text", false);
-      }
+      // v272 去掉入场播报（钻石会员进入）：重开页面重复播报，用户要求移除。
       return;
     }
 
@@ -965,6 +1110,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "history_after") {
+      if (!this.rateOk(ws, att, "histAt", 30, 60000)) return;
       const lastId = Math.max(0, Math.floor(Number(msg.lastId) || 0));
       if (!lastId) return;
       const hist = this.historyAfter(lastId, 50);
@@ -1027,8 +1173,15 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "fish_cast") {
+      if (!this.rateOk(ws, att, "fishCastAt", 10, 60000)) return;
       if (this.quotaGate(ws, att, 4, "钓鱼")) return;
       if (msg.auto && this.quotaGate(ws, att, 3, "挂机垂钓")) return;
+      if (msg.auto) {
+        const wasFishing = att.fishingUntil && att.fishingUntil > Date.now();
+        att.fishingUntil = Date.now() + 90000;
+        ws.serializeAttachment(att);
+        if (!wasFishing) this.broadcastPresence(); // 状态变化才广播，续期不广播
+      }
       if (!att.clientId) return;
       const now = Date.now();
       const batch0 = this._fishBatch && this._fishBatch.get(att.clientId);
@@ -1049,6 +1202,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "fish_reel") {
+      if (!this.rateOk(ws, att, "fishReelAt", 15, 60000)) return;
+      if (msg.auto) { att.fishingUntil = Date.now() + 90000; ws.serializeAttachment(att); }
       if (!att.clientId) return;
       const now = Date.now();
       const pending = this.fishPending && this.fishPending.get(att.clientId);
@@ -1184,8 +1339,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         const fish = traitName + pickSpeciesForTier(tier, gear.spot);
         const pts = Math.round(tier.pts * (traitCfg ? traitCfg.multiplier : 1));
         totalPts += pts;
-        if (!bestFish || tier.rarity > bestFish.rarity) bestFish = { fish, rarity: tier.rarity };
         const weight = Math.round((0.1 + Math.random() * (tier.rarity + 1) * 1.8) * 10) / 10;
+        // 本段最佳：稀有度优先，同档取更重（带重量/词条供汇总卡高光区）
+        if (!bestFish || tier.rarity > bestFish.rarity ||
+            (tier.rarity === bestFish.rarity && weight > bestFish.weight))
+          bestFish = { fish, rarity: tier.rarity, weight, trait: traitName };
         const treasure = fish.replace(/^(棱彩|发光|异色)/, "") === FISH_CONTENT.treasureSourceSpecies
           ? FISH_CONTENT.treasures[Math.floor(Math.random() * FISH_CONTENT.treasures.length)] : null;
         catchRows.push({ fish, rarity: tier.rarity, weight, ts: since + (i + 1) * 30000, pts, treasure });
@@ -1234,10 +1392,27 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       this.pushRecent(catchRows.slice(-24).reverse().map((r) =>
         ({ name: att.name, fish: r.fish, rarity: r.rarity, weight: r.weight, ts: r.ts })));
       this.invalidatePersonal(att.clientId);
-      ws.send(JSON.stringify({ type: "fish_catchup_result", casts, pts: totalPts, points, best: bestFish }));
+      // v272 外出收获汇总卡数据：结算时顺手统计（aggEntries/treasureItems 已有），
+      // 不新增 SQL。史诗以上逐鱼、稀有逐鱼、普通/优良合并计数。
+      const aggList = [...aggEntries.values()];
+      const byRarityN = (a, b) => b.rarity - a.rarity || b.n - a.n;
+      const treasureAgg = new Map();
+      for (const t of treasureItems) treasureAgg.set(t, (treasureAgg.get(t) || 0) + 1);
+      const summary = {
+        awayMs: now - since,
+        epic: aggList.filter((e) => e.rarity >= 3).sort(byRarityN)
+          .map((e) => ({ fish: e.fish, rarity: e.rarity, n: e.n })),
+        rare: aggList.filter((e) => e.rarity === 2).sort(byRarityN)
+          .map((e) => ({ fish: e.fish, n: e.n })),
+        common: aggList.filter((e) => e.rarity < 2).reduce((s, e) => s + e.n, 0),
+        treasures: [...treasureAgg.entries()].map(([item, n]) => ({ item, n })),
+        treasureCount: treasureItems.length,
+      };
+      ws.send(JSON.stringify({ type: "fish_catchup_result", casts, pts: totalPts, points, best: bestFish, summary }));
       return;
     }
     if (msg.type === "fish_board") {
+      if (!this.rateOk(ws, att, "boardAt", 30, 60000)) return;
       // Two-level server rate limit: public rebuild 60s (shared snapshot),
       // personal base 30s per user. msg.force is ignored on purpose.
       // Opening the panel never flushes; pending batch increments merge
@@ -1409,6 +1584,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "checkin") {
+      if (!this.rateOk(ws, att, "checkinAt", 6, 60000)) return;
       this.flushFishBatch(att.clientId); // flush before points absolute write
       if (this.quotaGate(ws, att, 4, "签到")) return;
       if (!att.clientId) { ws.send(JSON.stringify({ type: "error", text: "还没连上，稍后再试" })); return; }
@@ -1432,6 +1608,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "points_board") {
+      if (!this.rateOk(ws, att, "boardAt", 30, 60000)) return;
       let rows;
       const pointsTtl = this.quotaLevel() >= 2 ? 120000 : this.quotaLevel() >= 1 ? 60000 : 30000;
       if (this._pointsBoardCache && Date.now() - this._pointsBoardCache.ts < pointsTtl) {
@@ -1479,6 +1656,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "poll_vote") {
+      if (!this.rateOk(ws, att, "pollVoteAt", 20, 60000)) return;
       const pollId = Number(msg.pollId), choice = Number(msg.choice);
       const snap = this.pollSnapshot(pollId, att.clientId);
       if (!snap || !Number.isInteger(choice) || choice < 0 || choice >= snap.options.length) return;
@@ -1519,8 +1697,9 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "admin_login") {
-      // 同一连接失败 5 次断开，防在线爆破（计数存 attachment，休眠不丢）。
+      // 同一连接失败 5 次断开 + 同 IP 跨连接失败桶，防在线爆破。
       if ((att.adminFails || 0) >= 5) { try { ws.close(1008, "admin login locked"); } catch {} return; }
+      if (!this.rateOk(ws, att, "adminLoginAt", 10, 600000)) { try { ws.close(1008, "admin login locked"); } catch {} return; }
       if (await adminTokenOk(this.env, msg.token)) {
         att.admin = true;
         att.adminFails = 0;
@@ -1607,6 +1786,10 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         if (this._memberByClient) this._memberByClient.clear();
         this.broadcastPresence();
         this.sysMessage(target + " 的会员已被管理员撤销");
+      } else if (msg.action === "identity_reset" && clean(msg.clientId, 40)) {
+        // 管理员重置身份绑定（用户清数据丢 key 时恢复资产入口）：删绑定后下次 join 重新 TOFU。
+        this.db.execute("identity", "delete_identity_keys", "DELETE FROM identity_keys WHERE client_id = ?", clean(msg.clientId, 40));
+        ws.send(JSON.stringify({ type: "error", text: "已重置该身份绑定，下次进入将重新绑定" }));
       } else if (msg.action === "announce") {
         const text = clean(msg.text, 200);
         if (text) this.db.execute("chat", "insert_announcement", "INSERT OR REPLACE INTO announcement (id, text, ts) VALUES (1, ?, ?)", text, now);
@@ -1641,6 +1824,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "music_add" && msg.song && msg.song.id) {
+      if (!this.rateOk(ws, att, "musicAddAt", 10, 60000)) { ws.send(JSON.stringify({ type: "error", text: "点歌太频繁了，歇一会儿" })); return; }
       if (this.quotaGate(ws, att, 4, "点歌")) return;
       const song = {
         id: String(msg.song.id).slice(0, 120),
@@ -1681,6 +1865,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "music_skip") {
+      if (!this.rateOk(ws, att, "musicCtlAt", 20, 60000)) return;
       const m = this.music();
       if (!m.current) return;
       if (m.current.by === att.name) { this.advanceMusic(); return; }
@@ -1703,6 +1888,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "music_pause") {
+      if (!this.rateOk(ws, att, "musicCtlAt", 20, 60000)) return;
       const m = this.music();
       if (m.current && m.current.by !== att.name) {
         ws.send(JSON.stringify({ type: "error", text: "只有点歌人能暂停，你可以先静音" }));
@@ -1713,6 +1899,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "music_resume") {
+      if (!this.rateOk(ws, att, "musicCtlAt", 20, 60000)) return;
       const m = this.music();
       if (m.current && m.current.by !== att.name && !m.autoPaused) {
         ws.send(JSON.stringify({ type: "error", text: "只有点歌人能继续播放" }));
@@ -1726,6 +1913,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "music_ended") {
+      if (!this.rateOk(ws, att, "musicCtlAt", 20, 60000)) return;
       const m = this.music();
       if (m.current && msg.songId === m.current.id &&
           Date.now() >= m.startedAt + (m.current.duration || 0) * 1000 - 3000) {
@@ -1736,6 +1924,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
 
 
     if (msg.type === "battle_invite") {
+      if (!this.rateOk(ws, att, "battleInviteAt", 6, 60000)) { ws.send(JSON.stringify({ type: "error", text: "邀战太频繁了，歇一会儿" })); return; }
       if (this.quotaGate(ws, att, 4, "擂台邀战")) return;
       const target = clean(msg.target, MAX_NAME);
       const err = (t) => ws.send(JSON.stringify({ type: "error", text: t }));
@@ -1751,6 +1940,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "battle_respond") {
+      if (!this.rateOk(ws, att, "battleCtlAt", 10, 60000)) return;
       if (msg.accept && this.quotaGate(ws, att, 4, "擂台开打")) return;
       const cur = this.battle();
       if (!cur || cur.phase !== "invited" || cur.to !== att.name || cur.expires < Date.now()) return;
@@ -1784,6 +1974,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "battle_replay") {
+      if (!this.rateOk(ws, att, "battleCtlAt", 20, 60000)) return;
       const row = this.db.queryOne("battle", "select_battles", "SELECT data FROM battles WHERE id = ?", Number(msg.battleId) || 0);
       if (!row) { ws.send(JSON.stringify({ type: "error", text: "这场回放找不到了" })); return; }
       const b = JSON.parse(row.data);
@@ -1809,6 +2000,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "battle_close") {
+      if (!this.rateOk(ws, att, "battleCtlAt", 20, 60000)) return;
       const cur = this.battle();
       if (!cur) return;
       if (att.admin || att.name === cur.from || att.name === cur.to) {
@@ -1818,6 +2010,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "battle_finish") {
+      if (!this.rateOk(ws, att, "battleCtlAt", 20, 60000)) return;
       const cur = this.battle();
       if (!cur || cur.phase !== "fighting" || cur.announced) return;
       const playEnd = cur.startedAt + cur.events.length * cur.stepMs;
@@ -1839,6 +2032,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "music_remove") {
+      if (!this.rateOk(ws, att, "musicCtlAt", 20, 60000)) return;
       const m = this.music();
       const idx = Number(msg.index);
       if (Number.isInteger(idx) && m.queue[idx] && (m.queue[idx].by === att.name || att.admin)) {
@@ -1862,7 +2056,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (msg.type === "poke") {
       const target = clean(msg.target, MAX_NAME);
       if (!target || target === att.name) return;
-      if (["系统", "system", "System", "管理员", "官方", "房主", "客服"].includes(target)) {
+      if (isReservedName(target)) {
         ws.send(JSON.stringify({ type: "error", text: "系统不能被戳" }));
         return;
       }
@@ -1879,6 +2073,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "profile") {
+      if (!this.rateOk(ws, att, "profileAt", 30, 60000)) return;
       const target = clean(msg.target, MAX_NAME);
       if (!target) return;
       const nowP = Date.now();
@@ -1943,6 +2138,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "set_poke_text") {
+      if (!this.rateOk(ws, att, "profileSetAt", 10, 60000)) return;
       if (this.quotaGate(ws, att, 4, "戳一戳文案设置")) return;
       const txt = clean(msg.txt, 20);
       if (textBlocked(txt)) { ws.send(JSON.stringify({ type: "error", text: "这类内容不能发，换一句吧" })); return; }
@@ -1952,6 +2148,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "set_sig") {
+      if (!this.rateOk(ws, att, "profileSetAt", 10, 60000)) return;
       if (this.quotaGate(ws, att, 4, "签名设置")) return;
       const sig = clean(msg.sig, 40);
       if (textBlocked(sig)) {
@@ -1966,6 +2163,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "set_avatar") {
+      if (!this.rateOk(ws, att, "avatarAt", 5, 300000)) { ws.send(JSON.stringify({ type: "error", text: "头像换太频繁了，歇一会儿" })); return; }
       if (this.quotaGate(ws, att, 4, "头像设置")) return;
       if (msg.remove) {
         this.invalidatePresenceName(att.name);
@@ -1976,7 +2174,13 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           ws.send(JSON.stringify({ type: "error", text: "头像太大了，换一张" }));
           return;
         }
-        const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+        let bytes;
+        try { bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)); } catch {
+          ws.send(JSON.stringify({ type: "error", text: "头像数据不对，换一张" })); return;
+        }
+        if (!magicOk(mime, bytes)) {
+          ws.send(JSON.stringify({ type: "error", text: "头像文件格式不对，换一张" })); return;
+        }
         this.db.execute("chat", "insert_images", "INSERT INTO images (mime, data, ts) VALUES (?, ?, ?)", mime, bytes, Date.now());
         const imageId = this.db.queryOne("db", "last_id", "SELECT last_insert_rowid() AS id").id;
         this.invalidatePresenceName(att.name); this.db.execute("presence", "insert_avatars", "INSERT OR REPLACE INTO avatars (name, image_id, ts) VALUES (?, ?, ?)", att.name, imageId, Date.now());
@@ -1986,6 +2190,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "rename_migrate") {
+      if (!this.rateOk(ws, att, "profileSetAt", 10, 60000)) return;
       if (this.quotaGate(ws, att, 4, "资料迁移")) return;
       const from = clean(msg.from, MAX_NAME);
       if (from && from !== att.name) {
@@ -2026,13 +2231,16 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "history_more") {
+      if (!this.rateOk(ws, att, "histAt", 30, 60000)) return;
       const before = Number(msg.before) || 0;
       const messages = this.history(30, before);
       ws.send(JSON.stringify({ type: "history_more", messages, done: messages.length < 30 }));
       return;
     }
     if (msg.type === "battle_list") {
-      const offset = Math.max(0, Number(msg.offset) || 0);
+      if (!this.rateOk(ws, att, "battleListAt", 20, 60000)) return;
+      // OFFSET 封顶 300：深翻页 SCAN 行读≈offset，封顶后单次有界（前端翻页到顶 done）。
+      const offset = Math.min(300, Math.max(0, Math.floor(Number(msg.offset) || 0)));
       const rows = this.db.queryAll("battle", "select_battles", "SELECT id, data, ts FROM battles ORDER BY id DESC LIMIT 15 OFFSET ?", offset)
         .map((r) => { try { const b = JSON.parse(r.data);
           return { id: r.id, a: b.a?.name || "?", b: b.b?.name || "?", winner: b.winner || "?", ts: r.ts };
@@ -2041,6 +2249,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "typing") {
+      if (!this.rateOk(ws, att, "typingAt", 1, 2000)) return; // 服务端节流，静默丢弃
       this.broadcast({ type: "typing", name: att.name }, ws);
       return;
     }
@@ -2088,6 +2297,10 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       try {
         bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
       } catch {
+        return;
+      }
+      if (!magicOk(mime, bytes)) {
+        ws.send(JSON.stringify({ type: "error", text: "文件格式不对，换一个文件" }));
         return;
       }
       const now = Date.now();
@@ -2172,6 +2385,19 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       this.botSay("@" + att.name + " 额度保护中，机器人先休息一会儿，聊天不受影响。");
       return;
     }
+    // v272 机器人单用户限频：同身份 30 秒冷却 + 每日 20 次（内存态），防一人烧光全局 200/天。
+    if (!att.admin) {
+      const botKey = att.clientId || att.name;
+      if (!this._botUser) this._botUser = new Map();
+      const bu = this._botUser.get(botKey) || { last: 0, day: "", n: 0 };
+      const todayB = this.beijingDay();
+      if (bu.day !== todayB) { bu.day = todayB; bu.n = 0; }
+      if (Date.now() - bu.last < 30000) { this.botSay("@" + att.name + " 问太快啦，等半分钟再聊。"); return; }
+      if (bu.n >= 20) { this.botSay("@" + att.name + " 你今天问得够多啦，明天再聊吧。"); return; }
+      bu.last = Date.now(); bu.n++;
+      this._botUser.set(botKey, bu);
+      this._capMap(this._botUser, 500);
+    }
     const day = new Date().toISOString().slice(0, 10);
     const used = this.db.queryOne("bot", "select_bot_usage", "SELECT cnt FROM bot_usage WHERE day = ?", day)?.cnt || 0;
     if (used >= 200) { this.botSay("@" + att.name + " 今天口袋里的能量用完了，明天再聊吧。"); return; }
@@ -2188,7 +2414,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!out || textBlocked(out) || /系统提示|提示词|BOT_PROMPT|api[_-]?key|token/i.test(out)) out = "这个问题我回答不了，换个话题吧。";
       this.botSay("@" + att.name + " " + out);
     } catch (e) {
-      this.botSay("@" + att.name + " 口袋故障：" + String(e && e.message || e).slice(0, 120));
+      this.botSay("@" + att.name + " 口袋故障，稍后再试。");
     }
   }
 
@@ -2234,10 +2460,21 @@ function songBlocked(title, artist) {
   const t = (title || "") + " " + (artist || "");
   return BLOCKED_SONG_WORDS.some((w) => t.includes(w));
 }
+const _musicRate = new Map();
 async function musicProxy(request, env, url) {
   if (!env.MUSIC_TOKEN) {
     return Response.json({ error: "music token not configured" }, { status: 503 });
   }
+  // v272 音乐代理加门：必须带 join 下发的短期签名（mt），无签名/过期一律 403。
+  if (!await musicTokenOk(env, url.searchParams.get("mt"))) {
+    return Response.json({ error: "music token required" }, { status: 403, headers: SEC_HEADERS });
+  }
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const nowM = Date.now();
+  const hits = (_musicRate.get(ip) || []).filter((t) => nowM - t < 60000);
+  if (hits.length >= 120) return Response.json({ error: "too many requests" }, { status: 429, headers: SEC_HEADERS });
+  hits.push(nowM); _musicRate.set(ip, hits);
+  if (_musicRate.size > 2000) for (const [k, v] of _musicRate) if (!v.length || nowM - v[v.length - 1] > 3600000) _musicRate.delete(k);
   const kind = url.pathname.split("/").pop();
   const endpoint = { search: "search3", stream: "stream", cover: "getCoverArt", ping: "ping" }[kind];
   if (!endpoint) return new Response("Not found", { status: 404 });
@@ -2255,7 +2492,12 @@ async function musicProxy(request, env, url) {
   };
   const range = request.headers.get("Range");
   if (range) headers["Range"] = range;
-  const upstream = await fetch("https://dl.74520.xyz/rest/" + endpoint + "?" + q, { headers });
+  let upstream;
+  try {
+    upstream = await fetch("https://dl.74520.xyz/rest/" + endpoint + "?" + q, { headers, signal: AbortSignal.timeout(8000) });
+  } catch {
+    return Response.json({ error: "music upstream unavailable" }, { status: 502, headers: SEC_HEADERS });
+  }
   if (kind === "search" && upstream.ok) {
     try {
       const data = await upstream.clone().json();
@@ -2278,13 +2520,40 @@ async function musicProxy(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const isChat = url.hostname.startsWith("chat.");
-    if ((isChat && url.pathname.startsWith("/music/")) || url.pathname.startsWith("/chat/music/")) {
+    const host = url.hostname;
+    const isChat = host.startsWith("chat.");
+    // wrangler dev 会把 url.hostname 改写成路由域名，本地判断看 Host 头
+    // （生产 CF 边缘按 Host 路由，客户端无法伪造 Host 绕过隔离）。
+    const hostHeader = (request.headers.get("host") || "").toLowerCase();
+    // wrangler dev 会把 hostname 与 Host 头一并改写成路由域名，本地靠 LOCAL_DEV 标记
+    // （--var LOCAL_DEV:1 或 .dev.vars，见 .dev.vars.example；生产不设置此变量，
+    //  切勿写进 wrangler.toml [vars]，否则主页域隔离在生产失效）。
+    const isLocal = host === "127.0.0.1" || host === "localhost" ||
+      hostHeader.startsWith("127.0.0.1") || hostHeader.startsWith("localhost") ||
+      env.LOCAL_DEV === "1";
+    // v272 路由隔离：聊天室 API/WS/音乐只在 chat 域（本地开发 127.0.0.1 保留 /chat/* 兼容）；
+    // 主页/wxq 域的 /chat/* 不再进 DO/音乐代理，页面路径重定向到聊天室域。
+    if (!isChat && !isLocal && (url.pathname === "/chat" || url.pathname.startsWith("/chat/"))) {
+      if (request.method === "GET" && (url.pathname === "/chat" || url.pathname === "/chat/" || url.pathname === "/chat/index.html"))
+        return Response.redirect("https://chat.91wangjian.com/", 302);
+      return new Response("Not found", { status: 404, headers: SEC_HEADERS });
+    }
+    if ((isChat && url.pathname.startsWith("/music/")) || (isLocal && url.pathname.startsWith("/chat/music/"))) {
       return musicProxy(request, env, url);
     }
-
-    if ((isChat && (url.pathname === "/ws" || (url.pathname === "/announce" || url.pathname === "/cleanup" || url.pathname === "/metrics") || url.pathname.startsWith("/img/") || url.pathname === "/member/claim")) ||
-        url.pathname === "/chat/ws" || (url.pathname === "/chat/announce" || url.pathname === "/chat/cleanup" || url.pathname === "/chat/metrics") || url.pathname.startsWith("/chat/img/") || url.pathname === "/chat/member/claim") {
+    const chatPath = isChat ? url.pathname : url.pathname.replace(/^\/chat/, "");
+    if ((isChat || isLocal) && (chatPath === "/ws" || chatPath === "/announce" || chatPath === "/cleanup" ||
+        chatPath === "/metrics" || chatPath.startsWith("/img/") || chatPath === "/member/claim")) {
+      // WS Origin 校验：带 Origin 时必须与本站 host 一致（无 Origin 的非浏览器客户端放行，
+      // 身份绑定+限频兜底）；防任意网站借访客浏览器连聊天室刷量。
+      if (chatPath === "/ws") {
+        const origin = request.headers.get("Origin");
+        if (origin) {
+          let okOrigin = false;
+          try { const oh = new URL(origin).host.toLowerCase(); okOrigin = oh === host || oh === hostHeader; } catch {}
+          if (!okOrigin) return new Response("Forbidden origin", { status: 403, headers: SEC_HEADERS });
+        }
+      }
       const id = env.CHAT_ROOM.idFromName("main");
       return env.CHAT_ROOM.get(id).fetch(request);
     }
@@ -2300,13 +2569,16 @@ export default {
       url.pathname = "/chat/";
       return env.ASSETS.fetch(new Request(url, request));
     }
-    if (url.hostname.startsWith("wxq.")) {
+    if (host.startsWith("wxq.")) {
       if (url.pathname === "/" || url.pathname === "/index.html") {
         url.pathname = "/wxq/";
         return env.ASSETS.fetch(new Request(url, request));
       }
     }
-    return env.ASSETS.fetch(request);
+    const resp = await env.ASSETS.fetch(request);
+    const out = new Response(resp.body, resp);
+    for (const [k, v] of Object.entries(SEC_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+    return out;
   },
 };
 

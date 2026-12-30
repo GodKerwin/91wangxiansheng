@@ -16,11 +16,18 @@
 
 ---
 
+## v272 — 2026-12-30（安全止血批）
+- commit: 未推送（本地分支 `fix/security-batch`，PR 待所有者确认合并；VERSION `2026-12-30.272`，SW cache v108，schema 20270104→20270105）
+- 做了什么: ①身份绑定：服务端签发随机 identityKey（只存 SHA-256 哈希，新表 identity_keys），存量 clientId 首次 join TOFU 绑定并下发、前端存 localStorage，之后无/错 key 冒领被拒；新 clientId 改 crypto 随机；管理员 identity_reset 可重置绑定。无需新增 secret。②未 join 门禁（只接受 join/admin_login）+保留名补哆啦A梦与 NFKC/零宽归一化。③限频改身份+IP 双桶（DO 内存态）并补 join/history/typing(2s)/poll_vote/music/battle/榜单/profile/checkin/钓鱼/资料设置等零限频 handler，SQL 之前拦截。④上传魔数校验（图/视频/语音/头像）、/img 加 nosniff+CSP sandbox。⑤音乐代理需 join 下发 2 小时签名（ADMIN_TOKEN 派生，轮换口令旧签名失效、重连刷新），同 IP 120/分钟。⑥会员 token 不再全房广播。⑦battle_list OFFSET 封顶 300。⑧WS Origin 校验、消息 8M 硬顶、聊天 API/音乐只在 chat 域（主页域 /chat/ 重定向、API 404，本地 LOCAL_DEV=1 保留 /chat/* 兼容）、静态响应加安全头。⑨机器人单用户 30 秒冷却+20 次/天。⑩去掉钻石会员入场播报（所有入场类系统播报已查，仅此一处；公告栏/史诗播报不受影响）。⑪在线列表挂机垂钓 🎣 标识（att.fishingUntil 内存态 90 秒过期，搭 presence 广播、状态变化才广播、前端到期自摘）。⑬外出收获弹窗（方案A汇总卡+本段最佳紫色高光区）：回前台补钓结算弹窗（橙色标题头、三格大数字、史诗以上/稀有逐鱼明细、普通优良合并、宝物明细、青色渐变「收下收获」），服务端 fish_catchup_result 补下发 summary（离开时长/稀有度分布/宝物）与 best 重量词条，结算顺手统计不新增 SQL；离开≤90 秒无补钓不弹。⑫会员面板展示：已开通只展示更高档位+当前权益卡（等级/到期/剩余天数/权益），钻石只展示权益不展示购买（只改展示，叠加规则与二维码生成时机未动）。新增 qa/security-test.mjs 固化安全回归，qa 客户端适配 identityKey 且改唯一 clientId 可复跑；补回缺失的 qa/sqlite-adapter.mjs（node:sqlite，v268 降级阶梯断言恢复可跑），v267/v268 版本断言改格式校验不再恒红；新增 .gitignore（.wrangler/.dev.vars）与 .dev.vars.example——本地 wrangler dev 需 LOCAL_DEV=1（--var 或 .dev.vars）才有 /chat/* 兼容路径，生产绝不能设置（wrangler 会把 Host 改写成路由域名，无此标记本地会误触主页域隔离）。
+- 测试实测: 本地 wrangler dev --local 双实例（8799 带 LOCAL_DEV:1 新鲜 persist + 8800 不带 LOCAL_DEV 模拟生产主页域），测试 secret 经 --var 注入未入库。qa/security-test.mjs 30/30 PASS（未 join 冒名拒、保留名/零宽改名、首绑下发 key、无/错 key 冒领拒、带对 key 重连、typing 5 发收 1、HTML 伪装 PNG 拒/真 PNG 过、/img nosniff+CSP、音乐无/假签名 403 真签名放行至上游 502（本地假 MUSIC_TOKEN 上游不可达、已改捕获为 502 不再抛 500）、会员广播无 token、battle_list offset 封顶 300、WS 伪造 Origin 拒、无入场播报、挂机 presence 🎣、机器人 30 秒冷却、主页 200、主页域 /chat/music 与 /chat/ws 404、/chat/ 302、模拟离开 2 小时补钓 240 竿汇总分布合计=竿数/best 带重量词条/短离开不补钓）。现有 qa 全绿：broadcast 7/7、fish 7/7、poll 7/7、member 11/11（连跑两遍均过）、v267 16/16、v268 单元 18/18 + 集成全过、fish-expansion-sim 10 万竿×4 场景 3σ 内、theme-check OK、fish-content sync --check in sync、node --check src/index.js 与前端内联 JS 过。实测中发现并修复 join 限频身份桶共用 anon 误伤（改用自报 clientId、20/分钟）。
+- 未验证: TOFU 首绑竞态——存量用户在 v272 上线后首次 join 前，若攻击者已知其 clientId 可抢先绑定（clientId 不在广播中公开，风险窗口为上线到本人首次进入之间）；丢 key（清浏览器数据）需管理员 identity_reset 或换新身份，资产不自动迁移。图片保留策略只给方案未实施（随消息 prune/撤回同步删图需计行写，下一批）。桌面/手机截图待预览确认（🎣/会员面板为视觉改动，合并前所有者浏览器实看）。
+- 回滚: 旧代码可读新数据（identity_keys 表旧代码忽略）；回滚后身份绑定失效、冒领面恢复，不建议。回滚前确认 settlePending=0。
+
 ## v271 — 2026-12-30（管理员口令改走 Worker secret）
-- commit: 未推送（本地分支 `fix/admin-secret`，等所有者在 Cloudflare 控制台设置 secret 后再推；VERSION `2026-12-30.271`，SW cache v107）
+- commit: `756b65c1`（PR #1 合并，VERSION `2026-12-30.271`，SW cache v107；所有者已在 CF 设置 secret ADMIN_TOKEN 并验证新口令可登，旧口令已失效）
 - 做了什么: 删除源码中硬编码的管理员口令哈希（公开仓已暴露，旧口令随本版失效、必须轮换）；四处校验（/announce、/cleanup、/metrics、WS admin_login）统一改读 Worker secret `ADMIN_TOKEN`（新管理员口令明文存 secret，代码/仓库不留口令或哈希），输入与 secret 分别 SHA-256 后恒定时间比较；secret 未设置一律拒绝（fail closed，/metrics 的 QA_METRICS 本地豁免保留）；admin_login 同一连接失败 5 次断开（计数存 attachment），三个 HTTP 端点同 IP 失败 5 次锁 10 分钟（DO 内存态、重启清零、不落库不耗额度）。版本四处同步 bump v271 / SW v107。
 - 测试实测: 本地 wrangler dev --local 新鲜 persist，--var 注入测试 secret（未写入任何被跟踪文件）：/announce 正确 200、错误 403；/cleanup 错误 403；/metrics 正确 200、错误 403；WS admin_login 正确 admin_ok、错误 5 次后连接以 1008 断开；HTTP 错误累计 5 次后正确口令也返回 429（锁定生效）；不注入 secret 重启后 /announce、/metrics、WS admin_login 全部拒绝（fail closed）。现有 qa：broadcast/fish/poll/member 全过，theme-check OK，fish-content sync --check in sync，node --check src/index.js 过。
-- 未验证: 生产 secret 尚未设置（所有者操作），未推送未部署；生产 admin_login/公告端点待 secret 设置并推送后验证；桌面 1280/手机 390 截图未做（本版无 UI 改动，仅版本号引用）。
+- 生产验证: 线上 sw.js?v=271/SW v107、主页 200、错误 token 被拒；所有者新口令登录成功（2026-12-30）。未验证: 桌面 1280/手机 390 截图未做（本版无 UI 改动，仅版本号引用）；发版后 CF 用量复读待补。
 - 回滚: 回滚 v270 代码会恢复旧口令校验（已暴露口令重新生效，不建议）；如需回滚应先轮换 secret 并评估。无 schema 变更、无数据兼容问题。推送前置：所有者先在 Cloudflare 控制台给 Worker 设置 secret `ADMIN_TOKEN` 为新口令，否则本版上线后管理员功能全部拒绝（fail closed）。
 
 ## v270 — 2026-12-30（鱼图修复真正入生产 + 美术版本化）

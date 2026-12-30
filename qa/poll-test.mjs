@@ -2,12 +2,13 @@
 const URL_ = process.env.CHAT_WS || "ws://127.0.0.1:8799/chat/ws";
 let pass = 0, fail = 0;
 const ok = (name, cond) => { cond ? pass++ : fail++; console.log((cond ? "PASS" : "FAIL") + " " + name); };
+const identityKeys = globalThis.__identityKeys ||= new Map(); // v272 身份绑定 key 跨连接复用
 function client(name, clientId) {
   const ws = new WebSocket(URL_);
   const waiters = [], inbox = [];
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    inbox.push(m);
+    inbox.push(m); if (m.type === "identity_key") identityKeys.set(clientId, m.key);
     for (let i = waiters.length - 1; i >= 0; i--) {
       if (waiters[i].pred(m)) { waiters[i].res(m); waiters.splice(i, 1); }
     }
@@ -20,12 +21,14 @@ function client(name, clientId) {
   });
   return new Promise((res) => {
     ws.onopen = () => {
-      ws.send(JSON.stringify({ type: "join", name, clientId }));
+      ws.send(JSON.stringify({ type: "join", name, clientId, identityKey: identityKeys.get(clientId) || "" }));
       res({ ws, wait, send: (o) => ws.send(JSON.stringify(o)) });
     };
   });
 }
-const a = await client("投票测试甲", "qa-poll-a");
+const RUN = Date.now().toString(36);
+const A = "投票测试甲" + RUN;
+const a = await client(A, "qa-poll-a-" + RUN);
 const you = await a.wait((m) => m.type === "you");
 ok("join 未签到", you.checkedToday === false && you.points === 0);
 
@@ -37,9 +40,9 @@ a.send({ type: "checkin" });
 await new Promise((r) => setTimeout(r, 200));
 a.send({ type: "points_board" });
 const board = await a.wait((m) => m.type === "points_board");
-ok("积分榜含本人", board.rows.some((r) => r.name === "投票测试甲") && board.me.checkedToday === true);
+ok("积分榜含本人", board.rows.some((r) => r.name === A) && board.me.checkedToday === true);
 
-const b = await client("投票测试乙", "qa-poll-b");
+const b = await client("投票测试乙" + RUN, "qa-poll-b-" + RUN);
 await b.wait((m) => m.type === "you");
 a.send({ type: "poll_create", question: "今晚听什么？", options: ["流行", "摇滚", "民谣"], hours: 6 });
 const pollMsg = await b.wait((m) => m.type === "msg" && m.kind === "poll");
@@ -56,7 +59,7 @@ a.send({ type: "poll_vote", pollId, choice: 2 });
 const upd2 = await b.wait((m) => m.type === "poll_update" && m.total === 2);
 ok("改票不重复计", upd2.counts[1] === 0 && upd2.counts[2] === 2);
 
-a.send({ type: "profile", target: "投票测试甲" });
+a.send({ type: "profile", target: A });
 const prof = await a.wait((m) => m.type === "profile");
 ok("资料卡积分", prof.points >= 10 && prof.streak === 1);
 

@@ -322,6 +322,11 @@
   .member-badge.lv2 { background: linear-gradient(135deg, #e8eef6, #93a9c9); color: #2c425f; box-shadow: 0 2px 8px rgba(120,150,190,.45); }
   .member-badge.lv3 { background: linear-gradient(135deg, #7dd7f0, #8b7cf6 55%, #d67cf6); color: #fff; box-shadow: 0 2px 10px rgba(139,124,246,.55); }
   #member-modal .m-tiers { display: flex; gap: 10px; margin: 18px 0 2px; }
+  #m-current { margin: 16px 0 2px; padding: 14px 16px; border-radius: 16px; border: 1px solid rgba(232,147,12,.45);
+    background: linear-gradient(150deg, rgba(246,196,83,.20), rgba(214,124,246,.10)); }
+  #m-current .c-title { font-weight: 900; font-size: 16px; }
+  #m-current .c-meta { color: var(--muted); font-size: 13px; margin-top: 4px; line-height: 1.6; }
+  #m-current .c-up { margin-top: 8px; font-size: 13px; font-weight: 700; }
   #member-modal .m-tier .t-orig { font-size: 12px; color: var(--muted); text-decoration: line-through; margin-left: 5px; font-weight: 600; }
   #member-modal .m-tier .t-check {
     position: absolute; top: 8px; left: 8px; width: 19px; height: 19px; border-radius: 50%; display: none;
@@ -1790,6 +1795,37 @@
   .swal2-toast .swal2-icon .swal2-icon-content { font-size:15px !important; }
   .swal2-container { z-index:10000 !important; }
 
+  /* v272 外出收获汇总卡（方案A）：米黄卡面+金边，与钓鱼面板一致 */
+  .catchup-popup { background:linear-gradient(180deg,#fff8e6,#fdf0d0) !important; border:2px solid #d9b45c !important;
+    width:min(92vw,400px) !important; padding:0 0 20px !important; overflow:hidden; }
+  .catchup-popup .swal2-html-container { margin:0 !important; padding:0 !important; overflow:visible; }
+  .catchup-head { background:linear-gradient(135deg,#f59e0b,#ea7c1e); color:#fff; padding:18px 20px 14px; text-align:center; }
+  .catchup-head .cu-title { font-size:21px; font-weight:900; letter-spacing:2px; }
+  .catchup-head .cu-sub { font-size:13px; opacity:.92; margin-top:4px; }
+  .catchup-stats { display:flex; gap:8px; padding:16px 16px 4px; }
+  .catchup-stat { flex:1; min-width:0; background:rgba(255,255,255,.65); border:1px solid #ecd9a4; border-radius:14px; padding:10px 4px; text-align:center; }
+  .catchup-stat .cu-num { font-size:24px; font-weight:900; color:#b45309; line-height:1.15; }
+  .catchup-stat .cu-lab { font-size:12px; color:#8a6d2f; margin-top:2px; }
+  .catchup-best { margin:12px 16px 2px; background:linear-gradient(135deg,#7c3aed,#a855f7); color:#fff;
+    border-radius:14px; padding:12px 16px; text-align:center; box-shadow:0 6px 18px rgba(124,58,237,.35); }
+  .catchup-best .cu-best-lab { font-size:12px; letter-spacing:3px; opacity:.85; }
+  .catchup-best .cu-best-fish { font-size:20px; font-weight:900; margin-top:2px; overflow-wrap:anywhere; }
+  .catchup-best .cu-best-sub { font-size:12.5px; opacity:.92; margin-top:2px; }
+  .catchup-rows { padding:10px 20px 2px; text-align:left; font-size:14px; color:#5c4512; max-height:38vh; overflow-y:auto; }
+  .catchup-row { display:flex; justify-content:space-between; gap:10px; padding:6px 2px; border-bottom:1px dashed rgba(190,150,60,.35); }
+  .catchup-row:last-child { border-bottom:none; }
+  .catchup-row .cu-n { flex:none; font-weight:800; color:#b45309; }
+  .catchup-popup .swal2-actions { margin-top:16px !important; }
+  .catchup-popup .swal2-confirm { background:linear-gradient(135deg,#14b8a6,#0d9488) !important;
+    box-shadow:0 6px 16px rgba(13,148,136,.4) !important; cursor:pointer; transition:filter .15s, transform .1s; }
+  .catchup-popup .swal2-confirm:hover { filter:brightness(1.1); }
+  .catchup-popup .swal2-confirm:active { transform:scale(.96); }
+  html[data-theme="night"] .catchup-popup, html[data-theme="cyber"] .catchup-popup {
+    background:linear-gradient(180deg,#2a2113,#1f190d) !important; border-color:#8a6d2f !important; }
+  html[data-theme="night"] .catchup-stat, html[data-theme="cyber"] .catchup-stat { background:rgba(255,255,255,.06); border-color:#5c4a1e; }
+  html[data-theme="night"] .catchup-rows, html[data-theme="cyber"] .catchup-rows { color:#e8d9ae; }
+  html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchup-stat .cu-lab { color:#c9ae6a; }
+
   .fish-auto-row { display:flex; white-space:nowrap; flex-wrap:nowrap; align-items:center; gap:10px; margin-top:12px; font-weight:700; font-size:15px; line-height:22px; height:22px; } .fish-auto-row > span { display:inline-flex; align-items:center; height:22px; line-height:22px; }
   .switch { flex:0 0 40px; width:40px !important; height:22px !important; align-self:center; margin:0 !important; min-height:22px !important; border-radius:999px; border:2px solid #d9c491; background:#e8e2d2; position:relative; cursor:pointer; transition:background .25s; padding:0; }
   .switch .switch-knob { position:absolute; top:1px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); transition:left .25s; }
@@ -2213,12 +2249,12 @@
     <div class="m-head">
       <div class="m-crown"><svg viewBox="0 0 48 48"><defs><linearGradient id="crownV2Head" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#f6c453"/><stop offset=".8" stop-color="#e8930c"/><stop offset="1" stop-color="#c46a06"/></linearGradient><linearGradient id="crownV2Headb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8930c"/><stop offset=".5" stop-color="#ffd97a"/><stop offset="1" stop-color="#d67cf6"/></linearGradient></defs><path fill="url(#crownV2Head)" d="M7 34.5 4.8 15.2c-.1-1.2 1.2-2 2.2-1.3l8.6 6.1c.7.5 1.7.3 2.2-.4l5-8.6c.5-.9 1.9-.9 2.4 0l5 8.6c.5.7 1.5.9 2.2.4l8.6-6.1c1-.7 2.3.1 2.2 1.3L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z"/><path fill="#fff" opacity=".28" d="M24 10.6 18 21.6l6 3.4 6-3.4-6-11Z"/><path fill="#b97a08" opacity=".35" d="M7 34.5 4.8 15.2l9 6.4L24 25l10.2-3.4 9-6.4L41 34.5c-.1.8-.8 1.5-1.7 1.5H8.7c-.9 0-1.6-.7-1.7-1.5Z" transform="translate(0 1.6)"/><circle cx="5.4" cy="11.6" r="3" fill="#f6c453"/><circle cx="5.4" cy="11.6" r="1.2" fill="#ffe9a8"/><circle cx="24" cy="7.4" r="3.4" fill="#ffd97a"/><circle cx="24" cy="7.4" r="1.4" fill="#fff3cf"/><circle cx="42.6" cy="11.6" r="3" fill="#d67cf6"/><circle cx="42.6" cy="11.6" r="1.2" fill="#f0d4ff"/><path fill="#8b7cf6" d="M24 23.4l2.7 3.6-2.7 3.6-2.7-3.6L24 23.4Z"/><path fill="#fff" opacity=".8" d="M24 23.4l2.7 3.6H21.3L24 23.4Z"/><circle cx="13.5" cy="29" r="1.9" fill="#2aa8c9"/><circle cx="34.5" cy="29" r="1.9" fill="#e85d75"/><rect x="7" y="38.6" width="34" height="4.6" rx="2.3" fill="url(#crownV2Headb)"/><circle cx="15" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="24" cy="40.9" r="1.3" fill="#fff" opacity=".9"/><circle cx="33" cy="40.9" r="1.3" fill="#fff" opacity=".9"/></svg></div>
       <div>
-        <h3>开通会员</h3>
+        <h3 id="m-title">开通会员</h3>
         <div class="m-sub">专属等级徽章 · 全房间可见</div>
       </div>
       <button type="button" class="m-close-x" id="m-close-x" title="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
-    <div class="m-section"><div class="m-tiers">
+    <div class="m-section"><div id="m-current" hidden></div><div class="m-tiers" id="m-tiers">
       <button type="button" class="m-tier" data-tier="1">
         <span class="t-check">✓</span>
         <div class="t-name"><svg class="tier-ic" viewBox="0 0 24 24"><path d="M8.5 2h7l-1.8 5.2H10.3L8.5 2Z" fill="#d67cf6"/><circle cx="12" cy="14.5" r="6.5" fill="#f0a51f"/><circle cx="12" cy="14.5" r="4.6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.2"/><path d="m12 11.6.9 1.8 2 .3-1.45 1.4.35 2L12 16.2l-1.8.9.35-2L9.1 13.7l2-.3.9-1.8Z" fill="#fff"/></svg>黄金会员</div><div class="t-price"><small>¥</small>128<span class="t-orig">¥198</span></div><div class="t-days">30 天</div>
@@ -2236,7 +2272,7 @@
         <span class="member-badge lv3"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m2 8 4.5 4L12 5l5.5 7L22 8l-1.8 10H3.8L2 8Z"/></svg>钻石</span><div class="t-per">约 ¥1.8/天</div>
       </button>
     </div></div>
-    <div class="m-section"><div class="m-body">
+    <div class="m-section" id="m-body-section"><div class="m-body">
       <div class="m-left">
         <div class="m-benefits" id="m-benefits"></div>
         <div class="m-tabs">
@@ -2254,7 +2290,7 @@
         <div class="m-hint" id="m-status">二维码生成中…</div>
       </div>
     </div></div>
-    <div class="m-summary">
+    <div class="m-summary" id="m-summary">
       <div>
         <div class="s-plan" id="m-sum-plan">铂金会员 · 90 天</div>
         <div class="s-sub" id="m-sum-sub">微信支付</div>
@@ -2537,9 +2573,13 @@
   }
   nameInput.value = localStorage.getItem("chat-name");
   if (!localStorage.getItem("chat-client-id")) {
-    localStorage.setItem("chat-client-id", Math.random().toString(36).slice(2) + Date.now().toString(36));
+    localStorage.setItem("chat-client-id",
+      (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, ""));
   }
   const CLIENT_ID = localStorage.getItem("chat-client-id");
+  // v272 身份绑定 key：服务端首次 join 下发，存本地，join 时回带校验（防冒领资产）。
+  let identityKey = localStorage.getItem("chat-identity-key") || "";
+  let musicToken = "";
   let ws = null, retry = 0, replyTo = null, unread = 0, typingTimer = null, lastTypingSent = 0, onlineNames = [];
   let lastMsgId = 0, stableTimer = null; // v268 reconnect catch-up cursor
   const rowsById = new Map();
@@ -3001,6 +3041,7 @@
   // ---- 一起听歌 ----
   const audio = $("audio");
   const musicBase = location.hostname.startsWith("chat.") ? "/music/" : "/chat/music/";
+  const musicUrl = (path) => musicBase + path + (path.includes("?") ? "&" : "?") + "mt=" + encodeURIComponent(musicToken);
   let musicState = { current: null, queue: [], startedAt: 0, pausedAt: 0, playing: false };
   let joinedMusic = false, loadedSongId = null;
   const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
@@ -3024,7 +3065,7 @@
     $("p-artist").textContent = cur
       ? cur.artist + (cur.by ? " · " + cur.by + " 点的" : "")
       : "点一首歌，大家同步听";
-    $("p-cover").src = cur && cur.coverArt ? musicBase + "cover?id=" + encodeURIComponent(cur.coverArt) : "/favicon.svg";
+    $("p-cover").src = cur && cur.coverArt ? musicUrl("cover?id=" + encodeURIComponent(cur.coverArt)) : "/favicon.svg";
     $("p-toggle").innerHTML = musicState.playing ? ICON_PAUSE : ICON_PLAY;
     $("queue-n").textContent = musicState.queue.length;
     const q = $("music-queue");
@@ -3055,7 +3096,7 @@
     if (!cur) { audio.pause(); loadedSongId = null; return; }
     if (loadedSongId !== cur.id) {
       loadedSongId = cur.id;
-      audio.src = musicBase + "stream?id=" + encodeURIComponent(cur.id);
+      audio.src = musicUrl("stream?id=" + encodeURIComponent(cur.id));
       audio.addEventListener("loadedmetadata", function seekOnce() {
         audio.removeEventListener("loadedmetadata", seekOnce);
         try { audio.currentTime = musicOffset(); } catch {}
@@ -3106,7 +3147,7 @@
     box.classList.add("open");
     box.innerHTML = '<div class="song-row"><div class="s-info"><div class="s-artist">搜索中…</div></div></div>';
     try {
-      const resp = await fetch(musicBase + "search?q=" + encodeURIComponent(q));
+      const resp = await fetch(musicUrl("search?q=" + encodeURIComponent(q)));
       if (resp.status === 503) {
         box.innerHTML = '<div class="song-row"><div class="s-info"><div class="s-artist">音乐服务还没配置好，等房主设置</div></div></div>';
         return;
@@ -3123,7 +3164,7 @@
         row.className = "song-row";
         const img = document.createElement("img");
         img.alt = "";
-        img.src = song.coverArt ? musicBase + "cover?id=" + encodeURIComponent(song.coverArt) : "/favicon.svg";
+        img.src = song.coverArt ? musicUrl("cover?id=" + encodeURIComponent(song.coverArt)) : "/favicon.svg";
         img.onerror = () => { img.src = "/favicon.svg"; };
         const info = document.createElement("div");
         info.className = "s-info";
@@ -3145,7 +3186,7 @@
     }
   }
   $("music-search").onclick = searchMusic;
-  fetch(musicBase + "ping").then(async (r) => {
+  fetch(musicUrl("ping")).then(async (r) => {
     const data = await r.json().catch(() => null);
     if (!r.ok || data?.["subsonic-response"]?.status !== "ok") throw new Error("down");
   }).catch(() => {
@@ -3722,7 +3763,7 @@
     ["开通全房播报", "系统消息通知全房间", 1],
     ["渐变名字与气泡光晕", "铂金银蓝、钻石紫蓝，头像描边", 2],
     ["语音消息 120 秒", "普通与黄金为 60 秒", 2],
-    ["钻石专属进场播报", "进入聊天室时全房通知", 3],
+    ["钻石专属徽章与光晕", "最高等级标识，全房间可见", 3],
   ];
   function renderMemberBenefits() {
     $("m-benefits").innerHTML = MEMBER_BENEFITS.map(([title, sub, need]) => {
@@ -3733,6 +3774,45 @@
           : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14"/></svg>') +
         '</div><div><b>' + title + '</b><span>' + sub + '</span></div></div>';
     }).join("");
+  }
+  // v272 会员中心展示：已开通只展示更高档位 + 当前权益卡；钻石只展示权益不展示购买。
+  // 只改展示：叠加规则与二维码生成时机未拍板，不在此变更（钻石无可购档位故不生成二维码）。
+  function currentMemberLevel() { return selfMemberUntil > Date.now() ? selfMemberLevel : 0; }
+  function renderMemberPanel() {
+    const cur = currentMemberLevel();
+    const card = $("m-current");
+    if (cur > 0) {
+      const remainDays = Math.max(1, Math.ceil((selfMemberUntil - Date.now()) / 86400000));
+      card.hidden = false;
+      card.innerHTML = "";
+      const t = document.createElement("div"); t.className = "c-title";
+      t.textContent = "当前方案：" + (MEMBER_NAMES[cur] || "") + "会员";
+      const meta = document.createElement("div"); meta.className = "c-meta";
+      meta.textContent = "有效期至 " + new Date(selfMemberUntil).toLocaleDateString("zh-CN") +
+        "（剩余 " + remainDays + " 天）· 权益：" +
+        MEMBER_BENEFITS.filter(([, , need]) => cur >= need).map(([title]) => title).join("、");
+      card.append(t, meta);
+      if (cur < 3) {
+        const up = document.createElement("div"); up.className = "c-up";
+        up.textContent = "升级到更高档位：";
+        card.append(up);
+      }
+    } else card.hidden = true;
+    document.querySelectorAll(".m-tier").forEach((b) => {
+      b.style.display = Number(b.dataset.tier) > cur ? "" : "none";
+    });
+    const canBuy = cur < 3;
+    $("m-tiers").style.display = canBuy ? "" : "none";
+    $("m-summary").style.display = canBuy ? "" : "none";
+    document.querySelectorAll("#m-body-section .m-tabs, #m-body-section .m-qr-card")
+      .forEach((el) => el.style.display = canBuy ? "" : "none");
+    $("m-title").textContent = cur > 0 ? "会员中心" : "开通会员";
+    if (canBuy && memberTier <= cur) memberTier = cur + 1;
+    if (!canBuy) memberTier = 3;
+    document.querySelectorAll(".m-tier").forEach((b) =>
+      b.classList.toggle("sel", Number(b.dataset.tier) === memberTier));
+    renderMemberBenefits();
+    return canBuy;
   }
   function syncMemberSummary() {
     renderMemberBenefits();
@@ -3777,6 +3857,7 @@
     }
   }
   function requestMemberOrder() {
+    if (!renderMemberPanel()) return; // 钻石无可购档位，不生成二维码
     syncMemberSummary();
     $("m-qr-wrap").classList.add("loading");
     $("m-status").textContent = "二维码生成中…";
@@ -3787,7 +3868,7 @@
     $("member-success").style.display = "none";
     $("member-mask").classList.add("open");
     $("member-modal").classList.add("open");
-    document.querySelectorAll(".m-tier").forEach((b) => b.classList.toggle("sel", Number(b.dataset.tier) === memberTier));
+    renderMemberPanel();
     setMemberChannel(memberChannel);
   }
   function closeMember() {
@@ -3846,7 +3927,7 @@
   function onMemberGranted(m) {
     clearInterval(memberCountdown);
     if (m.name === myName()) { selfMemberUntil = m.until || selfMemberUntil; selfMemberLevel = m.level || selfMemberLevel; }
-    const mine = (pendingMemberToken && m.token === pendingMemberToken) || m.name === myName();
+    const mine = m.name === myName(); // v272 会员 token 不再广播，只按昵称判本人
     if (mine && $("member-modal").classList.contains("open")) {
       $("member-main").style.display = "none";
       $("member-success").style.display = "block";
@@ -4168,7 +4249,7 @@
       if (!force && _sendDedupe[obj.type] && now - _sendDedupe[obj.type] < 15000) return;
       _sendDedupe[obj.type] = now;
     }
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ name: myName(), clientId: CLIENT_ID, ...obj }));
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ name: myName(), clientId: CLIENT_ID, identityKey, ...obj }));
   }
   function connect() {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -4255,7 +4336,44 @@
         onFishWait(m);
       } else if (m.type === "fish_catchup_result") {
         syncPoints(m.points);
-        toast("后台垂钓收获：" + m.casts + " 条鱼，+" + m.pts + " 积分" + (m.best ? "，最佳【" + RARITY_LABELS[m.best.rarity] + "】" + m.best.fish : ""));
+        // v272 外出收获汇总卡（方案A+本段最佳高光）；无 summary 时回退旧 toast
+        if (m.summary && window.Swal) {
+          const esc = (x) => String(x).replace(/[<>&"]/g, (c) => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
+          const s = m.summary;
+          const mins = Math.round((s.awayMs || 0) / 60000);
+          const away = mins >= 60 ? Math.floor(mins / 60) + " 小时 " + (mins % 60) + " 分" : mins + " 分钟";
+          const row = (label, n) => '<div class="catchup-row"><span>' + label + '</span><span class="cu-n">×' + n + "</span></div>";
+          let rows = "";
+          for (const e of s.epic || [])
+            rows += row('<span class="rarity-' + e.rarity + '">【' + esc(RARITY_LABELS[e.rarity] || "") + "】" + esc(e.fish) + "</span>", e.n);
+          for (const e of s.rare || [])
+            rows += row('<span class="rarity-2">【稀有】' + esc(e.fish) + "</span>", e.n);
+          if (s.common) rows += row("普通 / 优良", s.common);
+          for (const t of s.treasures || []) rows += row("宝物 · " + esc(t.item), t.n);
+          let bestHtml = "";
+          if (m.best) {
+            const trait = m.best.trait || "";
+            const pure = trait && m.best.fish.startsWith(trait) ? m.best.fish.slice(trait.length) : m.best.fish;
+            bestHtml = '<div class="catchup-best"><div class="cu-best-lab">本段最佳</div>'
+              + '<div class="cu-best-fish">【' + esc(RARITY_LABELS[m.best.rarity] || "") + "】" + esc(pure) + "</div>"
+              + '<div class="cu-best-sub">' + (m.best.weight != null ? m.best.weight + " 斤" : "")
+              + (trait ? " · " + esc(trait) : "") + "</div></div>";
+          }
+          Swal.fire({
+            customClass: { popup: "catchup-popup" },
+            html: '<div class="catchup-head"><div class="cu-title">外出收获</div>'
+              + '<div class="cu-sub">你离开的 ' + away + "，鱼竿没闲着</div></div>"
+              + '<div class="catchup-stats">'
+              + '<div class="catchup-stat"><div class="cu-num">' + m.casts + '</div><div class="cu-lab">共钓竿数</div></div>'
+              + '<div class="catchup-stat"><div class="cu-num">+' + m.pts + '</div><div class="cu-lab">积分</div></div>'
+              + '<div class="catchup-stat"><div class="cu-num">' + (s.treasureCount || 0) + '</div><div class="cu-lab">宝物</div></div>'
+              + "</div>" + bestHtml
+              + (rows ? '<div class="catchup-rows">' + rows + "</div>" : ""),
+            confirmButtonText: "收下收获",
+          });
+        } else {
+          toast("后台垂钓收获：" + m.casts + " 条鱼，+" + m.pts + " 积分" + (m.best ? "，最佳【" + RARITY_LABELS[m.best.rarity] + "】" + m.best.fish : ""));
+        }
         if ($("fish-modal").classList.contains("open")) send({type:"fish_board"}, true); // hotfix v264: .hidden never set, guard was always true
       } else if (m.type === "fish_result") {
         onFishResult(m);
@@ -4305,7 +4423,10 @@
         showAnnouncement(m.announcement);
       } else if (m.type === "quota_state") {
         showQuota(m.quota);
+      } else if (m.type === "identity_key") {
+        if (m.key) { identityKey = m.key; localStorage.setItem("chat-identity-key", m.key); }
       } else if (m.type === "you") {
+        if (m.musicToken) musicToken = m.musicToken;
         selfMemberUntil = m.memberUntil || 0;
         $("rail-checkin").classList.toggle("todo", !m.checkedToday);
         selfMemberLevel = m.member || 0;
@@ -4372,6 +4493,14 @@
         }
         cosmeticsMap = m.cosmetics || {};
         onlineNames = m.names;
+        window.__fishingUntil = m.fishing || {};
+        clearTimeout(window.__fishingTimer);
+        const nextExpiry = Math.min(...Object.values(window.__fishingUntil).filter((t) => t > Date.now()), Infinity);
+        if (nextExpiry !== Infinity) window.__fishingTimer = setTimeout(() => {
+          document.querySelectorAll(".o-fishing").forEach((el) => {
+            if ((window.__fishingUntil[el.dataset.name] || 0) <= Date.now()) el.remove();
+          });
+        }, nextExpiry - Date.now() + 500);
         onlineMembers = Array.isArray(m.members)
           ? new Map(m.members.map((n) => [n, 1]))
           : new Map(Object.entries(m.members || {}));
@@ -4398,6 +4527,11 @@
           nameText.textContent = n;
           if (!lv || lv < 2) applyNameStyle(nameText, n);
           nm.append(nameText);
+          if ((window.__fishingUntil || {})[n] > Date.now()) {
+            const fs = document.createElement("span");
+            fs.className = "o-fishing"; fs.dataset.name = n; fs.title = "钓鱼中"; fs.textContent = "🎣";
+            nm.append(fs);
+          }
           if (lv) nm.insertAdjacentHTML("beforeend", memberBadge(lv));
           if (m.sigs && m.sigs[n]) {
             const sg = document.createElement("span");
@@ -4637,7 +4771,7 @@
   let SPOTS = [], SPOT_UP = [], SPOT_UNLOCK = [], BAITS = [], BAIT_PRICES = [];
   let SEASON_NAMES = [], SEASON_UP = [], ROD_COST = [], ROD_NAMES = [], ROD_MAX = 0; // ROD_MAX 由 fish-content.json 驱动
   let ROD_TRAITS = [], ROD_TRAIT_COSTS = [0, 200, 400], TREASURE_ALL = [], QUEST_TIERS = [], ACHIEVEMENTS = [];
-  const fishContentReady = fetch("/chat/fish-content.json?v=269").then((r) => r.json()).then((cfg) => {
+  const fishContentReady = fetch("/chat/fish-content.json?v=272").then((r) => r.json()).then((cfg) => {
     FISH_CONTENT = cfg;
     RARITY_LABELS = cfg.rarities.map((r) => r.label);
     RARITY_COLORS = cfg.rarities.map((r) => r.color);
@@ -5138,12 +5272,12 @@
     // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
     const loadExpansionArt = () => {
       const scx = document.createElement("script");
-      scx.src = "/chat/art-expansion.js?v=271";
+      scx.src = "/chat/art-expansion.js?v=272";
       scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
       document.head.append(scx);
     };
     const sc = document.createElement("script");
-    sc.src = "/chat/art-data.js?v=271";
+    sc.src = "/chat/art-data.js?v=272";
     sc.onerror = loadExpansionArt;
     sc.onload = () => {
       loadExpansionArt();
@@ -5184,7 +5318,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=271").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=272").then((r) => r.update()).catch(() => {});
 </script>
 
 
