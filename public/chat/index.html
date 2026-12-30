@@ -3105,6 +3105,7 @@
       <li>图片和视频（限 5MB）可粘贴、拖拽或点按钮发送，发送前预览确认；点麦克风可发语音消息（最长 60 秒，铂金/钻石会员 120 秒）</li>
       <li>@哆啦A梦 可和机器人聊天；违规试探会被警告、禁言、移出</li>
       <li>刷屏会被警告，警告 3 次会被移出并禁入 10 分钟</li>
+      <li>进房、签到、点歌这类提醒只当次显示、不进历史记录，刷新后聊天记录更干净</li>
     </ul>
     <h4>一起听歌</h4>
     <ul>
@@ -3122,7 +3123,9 @@
     <h4>钓鱼与商城</h4>
     <ul>
       <li>玩法面板进钓鱼塘：30 秒一竿，浮漂动时点提竿，越快稀有度越高；普通到传说五档，卖鱼得积分，稀有以上全房播报</li>
-      <li>30 种鱼图鉴收集，另有异色/发光/棱彩词条图鉴；成就徽章、每日任务、鱼王时段（每小时 10 分钟加成）</li>
+      <li>30 种鱼图鉴收集，另有异色/发光/棱彩词条图鉴；成就徽章、每日任务、鱼王时段（9:00–19:00 每小时随机 10 分钟加成）</li>
+      <li>四季鱼汛：当季 4 种鱼概率×2；钓到漂流瓶开宝物，10 种宝物收藏在图鉴里；顶部「最近上鱼」轮播点开看全房渔获</li>
+      <li>每日天气与夜钓/晨昏窗口影响鱼口，装备区会显示今日天气和完美连击</li>
       <li>成长：8 档鱼竿、5 种鱼饵、5 个钓点（每个钓点有 UP 鱼群概率×3），竿型改装幸运/连击/磁吸可叠加（首个免费，后续 200/400 分）</li>
       <li>挂机垂钓开关：自动抛竿提竿，切后台回来自动结算后台收获；六个钓鱼排行榜（总条数/传说/词条/最重/本周/价值）</li>
       <li>积分商城兑换昵称颜色和头像框，全房间可见，可随时卸下</li>
@@ -3145,15 +3148,20 @@
     <ul>
       <li>点在线用户或头像看资料卡（签名、擂台胜负、发言数、点过的歌）</li>
       <li>双击头像或资料卡按钮「戳一戳」；资料里可自定义戳一戳文案</li>
+      <li>资料卡里可送礼物（小心心/玫瑰/热气球/跑车/火箭/嘉年华），全房间有特效和播报</li>
       <li>顶部公告栏是房主通知，可点 ✕ 关闭当条</li>
       <li>遇到 bug 或想要新功能，点顶部「反馈」告诉房主</li>
     </ul>`;
   const HELP_LOG = `
+    <h4>2026-12-30 · 钓鱼场景与提醒优化</h4>
+    <ul><li>钓竿场景重构图：竿柄出画、鱼线连竿尖到浮漂，8 档鱼竿外观逐档区分</li>
+    <li>进房/签到/点歌等提醒只当次显示、不再进历史记录</li></ul>
     <h4>2026-12-29 · 钓鱼大更新</h4>
     <ul><li>钓点 UP 鱼群：每个钓点 4 条鱼概率×3，缺哪条去对应钓点钓</li>
     <li>词条图鉴（异色/发光/棱彩）与闪卡特效；六个钓鱼排行榜</li>
     <li>挂机垂钓开关，切后台回来自动结算；钓点专属背景图</li>
-    <li>竿型改装可叠加；每日任务、成就、鱼王时段、幸运事件</li></ul>
+    <li>竿型改装可叠加；每日任务、成就、鱼王时段、幸运事件</li>
+    <li>四季鱼汛（当季鱼概率×2）、漂流瓶宝物收藏、最近上鱼轮播</li></ul>
     <h4>2026-12-29 · 钓鱼与积分商城</h4>
     <ul><li>钓鱼塘上线：五档稀有度、图鉴、卖鱼得积分；积分可兑换昵称颜色与头像框</li></ul>
     <h4>2026-12-29 · 投票与签到</h4>
@@ -3643,7 +3651,7 @@
     $("battle-history-mask").classList.remove("open");
   };
   let bhOffset = 0;
-  $("bh-more").onclick = () => send({ type: "battle_list", offset: bhOffset });
+  $("bh-more").onclick = () => send({ type: "battle_list", offset: bhOffset }, true);
   function renderBattleHistory(rows, offset, done) {
     const list = $("bh-list");
     if (!offset) list.innerHTML = "";
@@ -3894,9 +3902,10 @@
   const _sendDedupe = {};
   function send(obj, force) {
     // 额度规避：榜单类请求 15 秒内去重，避免反复开关面板刷请求/行读
-    if (!force && ["fish_board", "points_board", "battle_list"].includes(obj.type)) {
+    if (["fish_board", "points_board", "battle_list"].includes(obj.type)) {
       const now = Date.now();
-      if (_sendDedupe[obj.type] && now - _sendDedupe[obj.type] < 15000) return;
+      // 纯查看去重防刷；用户主动操作后的刷新走 force 立即拉最新
+      if (!force && _sendDedupe[obj.type] && now - _sendDedupe[obj.type] < 15000) return;
       _sendDedupe[obj.type] = now;
     }
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ name: myName(), clientId: CLIENT_ID, ...obj }));
@@ -4011,7 +4020,7 @@
         toast(m.already ? "今天已经签到过了，连续 " + m.streak + " 天，共 " + m.points + " 积分"
           : "签到成功 +" + m.reward + " 积分，连续 " + m.streak + " 天，共 " + m.points + " 积分");
         syncPoints(m.points); renderGear();
-        if ($("board-modal").classList.contains("open")) send({ type: "points_board" });
+        if ($("board-modal").classList.contains("open")) send({ type: "points_board" }, true);
       } else if (m.type === "points_board") {
         renderBoard(m);
       } else if (m.type === "member_order") {
@@ -4415,7 +4424,7 @@
       setTimeout(() => card.classList.remove("show"), 3400);
       myFishTotal = m.total; if (m.quest) fishQuest = m.quest; if (fishGear && m.combo != null) fishGear.combo = m.combo; syncPoints(m.points); renderGear();
 
-      send({ type: "fish_board" });
+      send({ type: "fish_board" }, true);
     }
     clearInterval(fishTimer);
     fishTimer = setInterval(syncFishBtn, 500);
@@ -4862,7 +4871,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=262").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=263").then((r) => r.update()).catch(() => {});
 </script>
 
 

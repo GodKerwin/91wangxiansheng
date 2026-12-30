@@ -1,4 +1,4 @@
-const VERSION = "2026-12-30.262";
+const VERSION = "2026-12-30.263";
 import FISH_CONTENT from "../content/fish-content.json";
 // Derived views over the single content source (content/fish-content.json)
 const FISH_TIERS = FISH_CONTENT.rarities.map((r) => ({ rarity: r.id, label: r.label, pts: r.pts,
