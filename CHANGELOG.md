@@ -17,10 +17,10 @@
 ---
 
 ## v270 — 2026-12-30（鱼图修复真正入生产 + 美术版本化）
-- commit: 未推送（本地包 ~/workspace/91wangxiansheng-chat-v270）
+- commit: `5f4f8950`（7 文件，VERSION `2026-12-30.270`，SW cache v106）
 - 做了什么: 根因修复——v268/v269 声称的半月斗鱼残片修复只在本地 art-data.js，推送文件清单未包含该文件，生产仍是旧图（半月斗鱼 alpha bbox x8–232、左侧残片段 x8–55 与鱼体 x78–231 分离）；且 index.html 引用 art-data.js 无版本号、_headers max-age=3600、CF-Cache HIT，用户/CDN 可钉旧图 1 小时。本版推送修复版 art-data.js（半月斗鱼 bbox x43–197、全 30 鱼居中无残片），art-data/art-expansion/sw 引用统一 ?v=270，SW cache bump v106，art-data 改 immutable 长缓存（URL 带版本才可长缓存）；night/cyber 音乐搜索框占位字对比度补齐（深底修复已在生产 index，本版截图复核）。
-- 测试实测: 生产 vs 本地 art-data md5 对比 + 解码 alpha bbox/列段审计（见上）；全 50 鱼联系表逐张亲眼核居中无残片（v270-fish-contact-50.png，50/50 单段、中心 x≈120）；本地桌面+手机截图核半月斗鱼卡与深色输入框/音乐搜索框（推送前补记）。
-- 未验证: 生产验证待推送后回填。
+- 测试实测: 生产 vs 本地 art-data md5 对比 + 解码 alpha bbox/列段审计（见上）；全 50 鱼联系表逐张亲眼核居中无残片（v270-fish-contact-50.png，50/50 单段、中心 x≈120）；本地 wrangler 桌面 1280+手机 390：图鉴 50 鱼美术加载、半月斗鱼卡居中无残片截图亲核、零 JS 错误、无横向溢出；night 主题 #form 背景 rgb(22,35,58)=#16233a、#music-q rgb(16,27,44)=#101b2c 实测；protocol/theme OK。
+- 生产验证: art-data.js?v=270 md5 与本地修复版一致（9476c905…）、半月斗鱼 bbox x43–197 单段、Cache-Control immutable、index 引用 art-data/art-expansion/sw 均为 ?v=270、SW chat-cache-v106。未验证: 用户真机刷新后图鉴卡（旧 SW/缓存用户需刷新一次拿 ?v=270 新 URL）；无头浏览器直连生产失败（代理隧道），生产图卡以生产文件解码渲染核对。
 - 回滚: 纯静态美术+版本号，回滚 v269 无数据兼容问题（旧图残片回归）。
 
 ## v269 — 2026-12-30（钓鱼扩展包）
