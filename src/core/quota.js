@@ -33,7 +33,7 @@ export const READ_LIMIT = 5000000;
 export const WRITE_LIMIT = 100000;
 export const FLUSH_READ_ROWS = 5000;
 export const FLUSH_WRITE_ROWS = 200;
-export const FLUSH_INTERVAL_MS = 60000;
+export const FLUSH_INTERVAL_MS = 300000; // v280 60s->5min quota flush 止血
 export const DEFAULT_FLAGS = { degradeEnabled: true, boardSharedCache: true };
 const KNOWN_FLAGS = Object.keys(DEFAULT_FLAGS);
 
@@ -173,12 +173,13 @@ export class QuotaGovernor {
       const newBaseRead = this.baseRead + pR;
       const newBaseWrite = this.baseWrite + pW;
       this._upsertDaily(this.day, newBaseRead, newBaseWrite, now);
-      this.baseRead = newBaseRead;
-      this.baseWrite = newBaseWrite;
-      // Rows observed during the flush itself (its own upsert) stay
-      // pending for the next batch instead of being double counted.
-      this.pendingRead -= pR;
-      this.pendingWrite -= pW;
+      // v280 自身写不计 pending：flush 期间观察到的行（自身 upsert）直接
+      // 并入 base，pending 清零，不再自我续命每分钟必写。单线程下 flush
+      // 期间的 observe 只来自自身 SQL，总量口径不变。
+      this.baseRead = newBaseRead + Math.max(0, this.pendingRead - pR);
+      this.baseWrite = newBaseWrite + Math.max(0, this.pendingWrite - pW);
+      this.pendingRead = 0;
+      this.pendingWrite = 0;
       this.lastFlushAt = now;
       return true;
     } catch (e) {

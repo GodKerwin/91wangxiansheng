@@ -1,5 +1,5 @@
 // v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
-const VERSION = "2026-12-30.279";
+const VERSION = "2026-12-30.280";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
@@ -171,7 +171,7 @@ export class ChatRoom {
     // schema gate: wake reads 1 meta row, skips ~90 DDL. New table/col MUST bump version.
     try {
       const v = this.db.queryOne("schema", "version_check", "SELECT value FROM schema_meta WHERE key = 'version'");
-      if (v && Number(v.value) >= 20270107) return;
+      if (v && Number(v.value) >= 20270108) return;
     } catch (e) {}
     this.db.execute("schema", "create", 
       "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL)"
@@ -232,17 +232,13 @@ export class ChatRoom {
     if (!mcols.includes("level")) this.db.execute("schema", "alter", "ALTER TABLE members ADD COLUMN level INTEGER NOT NULL DEFAULT 1");
     const ocols = this.db.queryAll("schema", "pragma", "PRAGMA table_info(member_orders)").map((r) => r.name);
     if (!ocols.includes("tier")) this.db.execute("schema", "alter", "ALTER TABLE member_orders ADD COLUMN tier INTEGER NOT NULL DEFAULT 1");
-    this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_fish_client_ts ON fish_catches(client_id, ts)");
     // v267 settlement events: detail + event same txn, flush/recovery marks settled same txn.
     this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS fish_settle_events (event_id TEXT PRIMARY KEY, client_id TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, settled INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, settled_at INTEGER)");
-    this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_settle_pending ON fish_settle_events(settled, created)");
-    this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_settle_client ON fish_settle_events(client_id, settled, created)");
     try { this.db.execute("schema", "alter", "ALTER TABLE fish_catches ADD COLUMN event_id TEXT"); } catch (e) {}
     this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
     // 第二段优化：增量聚合表（六榜/图鉴/战绩重开，读走索引 LIMIT 10，不再全表聚合）
     this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS fish_board_agg (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, total INTEGER NOT NULL DEFAULT 0, legend INTEGER NOT NULL DEFAULT 0, trait INTEGER NOT NULL DEFAULT 0, heavy REAL NOT NULL DEFAULT 0, heavy_fish TEXT, week_count INTEGER NOT NULL DEFAULT 0, week_start INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0)");
-    for (const ix of ["idx_agg_total ON fish_board_agg(total DESC)","idx_agg_legend ON fish_board_agg(legend DESC)","idx_agg_trait ON fish_board_agg(trait DESC)","idx_agg_heavy ON fish_board_agg(heavy DESC)","idx_agg_week ON fish_board_agg(week_start, week_count DESC)","idx_agg_score ON fish_board_agg(score DESC)"])
-      this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS " + ix);
+    // v280: agg 六索引已删（见下方瘦身块），六榜扫表+共享快照内存排序。
     this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS fish_collection (client_id TEXT NOT NULL, fish TEXT NOT NULL, rarity INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (client_id, fish, rarity))");
     this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS profile_stats (name TEXT PRIMARY KEY, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0)");
     // v267 batched backfill with persisted progress; production agg_v1 only
@@ -260,7 +256,6 @@ export class ChatRoom {
     // v268 quota ladder persistence: daily totals + admin config/flags.
     // PKs serve the point lookups; updated_at indexes serve prune/audit.
     this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS quota_daily (day TEXT PRIMARY KEY, rows_read INTEGER NOT NULL DEFAULT 0, rows_written INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)");
-    this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_quota_daily_updated ON quota_daily(updated_at)");
     this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS quota_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL DEFAULT 0)");
     this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_quota_config_updated ON quota_config(updated_at)");
     // v272 身份绑定表：client_id 主键点查，key 只存哈希。
@@ -276,7 +271,18 @@ export class ChatRoom {
     if (!ccols.includes("max_weight")) this.db.execute("schema", "alter", "ALTER TABLE fish_collection ADD COLUMN max_weight REAL");
     if (!ccols.includes("first_ts")) this.db.execute("schema", "alter", "ALTER TABLE fish_collection ADD COLUMN first_ts INTEGER");
     if (!ccols.includes("trait_mask")) this.db.execute("schema", "alter", "ALTER TABLE fish_collection ADD COLUMN trait_mask INTEGER NOT NULL DEFAULT 0");
-    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270107')");
+    // v280 降行写索引瘦身（schema 20270108）：删 idx_settle_pending（删除式结算
+    // 不再按 settled 查）、idx_fish_client_ts（只服务 v278 懒回填一次，改扫描）、
+    // agg 六索引（几十行小表，六榜扫表+60s 共享快照内存排序，upsert 7->1 写）、
+    // idx_quota_daily_updated（无查询）。idx_settle_client 去 settled 列重建。
+    // 存量已结算事件行一次性删除（删除式结算后表内只剩待结算，防误重付）。
+    for (const ix of ["idx_settle_pending","idx_fish_client_ts","idx_agg_total","idx_agg_legend",
+      "idx_agg_trait","idx_agg_heavy","idx_agg_week","idx_agg_score","idx_quota_daily_updated","idx_settle_client"])
+      this.db.execute("schema", "drop", "DROP INDEX IF EXISTS " + ix);
+    try { this.db.execute("fish", "settle_prune_settled",
+      "DELETE FROM fish_settle_events WHERE settled = 1"); } catch (e) {}
+    this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_settle_client ON fish_settle_events(client_id, created)");
+    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270108')");
   }
 
   memberRow(clientId) {
@@ -488,10 +494,7 @@ export class ChatRoom {
     this._lastPrune = now;
     // hotfix v264: range delete by PK threshold, no NOT IN full scans; images orphan cleanup paused
     const maxId = (this.db.queryOne("chat", "prune_max_id", "SELECT MAX(id) AS m FROM messages") || {}).m || 0;
-    try {
-      this.db.execute("fish", "settle_prune",
-        "DELETE FROM fish_settle_events WHERE settled = 1 AND created < ?", now - 7 * 86400000);
-    } catch (e) {}
+    // v280 删除式结算：已结算事件在 flush 事务内即删，无 7 天 prune。
     const cut = maxId - KEEP_MESSAGES;
     if (cut > 0) {
       this.db.execute("chat", "delete_reactions", "DELETE FROM reactions WHERE msg_id <= ?", cut);
@@ -500,8 +503,8 @@ export class ChatRoom {
   }
 
   // v267 batch layer: catch details + settle events persist immediately
-  // (same txn); points/agg/fisher state apply on flush (<=10min, disconnect,
-  // or before spending) from the persisted events, marking them settled in
+  // (same txn); points/agg/fisher state apply on flush (<=30min v280, disconnect,
+  // or before spending) from the persisted events, deleting them in
   // the same transaction. A recycle before flush loses nothing: ensureInit
   // recovery settles pending events exactly once on next wake.
   flushFishBatch(clientId) {
@@ -523,6 +526,11 @@ export class ChatRoom {
     for (const cid of r.clients) this.invalidatePersonal(cid);
     if (!hadBatch && !r.events) return r;
     return r;
+  }
+  // v280 只读面板内存合并：未 flush batch 的积分增量（显示用，不落库）。
+  batchPointsDelta(clientId) {
+    const b = clientId && this._fishBatch ? this._fishBatch.get(clientId) : null;
+    return b ? (b.pointsDelta || 0) : 0;
   }
   // Recent catches: bounded in-memory list (24 raw), cold-loaded once,
   // updated on every catch. Display collapse happens in fish_board.
@@ -567,7 +575,7 @@ export class ChatRoom {
     this.metrics.cacheHit("fish", "board_public", false);
     const wkNow = this.weekStartBeijing(now);
     // v275 计数一致：榜单合并未结算 batch 增量（此前 agg 只在 flush 后更新，
-    // 挂机中榜单总条数比「我共钓」少最多 10 分钟的量）。batch 在内存，零新增 SQL。
+    // 挂机中榜单总条数比「我共钓」少未 flush 的量）。batch 在内存，零新增 SQL。
     const batchDelta = new Map();
     if (this._fishBatch) for (const b of this._fishBatch.values()) {
       const d = batchDelta.get(b.name) || { total: 0, legend: 0, trait: 0, week_count: 0, score: 0, heavy: 0, heavy_fish: null };
@@ -580,13 +588,15 @@ export class ChatRoom {
       }
       batchDelta.set(b.name, d);
     }
-    const boardQ = (col, fmt, where = "", args = []) => {
-      const rows = this.db.queryAll("fish", "board_public",
-        "SELECT name, total, best, " + col + " AS v, heavy_fish FROM fish_board_agg " + where +
-        " ORDER BY " + col + " DESC LIMIT 30", ...args);
-      const byName = new Map(rows.map((r) => [r.name, r]));
+    // v280 agg 六索引瘦身：小表（几十行）一次扫表拉全部列，六榜在内存
+    // 排序（60s 共享快照摊销，行读约几十/次）；agg upsert 由 7 写降 1 写。
+    const aggRows = this.db.queryAll("fish", "board_public_scan",
+      "SELECT name, total, legend, trait, heavy, heavy_fish, week_count, week_start, score, best FROM fish_board_agg LIMIT 200");
+    const boardQ = (col, fmt) => {
+      const byName = new Map(aggRows.map((r) => [r.name,
+        { name: r.name, v: col === "week_count" ? (r.week_start === wkNow ? r.week_count : 0) : (r[col] || 0), heavy_fish: r.heavy_fish }]));
       for (const [name, d] of batchDelta) {
-        if (!byName.has(name)) byName.set(name, { name, total: 0, best: 0, v: 0, heavy_fish: null });
+        if (!byName.has(name)) byName.set(name, { name, v: 0, heavy_fish: null });
         const r = byName.get(name);
         if (col === "heavy") { if (d.heavy > r.v) { r.v = d.heavy; r.heavy_fish = d.heavy_fish; } }
         else r.v += d[col] || 0;
@@ -599,7 +609,7 @@ export class ChatRoom {
       legend: boardQ("legend", (r) => r.v + " 条传说+"), // 传说及以上（含神话）
       trait: boardQ("trait", (r) => r.v + " 条词条鱼"),
       heavy: boardQ("heavy", (r) => (r.heavy_fish || "") + " " + r.v + " 斤"),
-      week: boardQ("week_count", (r) => "本周 " + r.v + " 条", "WHERE week_start = ?", [wkNow]),
+      week: boardQ("week_count", (r) => "本周 " + r.v + " 条"),
       score: boardQ("score", (r) => "渔获价值 " + r.v + " 分"),
     };
     const top = boards.total.map((r) => ({ name: r.name, total: parseInt(r.v) || 0 }));
@@ -607,7 +617,7 @@ export class ChatRoom {
     return this._boardCache;
   }
   scheduleFishFlush() {
-    const due = Date.now() + 600000;
+    const due = Date.now() + 1800000; // v280 攒批 10->30 分钟（用户批准，AGENTS 已登记）
     if (!this._fishFlushDue || this._fishFlushDue > due) this._fishFlushDue = due;
     this.scheduleAlarm();
   }
@@ -1196,7 +1206,10 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (msg.type === "fish_gear") {
       if ((msg.action === "buy_rod" || msg.action === "buy_bait") &&
           this.quotaGate(ws, att, 4, "钓鱼装备购买")) return;
-      this.flushFishBatch(att.clientId); // flush before read/spend
+      // v280 只读不 flush：无 action 读取与 set_spot 走内存合并（total/points
+      // 含 batch 增量），不打穿攒批；buy_* 花积分前仍 flush-before-spend。
+      if (msg.action === "buy_rod" || msg.action === "buy_bait")
+        this.flushFishBatch(att.clientId);
       if (!att.clientId) return;
       this.db.execute("fish", "insert_fishers", "INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, 0, 0, 0) ON CONFLICT(client_id) DO NOTHING", att.clientId, att.name);
       const g = this.db.queryOne("fish", "select_fishers", "SELECT total, rod, bait, spot, bait_owned FROM fishers WHERE client_id = ?", att.clientId);
@@ -1223,13 +1236,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       } else if (msg.action === "set_spot") {
         const need = SPOT_UNLOCK[msg.spot];
         if (need === undefined) return;
-        const cntAgg = (this.db.queryOne("fish", "select_fish_board_agg", "SELECT total FROM fish_board_agg WHERE client_id = ?", att.clientId) || {}).total || 0;
         const cntBatch = this._fishBatch && this._fishBatch.get(att.clientId);
-        const cnt = cntAgg + (cntBatch && cntBatch.aggEntries ? [...cntBatch.aggEntries.values()].reduce((x, e) => x + e.n, 0) : 0);
+        const cnt = cntBatch ? cntBatch.total : (g.total || 0); // v280 fisher/batch 绝对值同源，不查 agg
         if (cnt < need) { ws.send(JSON.stringify({ type: "error", text: "累计钓满 " + need + " 条才能去这个钓点（当前 " + cnt + " 条）" })); return; }
         this.db.execute("fish", "update_fishers", "UPDATE fishers SET spot = ? WHERE client_id = ?", msg.spot, att.clientId);
       }
       const g2 = this.db.queryOne("fish", "select_fishers", "SELECT total, rod, bait, spot, rod_trait, bait_owned FROM fishers WHERE client_id = ?", att.clientId);
+      const batchG = att.clientId && this._fishBatch ? this._fishBatch.get(att.clientId) : null;
+      if (batchG) { g2.total = batchG.total; points += batchG.pointsDelta || 0; }
       this.invalidatePersonal(att.clientId);
       ws.send(JSON.stringify({ type: "fish_gear", gear: g2, points, weather: fishWeather() }));
       return;
@@ -1419,40 +1433,45 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         ae.firstTs = Math.min(ae.firstTs, since + (i + 1) * 30000); aggEntries.set(ak, ae);
         if (treasure) treasureItems.push(treasure);
       }
-      // Catchup settles immediately in chunks of 30 casts: each chunk is
-      // one transaction (details + treasures + settle event born settled +
-      // agg/points/fisher), keeping statement count bounded. A crash
-      // mid-catchup leaves earlier chunks settled and last_catchup unset
-      // until the final chunk, so the remainder can be re-claimed.
+      // v280 catchup settles immediately in chunks of 120 casts: each chunk
+      // is one transaction (details + treasures + agg/points/fisher applied
+      // directly, no settle event needed since nothing is deferred).
+      // Detail rows use multi-VALUES inserts (14 rows x 7 params <= 100)
+      // keeping statement count bounded. A crash mid-catchup leaves earlier
+      // chunks settled and last_catchup unset until the final chunk, so the
+      // remainder can be re-claimed.
       const qdayC = new Date(now + 8*3600e3).toISOString().slice(0,10);
       const points = ((this.pointsRow(att.clientId) || {}).points || 0) + totalPts;
-      for (let off = 0; off < catchRows.length; off += 30) {
-        const chunk = catchRows.slice(off, off + 30);
+      for (let off = 0; off < catchRows.length; off += 120) {
+        const chunk = catchRows.slice(off, off + 120);
         const aggMap = new Map();
         let chunkPts = 0, chunkBest = 0;
         for (const r of chunk) {
           chunkPts += r.pts;
           chunkBest = Math.max(chunkBest, r.rarity);
           const k = r.fish + "|" + r.rarity;
-          const e = aggMap.get(k) || { fish: r.fish, rarity: r.rarity, weight: 0, n: 0, ts: now };
-          e.n++; e.weight = Math.max(e.weight, r.weight); aggMap.set(k, e);
+          const e = aggMap.get(k) || { fish: r.fish, rarity: r.rarity, weight: 0, n: 0, ts: now, firstTs: r.ts };
+          e.n++; e.weight = Math.max(e.weight, r.weight); e.firstTs = Math.min(e.firstTs, r.ts); aggMap.set(k, e);
         }
         const eventId = crypto.randomUUID();
         const payload = { v: 1, kind: "catchup", clientId: att.clientId, name: att.name,
           pointsDelta: chunkPts, aggEntries: [...aggMap.values()],
           fisher: { mode: "catchup", casts: chunk.length, best: chunkBest,
-            quest_day: qdayC, now, final: off + 30 >= catchRows.length } };
+            quest_day: qdayC, now, final: off + 120 >= catchRows.length } };
         this.db.transaction("fish", "catchup_settle", () => {
-          for (const r of chunk) {
-            this.db.execute("fish", "catch_insert",
-              "INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts, event_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-              att.clientId, att.name, r.fish, r.rarity, r.weight, r.ts, eventId);
-            if (r.treasure)
-              this.db.execute("fish", "treasure_upsert",
-                "INSERT INTO treasures (client_id, item, n) VALUES (?, ?, 1) ON CONFLICT(client_id, item) DO UPDATE SET n = n + 1",
-                att.clientId, r.treasure);
+          for (let i = 0; i < chunk.length; i += 14) {
+            const part = chunk.slice(i, i + 14);
+            this.db.execute("fish", "catch_insert_multi",
+              "INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts, event_id) VALUES " +
+              part.map(() => "(?, ?, ?, ?, ?, ?, ?)").join(","),
+              ...part.flatMap((r) => [att.clientId, att.name, r.fish, r.rarity, r.weight, r.ts, eventId]));
           }
-          insertSettleEvent(this.db, eventId, payload, 1);
+          const treasureCount = new Map();
+          for (const r of chunk) if (r.treasure) treasureCount.set(r.treasure, (treasureCount.get(r.treasure) || 0) + 1);
+          for (const [item, n] of treasureCount)
+            this.db.execute("fish", "treasure_upsert",
+              "INSERT INTO treasures (client_id, item, n) VALUES (?, ?, ?) ON CONFLICT(client_id, item) DO UPDATE SET n = n + excluded.n",
+              att.clientId, item, n);
           applySettlePayloads(this.db, FISH_TIERS, att.clientId, att.name, [payload]);
         });
       }
@@ -1519,7 +1538,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           collectionRows = att.clientId ? this.db.queryAll("fish", "board_collection",
             "SELECT fish, rarity, n, max_weight, first_ts, trait_mask FROM fish_collection WHERE client_id = ?", att.clientId) : [];
           // v278 存量懒回填：详情列为空的行按 fish_catches 明细算 max/first，
-          // 走 idx_fish_client_ts 前缀、每用户只跑一次（回填后 first_ts 非空不再触发）。
+          // v280 删 idx_fish_client_ts 后改扫描（每用户只跑一次，回填后不再触发）。
           // 词条掩码不回填历史，从 v278 上线起累计（不造假）。
           if (att.clientId && collectionRows.some((r) => r.n > 0 && !r.first_ts)) {
             const hist = this.db.queryAll("fish", "collection_backfill",
@@ -1649,7 +1668,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "shop_state" || msg.type === "shop_buy" || msg.type === "shop_equip") {
-      this.flushFishBatch(att.clientId); // flush before read/spend points
+      // v280 只读不 flush：shop_state/equip 内存合并积分显示；buy 花积分前 flush。
+      if (msg.type === "shop_buy") this.flushFishBatch(att.clientId);
       if (msg.type === "shop_buy" && this.quotaGate(ws, att, 4, "积分商城购买")) return;
       const ITEMS = {
         color_rose: { kind: "color", value: "#e85d9e", price: 50 },
@@ -1670,7 +1690,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       }
       const owned = JSON.parse(row.owned || "[]");
       const prow = this.pointsRow(att.clientId);
-      let points = prow ? prow.points : 0;
+      let points = (prow ? prow.points : 0) + this.batchPointsDelta(att.clientId);
       if (msg.type === "shop_buy") {
         const item = ITEMS[msg.item];
         if (!item) return;

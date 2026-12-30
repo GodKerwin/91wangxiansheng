@@ -1,10 +1,13 @@
-// v267 fishing settlement events.
+// v267 fishing settlement events; v280 deletion-style settlement.
 //
 // Asset rule: a catch detail row and its settle event are written in the
 // SAME transaction before the success response. Points / board aggregate /
 // collection / fisher state are applied later (batch flush or restart
-// recovery) in a transaction that also marks the events settled, so each
-// event pays out exactly once even if the DO recycles in between.
+// recovery) in a transaction that also DELETEs the events, so each event
+// pays out exactly once even if the DO recycles in between: a crash inside
+// the applying transaction rolls back both the payout and the delete, and
+// a committed delete means the payout committed with it. No settled flag,
+// no 7-day prune (v280 row-write cut: event lifecycle 11 -> ~5 writes).
 //
 // Payload: { v:1, kind, clientId, name, pointsDelta,
 //   aggEntries:[{fish,rarity,weight,n,ts}],
@@ -130,15 +133,15 @@ export function applySettlePayloads(db, tiers, clientId, name, payloads) {
 }
 
 // Settle pending events (one client, or all when clientId is null).
-// Idempotent: settled flag is re-checked inside the applying transaction,
-// so running recovery twice pays once.
+// Idempotent: events are re-read and deleted inside the applying
+// transaction, so running recovery twice pays once (second run sees none).
 export function settlePending(db, tiers, clientId = null) {
   const head = clientId
     ? db.queryAll("fish", "settle_pending_client",
-        "SELECT event_id FROM fish_settle_events WHERE settled = 0 AND client_id = ? LIMIT 1",
+        "SELECT event_id FROM fish_settle_events WHERE client_id = ? LIMIT 1",
         clientId)
     : db.queryAll("fish", "settle_pending_all",
-        "SELECT DISTINCT client_id FROM fish_settle_events WHERE settled = 0 LIMIT 200");
+        "SELECT DISTINCT client_id FROM fish_settle_events LIMIT 200");
   const clientIds = clientId
     ? (head.length ? [clientId] : [])
     : head.map((r) => r.client_id);
@@ -147,20 +150,21 @@ export function settlePending(db, tiers, clientId = null) {
   for (const cid of clientIds) {
     let clientEvents = 0;
     // Chunked: <=80 events per transaction (IN placeholders and statement
-    // count stay bounded); each chunk marks settled atomically with applying.
+    // count stay bounded); each chunk deletes its events atomically with
+    // applying, so re-running recovery after a crash pays exactly once.
     for (;;) {
       const n = db.transaction("fish", "settle_flush", () => {
         const rows = db.queryAll("fish", "settle_load",
           "SELECT event_id, name, payload FROM fish_settle_events " +
-          "WHERE settled = 0 AND client_id = ? ORDER BY created, event_id LIMIT 80", cid);
+          "WHERE client_id = ? ORDER BY created, event_id LIMIT 80", cid);
         if (!rows.length) return 0;
         const payloads = rows.map((r) => JSON.parse(r.payload));
         const name = payloads[payloads.length - 1].name || rows[rows.length - 1].name;
         applySettlePayloads(db, tiers, cid, name, payloads);
         const ids = rows.map((r) => r.event_id);
-        db.execute("fish", "settle_mark",
-          "UPDATE fish_settle_events SET settled = 1, settled_at = ? WHERE settled = 0 AND event_id IN (" +
-          ids.map(() => "?").join(",") + ")", Date.now(), ...ids);
+        db.execute("fish", "settle_delete",
+          "DELETE FROM fish_settle_events WHERE event_id IN (" +
+          ids.map(() => "?").join(",") + ")", ...ids);
         return rows.length;
       });
       clientEvents += n;
@@ -173,6 +177,6 @@ export function settlePending(db, tiers, clientId = null) {
 
 export function pendingSettleCount(db) {
   const r = db.queryOne("fish", "settle_pending_count",
-    "SELECT COUNT(*) AS n FROM fish_settle_events WHERE settled = 0");
+    "SELECT COUNT(*) AS n FROM fish_settle_events");
   return r ? r.n : 0;
 }

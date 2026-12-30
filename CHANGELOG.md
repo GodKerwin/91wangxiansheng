@@ -16,8 +16,17 @@
 
 ---
 
+## v280 — 2026-12-30（降行写 1-6 + 图鉴详情弹窗）
+- commit: 未推送（本地分支 `perf/row-write-v280`，VERSION `2026-12-30.280`，SW cache v116，schema 20270107→20270108）
+- 背景: CF 今日行写 42.84k/100k（18:24），每竿全生命周期约 12.4 行写，用户批准 1-6 全推进（含攒批 10→30 分钟）。
+- 做了什么: ①删除式结算：flush 事务内 DELETE 事件替代标记+7天 prune，删 idx_settle_pending，idx_settle_client 去 settled 列重建，存量已结算行一次性删除防误重付。②删 idx_fish_client_ts（只服务 v278 懒回填一次，改扫描）。③agg 六索引瘦身：六榜一次扫表（LIMIT 200）+60s 共享快照内存排序，agg upsert 7→1 写。④只读面板不 flush：fish_gear 读取/set_spot、shop_state/shop_equip 内存合并 total/points，buy 花积分仍 flush-before-spend。⑤攒批 10→30 分钟（AGENTS 定规同步登记，资产安全靠已落库结算事件）。⑥补钓 chunk 30→120 + 多VALUES 明细插入（14行/语句）+ 不再写 born-settled 事件；quota flush 60s→5min、自身写并入 base 不计 pending 不自我续命、删 idx_quota_daily_updated。⑦图鉴详情改弹窗 modal（用户实报详情跑到面板下方/没看到入口）：居中卡牌+遮罩+✕关闭钮+Esc/点遮罩关闭+弹窗内上一条下一条，图鉴卡加「详情 ›」与顶部提示；编号/价值角标移出椭圆窗裁切区完整可见。
+- 测试实测: 本地 wrangler 新鲜 persist 同脚本前后对比：手动单竿全生命周期行写 26→16（立即 7→5、flush+重连 19→11，固定成本未摊销口径）；补钓 240 竿 1068→440 行写（4.45→1.83/竿）；面板 board+gear+shop 行读 363→9；计数四方 me/gear/图鉴/collection/榜单行/quest 全 =240 一致。新增 qa/row-write-v280-test 18/18（故障注入删除时抛错回滚不发奖、恢复只付一次、重复恢复不重付、quota pending 清零）。qa 全回归：fish-count-sync/fish/poll/member/security(28)/v267/v268/broadcast/fish-habitat/fish-ui/fish-dynamic/fish-panel-cache/profile-card-ui/recent-cache/fish-detail(18)/fish-expansion-sim/theme/sync --check/node --check 全绿。
+- 未验证: 真机弹窗观感（1280/390）与角标位置待所有者实看（沙盒无浏览器截图，结构数值核：卡宽 min(392px,94vw)、角标距卡框内 14px 完整在卡内、max-height 94dvh 内滚）；生产存量删索引一次性行写与已结算事件删除量取决于存量行数；CF 用量复读待发版后异步检查。
+- 回滚: 回 v279 后 schema 版本门不降级、已删索引不重建（旧代码查询仍可跑、走扫描）、删除式结算事件旧代码按 settled=0 查仍可结算待结算行；攒批回 10 分钟。无数据破坏。
+
 ## v279 — 2026-12-30（资料卡头像椭圆修复）
-- commit: 未推送（本地分支 `fix/avatar-v279`，VERSION `2026-12-30.279`，SW cache v115）
+- commit: `f4fa7e6`（PR #9 合并，VERSION `2026-12-30.279`，SW cache v115）
+- 生产验证: chat 200、sw.js?v=279、SW chat-cache-v115、主页 200、错误 token 403（2026-12-30 合并后核）。
 - 根因: v278 昵称防截断 `#profile-card .p-head > div { flex:1 }` 误伤同为 div 的头像，52px 正圆被拉成椭圆（用户截图实报）。
 - 做了什么: flex:1 只给文字区 `> div:not(.p-avatar)`；资料卡头像固定 52×52 flex:none aspect-ratio:1 border-radius:50% background-size:cover；全站头像（消息 .avatar/在线 .o-avatar/资料 .p-avatar/me）统一 flex:none+aspect-ratio:1 防拉伸，排行榜无头像元素已核。
 - 测试实测: qa/profile-card-ui 新增头像断言；相关 qa 全跑见 PR。

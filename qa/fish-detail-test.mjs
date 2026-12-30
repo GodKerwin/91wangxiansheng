@@ -27,7 +27,7 @@ ok("剪影态？？？+只露产地品质", html.includes('locked ? "？？？"'
   && html.includes("尚未钓获。去它出没的水域试试运气吧。")
   && html.includes('locked ? "？"'));
 ok("整卡可点进详情", (html.match(/cell\.onclick = \(\) => openFishDetail\(name\)/g) || []).length === 2);
-ok("返回保留滚动与筛选", html.includes("dexScrollTop") && html.includes("body.scrollTop = dexScrollTop"));
+ok("v280 详情弹窗居中遮罩关闭", html.includes("#fish-detail { position:fixed; inset:0; z-index:200") && html.includes('class="fd-close"') && html.includes('e.target === $("fish-detail")'));
 ok("上一条下一条+键盘", html.includes("fd-prev") && html.includes("fd-next")
   && html.includes("ArrowLeft") && html.includes("ArrowRight"));
 ok("卡牌卡面要素", ["fd-card", "fd-stage", "fd-banner", "fd-gem", "fd-badge", "fd-shine"]
@@ -35,7 +35,7 @@ ok("卡牌卡面要素", ["fd-card", "fd-stage", "fd-banner", "fd-gem", "fd-badg
 ok("介绍 50 条齐全", cfg.species.every((sp) => sp.desc && sp.desc.length >= 10));
 
 // schema + 服务端详情下发/懒回填
-ok("schema 20270107 + 三列", src.includes("20270107")
+ok("schema 20270108 + 三列", src.includes("20270108")
   && ["max_weight", "first_ts", "trait_mask"].every((c) => src.includes("ADD COLUMN " + c)));
 ok("speciesDetail 下发+懒回填", src.includes("speciesDetail")
   && src.includes("collection_backfill") && src.includes("GROUP BY fish"));
