@@ -1,4 +1,4 @@
-const VERSION = "2026-12-30.265";
+const VERSION = "2026-12-30.266";
 import FISH_CONTENT from "../content/fish-content.json";
 // Derived views over the single content source (content/fish-content.json)
 const FISH_TIERS = FISH_CONTENT.rarities.map((r) => ({ rarity: r.id, label: r.label, pts: r.pts,
@@ -36,7 +36,7 @@ export class ChatRoom {
     // hotfix v264 schema gate: wake reads 1 meta row, skips ~90 DDL. New table/col MUST bump version.
     try {
       const v = this.sql.exec("SELECT value FROM schema_meta WHERE key = 'version'").toArray()[0];
-      if (v && Number(v.value) >= 20261231) return;
+      if (v && Number(v.value) >= 20270102) return;
     } catch (e) {}
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL)"
@@ -56,7 +56,6 @@ export class ChatRoom {
     this.sql.exec("CREATE TABLE IF NOT EXISTS poke_texts (name TEXT PRIMARY KEY, txt TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS signatures (name TEXT PRIMARY KEY, sig TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS song_log (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, title TEXT NOT NULL, ts INTEGER NOT NULL)");
-    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_reactions_msg ON reactions(msg_id)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_messages_name ON messages(name)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS battles (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, ts INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS battle_state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
@@ -76,24 +75,12 @@ export class ChatRoom {
     this.sql.exec("CREATE TABLE IF NOT EXISTS member_orders (token TEXT PRIMARY KEY, client_id TEXT NOT NULL, name TEXT NOT NULL, channel TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, claimed INTEGER NOT NULL DEFAULT 0)");
     // 索引全覆盖（2026-12-29 用户定规：每表有索引、查询走索引、少连表、能缓存走缓存）
     for (const ix of [
-      "idx_messages_ts ON messages(ts)",
-      "idx_images_ts ON images(ts)",
-      "idx_reactions_name ON reactions(name)",
-      "idx_mutes_until ON mutes(until)",
-      "idx_bans_until ON bans(until)",
       "idx_feedback_done ON feedback(done, ts)",
-      "idx_song_log_ts ON song_log(ts)",
       "idx_song_log_name ON song_log(name)",
-      "idx_battles_ts ON battles(ts)",
       "idx_members_name ON members(name)",
-      "idx_members_until ON members(until)",
       "idx_points_points ON points(points DESC)",
       "idx_points_name ON points(name)",
-      "idx_polls_ends ON polls(ends)",
-      "idx_poll_votes_poll ON poll_votes(poll_id)",
-      "idx_fishers_name ON fishers(name)",
       "idx_cosmetics_name ON cosmetics(name)",
-      "idx_orders_client ON member_orders(client_id)",
       "idx_orders_expires ON member_orders(expires)",
     ]) this.sql.exec("CREATE INDEX IF NOT EXISTS " + ix);
     const cols = this.sql.exec("PRAGMA table_info(messages)").toArray().map((r) => r.name);
@@ -118,7 +105,6 @@ export class ChatRoom {
       this.sql.exec("CREATE INDEX IF NOT EXISTS " + ix);
     this.sql.exec("CREATE TABLE IF NOT EXISTS fish_collection (client_id TEXT NOT NULL, fish TEXT NOT NULL, rarity INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (client_id, fish, rarity))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS profile_stats (name TEXT PRIMARY KEY, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0)");
-    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_profile_wins ON profile_stats(wins DESC)");
     // 一次性回填（agg_v1 标记防重跑）：fish_catches/battles 各全扫一次，上线时计行读约 T+B 行
     const aggDone = this.sql.exec("SELECT value FROM schema_meta WHERE key = 'agg_v1'").toArray()[0];
     if (!aggDone) {
@@ -145,7 +131,10 @@ export class ChatRoom {
       this.sql.exec("DROP INDEX IF EXISTS " + ix);
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_song_log_name_id ON song_log(name, id DESC)");
     this.sql.exec("DROP INDEX IF EXISTS idx_song_log_name");
-    this.sql.exec("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20261231')");
+    // 2026-12-30 复扫：删无查询/主键前缀冗余索引（热路径写放大），schema bump 保证执行
+    for (const ix of ["idx_reactions_msg","idx_messages_ts","idx_images_ts","idx_reactions_name","idx_mutes_until","idx_bans_until","idx_song_log_ts","idx_battles_ts","idx_members_until","idx_polls_ends","idx_poll_votes_poll","idx_fishers_name","idx_orders_client","idx_profile_wins"])
+      this.sql.exec("DROP INDEX IF EXISTS " + ix);
+    this.sql.exec("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270102')");
   }
 
   memberUntil(clientId) {
@@ -719,9 +708,10 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           if (points < cost) { ws.send(JSON.stringify({ type: "error", text: "积分不够，买鱼饵还差 " + (cost - points) + " 分" })); return; }
           points -= cost;
           this.sql.exec("UPDATE points SET points = ? WHERE client_id = ?", points, att.clientId);
-          this.sql.exec("UPDATE fishers SET bait_owned = ? WHERE client_id = ?", ownedMask | (1 << msg.bait), att.clientId);
+          this.sql.exec("UPDATE fishers SET bait_owned = ?, bait = ? WHERE client_id = ?", ownedMask | (1 << msg.bait), msg.bait, att.clientId);
+        } else {
+          this.sql.exec("UPDATE fishers SET bait = ? WHERE client_id = ?", msg.bait, att.clientId);
         }
-        this.sql.exec("UPDATE fishers SET bait = ? WHERE client_id = ?", msg.bait, att.clientId);
       } else if (msg.action === "set_spot") {
         const need = SPOT_UNLOCK[msg.spot];
         if (need === undefined) return;

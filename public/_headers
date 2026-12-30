@@ -1,0 +1,23 @@
+# 防旧版钉死：页面/SW/配置不缓存；无版本文件名短缓存；第三方库长缓存
+/chat/
+  Cache-Control: no-cache
+/chat/index.html
+  Cache-Control: no-cache
+/chat/sw.js
+  Cache-Control: no-cache
+/chat/fish-content.json
+  Cache-Control: no-cache
+/chat/art-data.js
+  Cache-Control: public, max-age=3600
+/chat/icons.js
+  Cache-Control: public, max-age=3600
+/chat/qrcode.js
+  Cache-Control: public, max-age=86400
+/chat/sweetalert2.min.js
+  Cache-Control: public, max-age=2592000, immutable
+/chat/sweetalert2.min.css
+  Cache-Control: public, max-age=2592000, immutable
+/chat/pond.webp
+  Cache-Control: public, max-age=604800
+/chat/shop-banner.webp
+  Cache-Control: public, max-age=604800
