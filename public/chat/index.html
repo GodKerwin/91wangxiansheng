@@ -277,12 +277,26 @@
   #profile-card .p-stat b { display: block; font-size: 17px; }
   #profile-card .p-stat span { font-size: 11.5px; color: var(--muted); }
   #profile-card .p-songs { font-size: 12.5px; color: var(--muted); margin-top: 10px; line-height: 1.7; }
-  #profile-card .p-actions { display: flex; gap: 8px; margin-top: 16px; }
+  #profile-card .p-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   #profile-card .p-actions button {
-    flex: 1; border: 0; border-radius: 999px; padding: 10px; cursor: pointer; font-size: 14px;
+    flex: 1 1 56px; min-width: 0; min-height: 40px; border: 0; border-radius: 999px;
+    padding: 10px 6px; cursor: pointer; font-size: 14px; line-height: 1.2; white-space: nowrap;
     background: linear-gradient(135deg, #37a9f2, var(--blue-dark)); color: #fff;
+    transition: filter .12s ease, transform .12s ease;
   }
+  #profile-card .p-actions button:hover { filter: brightness(1.08); }
+  #profile-card .p-actions button:active { transform: scale(.96); }
   #profile-card .p-actions button.ghost { background: rgba(21,147,230,.12); color: var(--blue-dark); }
+  #profile-card .p-actions button.ghost:hover { background: rgba(21,147,230,.22); filter: none; }
+  /* 管理员操作 5 钮：6 列网格，前三钮各占 2 列、后两钮各占 3 列，两行等高横排。
+     原 flex:1 单行在 300px 卡内每钮仅 ~46px，4 字标签逐字竖排并被 stretch 拉成竖长胶囊。 */
+  #profile-card .pc-admin-actions {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 0;
+  }
+  #profile-card .pc-admin-actions button { grid-column: span 2; }
+  #profile-card .pc-admin-actions button:nth-child(n+4) { grid-column: span 3; }
+  #profile-card .pc-admin-actions button.danger { background: #d33; color: #fff; }
+  #profile-card .pc-admin-actions button.danger:hover { background: #b91c1c; filter: none; }
   #profile-mask { position: fixed; inset: 0; z-index: 59; background: rgba(8, 40, 70, .25); display: none; }
   #profile-mask.open { display: block; }
   .row.sys-msg .bubble {
@@ -542,12 +556,15 @@
   #admin-bar button {
     border: 1px solid #e8c96a; background: #fff; color: #8a6d1a;
     border-radius: 999px; padding: 5px 12px; cursor: pointer; font-size: 12.5px;
+    white-space: nowrap; flex: none;
   }
+  #admin-bar button:hover { background: #fff7dd; }
   .online-row .o-admin { display: none; gap: 4px; flex: none; }
   body.admin .online-row .o-admin { display: inline-flex; }
   .online-row .o-admin button {
     border: 1px solid var(--line); background: rgba(255,255,255,.8);
     border-radius: 999px; padding: 2px 8px; font-size: 11px; cursor: pointer; color: var(--muted);
+    white-space: nowrap; flex: none;
   }
   #sidebar { width: 248px; padding: 18px 14px; }
   body.admin #sidebar { width: 320px; }
@@ -775,7 +792,9 @@
     cursor:pointer; background:var(--blue); color:#fff; font-size:13.5px; }
   .me-edit-avatar button.ghost, .me-actions button.ghost { background:none; color:var(--muted); border:1px solid var(--line); }
   .me-hint { font-size:11.5px; color:var(--muted); margin-top:6px; }
-  .me-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:20px; }
+  .me-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:20px; }
+  .me-actions button, .me-edit-avatar button { white-space:nowrap; flex:none; }
+  .me-actions button:hover, .me-edit-avatar button:hover { filter:brightness(1.08); }
   #me-dice { border:0; background:none; cursor:pointer; font-size:15px; }
   .avatar.has-img, .o-avatar.has-img, .p-avatar.has-img, #me-avatar.has-img, #me-edit-preview.has-img { background-size:cover !important; background-position:center; color:transparent; }
   @media (max-width:640px) { #me-sig { display:none; } #me-chip { max-width:130px; } }
@@ -1058,7 +1077,8 @@
   .toolbar { max-width:calc(100vw - 24px); }
 
   #gift-picker { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-  #gift-picker button { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:999px; padding:7px 13px; cursor:pointer; }
+  #gift-picker button { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:999px; padding:7px 13px; cursor:pointer; white-space:nowrap; flex:none; }
+  #gift-picker button:hover { border-color:var(--blue); }
   .gift-float { position:fixed; z-index:120; font-size:54px; pointer-events:none; animation:giftUp 2.6s ease-out forwards; }
   @keyframes giftUp { 0%{transform:translateY(0) scale(.6);opacity:0} 15%{opacity:1;transform:translateY(-40px) scale(1.2)} 100%{transform:translateY(-46vh) scale(1) rotate(14deg);opacity:0} }
 
@@ -2231,6 +2251,14 @@ html[data-theme="night"] #fish-modal, html[data-theme="cyber"] #fish-modal {
   border:2px solid #d9c491; background:#fffdf6; color:#3a2f14; border-radius:99px; padding:7px 14px;
   font-size:13.5px; font-weight:600; cursor:pointer; white-space:nowrap; transition:all .15s; }
 #fish-modal .gear-chip:hover { border-color:#1593d6; transform:translateY(-1px); }
+#fish-modal .gear-chip.skel { opacity:.55; cursor:default; }
+#fish-modal .gear-chip.skel:hover { border-color:#d9c491; transform:none; }
+#fish-refresh { position:absolute; right:54px; top:14px; z-index:2; height:32px; padding:0 12px;
+  border:0; border-radius:999px; background:rgba(58,38,10,.55); color:#fff; cursor:pointer;
+  font-size:12.5px; font-weight:700; white-space:nowrap; transition:background .15s,transform .12s; }
+#fish-refresh:hover { background:rgba(58,38,10,.78); }
+#fish-refresh:active { transform:scale(.95); }
+#fish-refresh:disabled { opacity:.6; cursor:default; transform:none; }
 #fish-modal .gear-chip:active { transform:scale(.97); }
 #fish-modal .gear-chip.owned { border-color:#7fb89c; background:#e3f2e9; color:#14532d; }
 #fish-modal .gear-chip.on { background:var(--fui-btn-teal,linear-gradient(135deg,#14b8a6,#0e7490)) center/100% 100% no-repeat;
@@ -2537,6 +2565,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     <button type="button" class="fs-close" id="fish-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     <h3>钓鱼塘</h3>
     <p id="fish-meta">30 秒一竿，史诗以上全房播报，卖鱼得积分</p>
+    <button type="button" id="fish-refresh" title="手动刷新装备/图鉴/排行">↻ 刷新</button>
   </div>
   <div class="fs-body">
     <div id="fish-ticker" title="点看最近上鱼列表"></div>
@@ -2629,10 +2658,10 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   </div>
   <div id="pc-admin" style="display:none">
     <div class="pc-admin-title">管理员操作</div>
-    <div class="p-actions">
+    <div class="p-actions pc-admin-actions">
       <button type="button" id="pc-mute">禁言</button>
       <button type="button" class="ghost" id="pc-unmute">解禁</button>
-      <button type="button" id="pc-kick" style="background:#d33;color:#fff">踢出</button>
+      <button type="button" class="danger" id="pc-kick">踢出</button>
       <button type="button" class="ghost" id="pc-grant-member">开通会员</button>
       <button type="button" class="ghost" id="pc-revoke-member">撤销会员</button>
     </div>
@@ -4133,11 +4162,12 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     $("player").classList.toggle("show", playerPinned || !!musicState.current);
     if (playerPinned && innerWidth > 820) $("music-q")?.focus();
   };
-  // 擂台按钮打开历史战报
+  // 擂台按钮打开历史战报（只加载一次：DOM 缓存保留，对战结束才标脏重拉）
+  let bhLoaded = false;
   $("rail-arena").onclick = () => {
     $("battle-history").classList.add("open");
     $("battle-history-mask").classList.add("open");
-    send({ type: "battle_list" });
+    if (!bhLoaded) { bhLoaded = true; bhOffset = 0; send({ type: "battle_list" }, true); }
   };
   $("bh-close").onclick = () => { $("battle-history").classList.remove("open"); $("battle-history-mask").classList.remove("open"); };
   $("battle-history-mask").onclick = () => {
@@ -4446,6 +4476,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       } else if (m.type === "battle_cheer") {
         floatCheer(m.emoji);
       } else if (m.type === "battle") {
+        if (m.battle && m.battle.phase === "fighting" && !m.battle.replay) bhLoaded = false; // 新战报已落库
         renderBattle(m.battle);
       } else if (m.type === "admin_ok") {
 
@@ -4537,32 +4568,26 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
         } else {
           toast("后台垂钓收获：" + m.casts + " 条鱼，+" + m.pts + " 积分" + (m.best ? "，最佳【" + RARITY_LABELS[m.best.rarity] + "】" + m.best.fish : ""));
         }
-        if ($("fish-modal").classList.contains("open")) send({type:"fish_board"}, true); // hotfix v264: .hidden never set, guard was always true
+        markFishDirty(); // 补钓是真变化：开着单次刷新，关着下次打开加载一次
       } else if (m.type === "fish_result") {
         onFishResult(m);
         if (m.treasure) setTimeout(() => toast("漂流瓶里开出宝物：" + m.treasure, "ok"), 1600);
       } else if (m.type === "fish_gear") {
         const prevPts = myPoints;
-        fishGear = m.gear; fishWeatherInfo = m.weather; syncPoints(m.points); renderGear();
+        fishGear = m.gear; fishWeatherInfo = m.weather; syncPoints(m.points); renderGear(); saveFishCache();
         if (prevPts != null && m.points != null && m.points < prevPts) toast("购买成功，扣除 " + (prevPts - m.points) + " 分，余额 " + m.points + " 分", "ok");
       } else if (m.type === "fish_trait") {
-        if (m.ok) { if (fishGear) fishGear.rod_trait = m.traits || m.trait; syncPoints(m.points); renderGear(); toast("已加装" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait] + (m.points != null ? "，余额 " + m.points + " 分" : ""), "ok"); }
+        if (m.ok) { if (fishGear) fishGear.rod_trait = m.traits || m.trait; syncPoints(m.points); renderGear(); saveFishCache(); toast("已加装" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait] + (m.points != null ? "，余额 " + m.points + " 分" : ""), "ok"); }
         else toast(m.error || "改装失败", "err");
       } else if (m.type === "fish_quest") {
-        fishQuest = m.quest; syncPoints(m.points); renderGear();
+        fishQuest = m.quest; syncPoints(m.points); renderGear(); saveFishCache();
         if (m.ok) toast("每日钓鱼任务完成，+" + m.reward + " 积分（共 " + m.points + "）");
       } else if (m.type === "fish_recent") {
         // v273 史诗+ 实时推送：播报条/列表即时更新，不等下次开面板
         renderTicker(m.recent || []);
         if (window.__fishListPending) { const f = window.__fishListPending; window.__fishListPending = null; f(); }
       } else if (m.type === "fish_board") {
-        fishQuest = m.quest || fishQuest;
-        if (m.me) myFishTotal = m.me.total;
-        if (m.gear) { fishGear = m.gear; fishWeatherInfo = m.weather; }
-        syncPoints(m.points); if (m.gear) renderGear();
-        window.__treasures = m.treasures || [];
-        window.__fishSnapshotTs = m.snapshotTs || null;
-        renderFishBoard(m);
+        applyFishBoard(m);
       } else if (m.type === "shop_state") {
         syncPoints(m.points); renderShop(m);
       } else if (m.type === "poll_update") {
@@ -4579,8 +4604,10 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
         toast(m.already ? "今天已经签到过了，连续 " + m.streak + " 天，共 " + m.points + " 积分"
           : "签到成功 +" + m.reward + " 积分，连续 " + m.streak + " 天，共 " + m.points + " 积分");
         syncPoints(m.points); renderGear();
+        pointsBoardLoaded = false; // 签到是真变化：开着单次刷新，关着下次打开加载一次
         if ($("board-modal").classList.contains("open")) send({ type: "points_board" }, true);
       } else if (m.type === "points_board") {
+        pointsBoardCache = m; pointsBoardLoaded = true;
         renderBoard(m);
       } else if (m.type === "member_order") {
         onMemberOrder(m);
@@ -4605,8 +4632,8 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
           log.scrollTop = log.scrollHeight;
         }
       } else if (m.type === "history") {
-        // v273 断线重连后若钓鱼面板开着，补拉 fish_board 同步最近上鱼
-        if ($("fish-modal").classList.contains("open")) send({ type: "fish_board" }, true);
+        // v273 断线重连标脏：面板开着单次刷新，关着下次打开加载一次（不重复拉）
+        markFishDirty();
         showAnnouncement(m.announcement);
         showQuota(m.quota);
         if (m.music) { musicState = m.music; renderMusic(); } renderBattle(m.battle || null);
@@ -4883,6 +4910,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
 </script>
 <script>
   // 投票 / 签到 / 积分榜
+  let pointsBoardCache = null, pointsBoardLoaded = false; // 积分榜同样只加载一次
   function renderBoard(m) {
     const list = $("board-list");
     list.innerHTML = "";
@@ -4928,7 +4956,8 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   $("rail-checkin").onclick = () => send({ type: "checkin" });
   $("rail-board").onclick = () => {
     $("board-modal").classList.add("open"); $("board-mask").classList.add("open");
-    send({ type: "points_board" });
+    if (pointsBoardLoaded && pointsBoardCache) renderBoard(pointsBoardCache);
+    else send({ type: "points_board" }, true);
   };
   $("board-close").onclick = closeBoard;
   $("board-mask").onclick = closeBoard;
@@ -4962,7 +4991,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     TREASURE_ALL = cfg.treasures;
     QUEST_TIERS = cfg.dailyQuestTiers.map((t) => [t.count, t.reward]);
     ACHIEVEMENTS = cfg.achievements;
-    if (fishGear) renderGear();
+    if (fishGear || $("fish-modal").classList.contains("open")) renderGear();
     if (fishSpecies) renderDex();
     return cfg;
   }).catch((e) => { console.error("fish content load failed", e); });
@@ -5027,8 +5056,22 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       requestAnimationFrame(() => card.classList.add("show"));
       setTimeout(() => card.classList.remove("show"), 3400);
       myFishTotal = m.total; if (m.quest) fishQuest = m.quest; if (fishGear && m.combo != null) fishGear.combo = m.combo; syncPoints(m.points); renderGear();
-
-      if ($("fish-modal").classList.contains("open") && Date.now() - (window.__fishBoardAt || 0) > 60000) { window.__fishBoardAt = Date.now(); send({ type: "fish_board" }, true); } // P1 节流60s，不再每竿拉board
+      // 增量更新图鉴/宝物/缓存，不再定时重拉 fish_board（面板只加载一次）
+      if (m.fish) {
+        fishSpecies[m.fish] = (fishSpecies[m.fish] || 0) + 1;
+        if (fishBoardCache) {
+          fishBoardCache.species = fishSpecies;
+          if (fishBoardCache.me) { fishBoardCache.me.total = m.total; fishBoardCache.me.best = Math.max(fishBoardCache.me.best || 0, m.weight || 0); }
+          if (m.treasure) {
+            const tr = (window.__treasures = window.__treasures || []);
+            const hit = tr.find((x) => x.item === m.treasure);
+            if (hit) hit.n++; else tr.push({ item: m.treasure, n: 1 });
+            fishBoardCache.treasures = tr;
+          }
+        }
+        if ($("fish-modal").classList.contains("open")) renderDex();
+        saveFishCache();
+      }
     }
     clearInterval(fishTimer);
     fishTimer = setInterval(syncFishBtn, 500);
@@ -5043,6 +5086,64 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     '<svg viewBox="0 0 24 24" width="15" height="15"><ellipse cx="12" cy="12" rx="5" ry="8" fill="#f6c453" stroke="#d99a16"/><path d="M9 6v12M12 4v16M15 6v12M8 9h8M8 15h8" stroke="#d99a16" stroke-width="1.2"/></svg>',
     '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M4 14c5-6 12-7 16-3-3 5-10 7-16 3Z" fill="#37c3a5" stroke="#0e7490"/><circle cx="17" cy="10" r="1.5" fill="#17324a"/><path d="M8 16l-1 4M13 16l0 4" stroke="#666" stroke-width="1.6" stroke-linecap="round"/></svg>'];
   let fishGear = null, fishWeatherInfo = null, fishQuest = null, myPoints = null, myFishTotal = null;
+  // v273 面板数据只加载一次（用户定规）：首次打开拉 fish_board 并缓存（内存+localStorage
+  // 按版本+身份），重复打开缓存渲染零请求；钓获/购买/装备切换走增量更新，
+  // 补钓/重连标脏下次打开单次刷新，另有手动「↻ 刷新」。缓存只作首绘与重复打开渲染，
+  // 每会话首次打开仍拉一次校准，已购态不会被旧缓存钉死。
+  let fishBoardLoaded = false, fishBoardLoadingAt = 0, fishBoardCache = null;
+  const fishCacheKey = () => "chat-fish-panel-v273-" + CLIENT_ID;
+  const beijingDayStr = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  function saveFishCache() {
+    try {
+      if (!fishGear && !fishBoardCache) return;
+      localStorage.setItem(fishCacheKey(), JSON.stringify({
+        ts: Date.now(), day: beijingDayStr(), gear: fishGear, quest: fishQuest,
+        points: myPoints, weather: fishWeatherInfo, board: fishBoardCache }));
+    } catch (e) {}
+  }
+  function loadFishCache() {
+    try {
+      const c = JSON.parse(localStorage.getItem(fishCacheKey()) || "null");
+      if (!c || !c.gear) return false;
+      fishGear = c.gear;
+      // 任务/天气按日失效；装备/已购不过期，可直接首绘不闪价格
+      if (c.day === beijingDayStr()) { fishQuest = c.quest || fishQuest; fishWeatherInfo = c.weather || fishWeatherInfo; }
+      if (c.points != null) myPoints = c.points;
+      if (c.board) { fishBoardCache = c.board; window.__treasures = c.board.treasures || []; }
+      if (fishGear.total != null) myFishTotal = fishGear.total;
+      return true;
+    } catch (e) { return false; }
+  }
+  function requestFishBoard() {
+    if (fishBoardLoadingAt && Date.now() - fishBoardLoadingAt < 10000) return;
+    fishBoardLoadingAt = Date.now();
+    const btn = $("fish-refresh");
+    if (btn) { btn.disabled = true; btn.textContent = "刷新中…"; }
+    send({ type: "fish_board" }, true);
+  }
+  function markFishDirty() { // 数据真变化（补钓/重连）：开着单次刷新，关着下次打开加载一次
+    fishBoardLoaded = false;
+    if ($("fish-modal").classList.contains("open")) requestFishBoard();
+  }
+  function applyFishBoard(m) {
+    fishBoardLoaded = true; fishBoardLoadingAt = 0;
+    const btn = $("fish-refresh");
+    if (btn) { btn.disabled = false; btn.textContent = "↻ 刷新"; }
+    fishQuest = m.quest || fishQuest;
+    if (m.me) myFishTotal = m.me.total;
+    if (m.gear) {
+      // 防闪烁：旧服务端/缓存缺 bait_owned 时保留本地已知已购掩码，不先显价格再跳已购
+      if (m.gear.bait_owned == null && fishGear && fishGear.bait_owned != null)
+        m.gear.bait_owned = fishGear.bait_owned;
+      fishGear = m.gear; fishWeatherInfo = m.weather;
+    }
+    syncPoints(m.points); if (m.gear) renderGear();
+    window.__treasures = m.treasures || [];
+    window.__fishSnapshotTs = m.snapshotTs || null;
+    fishBoardCache = m;
+    renderFishBoard(m);
+    saveFishCache();
+  }
   function syncPoints(pts) {
     if (pts == null) return;
     myPoints = pts;
@@ -5075,7 +5176,14 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (!FISH_CONTENT) return;
     applySpotArt();
     const box = $("fish-gear");
-    if (!fishGear) { box.innerHTML = ""; return; }
+    if (!fishGear) {
+      // 骨架：只显名称不显价格/已购，避免先误导未购再跳已购
+      const skel = (label, names) => '<div class="gear-row"><span class="gear-label">' + label
+        + '</span><span class="gear-chips">' + names.map((n) =>
+          '<button type="button" class="gear-chip skel" disabled>' + n + ' …</button>').join("") + '</span></div>';
+      box.innerHTML = skel("钓点", SPOTS) + skel("鱼饵", BAITS) + skel("鱼竿", ["加载中"]);
+      return;
+    }
     const g = fishGear;
     const wx = fishWeatherInfo;
     const wxText = wx ? "今日天气 " + wx.w + (wx.night ? " · 夜钓时段，稀有鱼更活跃" : wx.dawnDusk ? " · 晨昏窗口，鱼口正好" : "")
@@ -5269,8 +5377,10 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     };
   });
   $("fish-ticker").onclick = () => {
-    // v273 打开列表先拉最新（服务端走内存缓存不查库），1.2s 未回用本地缓存兜底
-    send({ type: "fish_board" }, true);
+    // 已加载过直接看缓存列表（最近上鱼靠 fish_recent 推送保持新），不重复拉 fish_board；
+    // 未加载才拉一次，1.2s 未回用本地缓存兜底。
+    if (fishBoardLoaded) { showFishRecentList(); return; }
+    requestFishBoard();
     let shown = false;
     const show = () => { if (!shown) { shown = true; showFishRecentList(); } };
     window.__fishListPending = show;
@@ -5287,9 +5397,16 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   const closeFish = () => { $("fish-modal").classList.remove("open"); $("fish-mask").classList.remove("open"); };
   $("rail-fish").onclick = () => {
     $("fish-modal").classList.add("open"); $("fish-mask").classList.add("open");
-    renderDex();
-    send({ type: "fish_board" });
+    // 只加载一次：先缓存渲染（内存/localStorage，已购态立即正确），
+    // 本会话未加载才发一次 fish_board 校准；重复打开零请求。
+    if (!fishGear) loadFishCache();
+    if (fishGear) {
+      renderGear();
+      if (fishBoardCache) renderFishBoard(fishBoardCache); else renderDex();
+    } else renderGear();
+    if (!fishBoardLoaded) requestFishBoard();
   };
+  $("fish-refresh").onclick = () => requestFishBoard();
   $("fish-close").onclick = closeFish;
   $("fish-mask").onclick = closeFish;
   let fishPhase = "idle", fishBiteTimer = null;

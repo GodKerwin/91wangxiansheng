@@ -1442,7 +1442,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       } else {
         this.metrics.cacheHit("fish", "board_personal", false);
         const fisherRow = att.clientId ? this.db.queryOne("fish", "board_fisher",
-          "SELECT total, best, last_cast, rod, bait, spot, combo, rod_trait, quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?",
+          "SELECT total, best, last_cast, rod, bait, spot, combo, rod_trait, bait_owned, quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?",
           att.clientId) : null;
         let collectionRows = att.clientId ? this._collectionCache.get(att.clientId) : null;
         const collectionTtl = this.quotaLevel() >= 1 ? 120000 : 60000; // L1 cache extension
@@ -1489,10 +1489,13 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const me = fisherRow || batchB ? { total: meCount,
         best: Math.max(fisherRow ? fisherRow.best : 0, batchB ? batchB.best : 0),
         last_cast: batchB ? batchB.last_cast : fisherRow.last_cast } : null;
+      // bait_owned 必须随 fish_board 下发：此前 gearRow 漏此字段，开面板已购态永不显示，
+      // 直到点装备触发 fish_gear 才出现（用户实报「已购加载非常慢」）。同 PK 行多一列，零新增行读。
       const gearRow = fisherRow
         ? { total: meCount, rod: fisherRow.rod, bait: fisherRow.bait, spot: fisherRow.spot,
-            combo: batchB ? batchB.combo : fisherRow.combo, rod_trait: fisherRow.rod_trait }
-        : { total: meCount, rod: 1, bait: 0, spot: 0, combo: batchB ? batchB.combo : 0, rod_trait: "" };
+            combo: batchB ? batchB.combo : fisherRow.combo, rod_trait: fisherRow.rod_trait,
+            bait_owned: fisherRow.bait_owned || 0 }
+        : { total: meCount, rod: 1, bait: 0, spot: 0, combo: batchB ? batchB.combo : 0, rod_trait: "", bait_owned: 0 };
       const quest = { count: todayCount,
         claimed: batchB && batchB.quest_day === qday2 ? batchB.quest_claimed
           : fisherRow && fisherRow.quest_day === qday2 ? (fisherRow.quest_claimed || 0) : 0 };
