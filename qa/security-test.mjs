@@ -72,7 +72,8 @@ async function joinClient(name, clientId) {
   r2.c.ws.close();
 }
 
-// 3. 身份绑定：首绑下发 key；无 key/错 key 冒领被拒；带对 key 可重连
+// 3. 身份绑定 v276：首绑下发 key；带对 key 重连即 authed 锁定，之后无/错 key 冒领被拒；
+//    从未 authed 的绑定（v272 旧页面丢 key）无 key 可限频重绑轮换，带错 key 不走重绑。
 const victimId = "qa-sec-victim-" + RUN;
 {
   const { c, you } = await joinClient("受害者" + RUN, victimId);
@@ -81,10 +82,14 @@ const victimId = "qa-sec-victim-" + RUN;
   var musicToken = you.musicToken;
   c.ws.close(); await sleep(300);
 
+  const back = await joinClient("受害者" + RUN, victimId);
+  ok("带对key重连成功(authed锁定)", !!back.you);
+  back.c.ws.close(); await sleep(300);
+
   const thief = await rawClient();
   thief.send({ type: "join", name: "小偷" + RUN, clientId: victimId });
   const err = await thief.wait((m) => m.type === "error" && m.text.includes("身份验证失败"));
-  ok("无key冒领被拒", !!err && !thief.inbox.some((m) => m.type === "you"));
+  ok("authed后无key冒领被拒", !!err && !thief.inbox.some((m) => m.type === "you"));
   thief.ws.close();
 
   const thief2 = await rawClient();
@@ -93,9 +98,22 @@ const victimId = "qa-sec-victim-" + RUN;
   ok("错key冒领被拒", !!err2);
   thief2.ws.close();
 
-  const back = await joinClient("受害者" + RUN, victimId);
-  ok("带对key重连成功", !!back.you);
-  back.c.ws.close();
+  // 丢 key 受害者：首绑后 key 未保存（不带 key 重连）→ 重绑轮换新 key
+  const lostId = "qa-sec-lost-" + RUN;
+  const first = await rawClient();
+  first.send({ type: "join", name: "丢钥匙" + RUN, clientId: lostId });
+  await first.wait((m) => m.type === "you");
+  first.ws.close(); await sleep(300);
+  const rebind = await rawClient();
+  rebind.send({ type: "join", name: "丢钥匙" + RUN, clientId: lostId });
+  const you2 = await rebind.wait((m) => m.type === "you" || m.type === "error");
+  const newKey = rebind.inbox.find((m) => m.type === "identity_key")?.key;
+  ok("未authed无key重绑成功+轮换新key", you2.type === "you" && !!newKey);
+  rebind.ws.close(); await sleep(300);
+  if (newKey) identityKeys.set(lostId, newKey);
+  const back2 = await joinClient("丢钥匙" + RUN, lostId);
+  ok("重绑后带新key重连成功", !!back2.you);
+  back2.c.ws.close();
 }
 
 // 4. typing 服务端节流：连发 5 次，旁观者最多收到 1 次
