@@ -797,6 +797,7 @@
   .me-actions button:hover, .me-edit-avatar button:hover { filter:brightness(1.08); }
   #me-dice { border:0; background:none; cursor:pointer; font-size:15px; }
   .avatar.has-img, .o-avatar.has-img, .p-avatar.has-img, #me-avatar.has-img, #me-edit-preview.has-img { background-size:cover !important; background-position:center; color:transparent; }
+  .avatar, .o-avatar, .p-avatar, #me-avatar, #me-edit-preview { flex:none; aspect-ratio:1; }
   @media (max-width:640px) { #me-sig { display:none; } #me-chip { max-width:130px; } }
   #crop-box { position:relative; width:220px; height:220px; margin:14px auto 8px; overflow:hidden;
     border-radius:50%; background:#e8f4fc; cursor:grab; touch-action:none; box-shadow:0 0 0 2px var(--line); }
@@ -2705,7 +2706,8 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
 @media (prefers-reduced-motion:reduce) {
   .fd-card, .fd-stage .fd-art, .fd-bubble, .fd-card.r5:hover .fd-shine { animation:none !important; } }
 /* v278 昵称优先完整显示：徽章换行第二行、邀战不挤压；资料卡/排行同类防截断 */
-#profile-card .p-head > div { min-width:0; flex:1; }
+#profile-card .p-head > div:not(.p-avatar) { min-width:0; flex:1; }
+#profile-card .p-avatar { width:52px; height:52px; flex:none; aspect-ratio:1; border-radius:50%; background-size:cover; background-position:center; }
 #profile-card .p-name { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px;
   min-width:0; overflow-wrap:anywhere; }
 #fish-modal .fish-recent .board-row > span:first-child { flex:1; min-width:0;
@@ -5389,7 +5391,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   let SPOTS = [], SPOT_UP = [], SPOT_UNLOCK = [], BAITS = [], BAIT_PRICES = [];
   let SEASON_NAMES = [], SEASON_UP = [], ROD_COST = [], ROD_NAMES = [], ROD_MAX = 0; // ROD_MAX 由 fish-content.json 驱动
   let ROD_TRAITS = [], ROD_TRAIT_COSTS = [0, 200, 400], TREASURE_ALL = [], QUEST_TIERS = [], ACHIEVEMENTS = [];
-  const fishContentReady = fetch("/chat/fish-content.json?v=278").then((r) => r.json()).then((cfg) => {
+  const fishContentReady = fetch("/chat/fish-content.json?v=279").then((r) => r.json()).then((cfg) => {
     FISH_CONTENT = cfg;
     RARITY_LABELS = cfg.rarities.map((r) => r.label);
     RARITY_COLORS = cfg.rarities.map((r) => r.color);
@@ -5560,7 +5562,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   // 补钓/重连标脏下次打开单次刷新，另有手动「↻ 刷新」。缓存只作首绘与重复打开渲染，
   // 每会话首次打开仍拉一次校准，已购态不会被旧缓存钉死。
   let fishBoardLoaded = false, fishBoardLoadingAt = 0, fishBoardCache = null;
-  const fishCacheKey = () => "chat-fish-panel-v278-" + CLIENT_ID;
+  const fishCacheKey = () => "chat-fish-panel-v279-" + CLIENT_ID;
   const beijingDayStr = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   function saveFishCache() {
     try {
@@ -6196,7 +6198,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (fishUiLoaded) return;
     fishUiLoaded = true;
     const sc = document.createElement("script");
-    sc.src = "/chat/fish-ui-assets.js?v=278";
+    sc.src = "/chat/fish-ui-assets.js?v=279";
     document.head.append(sc);
   }
   // 美术素材懒加载（插画 data URI 独立文件，打开玩法时才载）
@@ -6209,12 +6211,12 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
     const loadExpansionArt = () => {
       const scx = document.createElement("script");
-      scx.src = "/chat/art-expansion.js?v=278";
+      scx.src = "/chat/art-expansion.js?v=279";
       scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
       document.head.append(scx);
     };
     const sc = document.createElement("script");
-    sc.src = "/chat/art-data.js?v=278";
+    sc.src = "/chat/art-data.js?v=279";
     sc.onerror = loadExpansionArt;
     sc.onload = () => {
       loadExpansionArt();
@@ -6256,7 +6258,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=278").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=279").then((r) => r.update()).catch(() => {});
 </script>
 
 
