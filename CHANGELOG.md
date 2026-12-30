@@ -16,8 +16,19 @@
 
 ---
 
+## v277 — 2026-12-30（鱼种-钓点栖息地合理性）
+- commit: 未推送（本地分支 `fix/fish-habitat-v277`，VERSION `2026-12-30.277`，SW cache v113，无 schema/SQL 变更，content version 2→3）
+- 根因: 鱼种池此前全局按稀有度抽、钓点只做 UP×3 加权，任何鱼可出现在任何钓点（淡水鱼进深渊海沟、帝王蟹/鲸鲨进村口池塘、热带斗鱼进冰川湖）；UP 名单本身亦错配（深渊 UP 孔雀鲈/达氏鲟/半月斗鱼淡水鱼、海湾 UP 银龙鱼淡水鱼、冰川 UP 云南金线鲃高原湖、温泉 UP 胭脂鱼/松江鲈/长江刀鱼江河洄游）。
+- 做了什么: ①content 单一数据源每鱼加 `habitats`（按真实栖息地：淡水/海水/深海/冷水/温泉，神话按主题归属鲲深海·玄武冰川·麒麟温泉）、每钓点加 `habitat`；服务端 `habitatPool()` 硬过滤鱼种池，稀有度 roll 在过滤之前概率口径不变，神话在本钓点栖息地神话内均匀（概率不变、不吃 UP/季节定规不变），UP/季节只在原生池内加权。②UP 名单重排全原生种（海湾海月水母/大海马/鲸鲨/帝王蟹、深渊帝王蟹/海月水母/鲸鲨/河豚、冰川虹鳟/哲罗鲑/秦岭细鳞鲑/柳根鱼、温泉唐鱼/半月斗鱼/金龙鱼/银龙鱼）。③图鉴卡角落产地小标（塘江海滩渊冰泉首字，悬停看钓点全名，未钓到也显示提示去哪钓），点卡描述带「出没：…」。④集齐 50 种成就需跑遍钓点（枚举全可达，无绝版鱼）。
+- 测试实测: 新增 `qa/fish-habitat-test.mjs` ALL PASS：枚举 50 鱼全覆盖、7 钓点×6 稀有度池全非空、UP 全原生；7 钓点各 10 万竿模拟零栖息地错配、稀有度分布全在 3σ 内、神话率≤0.05%（理论 0.032%–0.050%）、模拟实际钓到 50/50 种。qa 全回归本地 wrangler：fish/poll/member/v267/v268/security 32/32/recent-cache 两阶段 3+6、静态 broadcast/fish-ui/fish-dynamic/fish-panel-cache/profile-card-ui/fish-expansion-sim/theme/sync --check/node --check 全绿。计数/播报/任务/补钓/解锁未改逻辑，回归覆盖。
+- 未验证: 深海/冰川低档池较薄（深渊普通只有青虾、优良只有河豚，冰川稀有只有大鲵；现有 50 鱼淡水偏重，后续扩展包补海水/冷水普通种）；真机图鉴小标观感待所有者实看；生产未部署。
+- 计数同步补修（用户实报「钓鱼数缓存不同步、钓中鱼了 -1」，并入本版）：根因前端钓中只更新顶部总数/任务/图鉴、不更新榜单行与排行标题（恰少 1 条，重开走缓存仍 -1），且三计数源混用（fish_result 用 fishers/batch 绝对值、fish_board me/gear 用 collection 合计、榜单用 agg+batch）历史差 1 条时刷新跳变；补钓回包无 total/quest、fish_gear 不同步 total。修法：①服务端榜单行加数值字段 n/heavy_fish、fish_result 加 gain/scoreGain，前端按 gain 同步六榜自有行重排+renderFishBoard 全区重渲染（总条数用服务端绝对值校准，零新增请求/SQL）；②fish_board me/gear total 改 fishers/batch 绝对值与 fish_result 同源，collection 只供图鉴；③补钓回包加 total/quest（同行多取四列零新增行读）前端同步写缓存；④fish_gear 前端同步 total 到顶部/排行/缓存。
+- 计数测试实测: 新增 `qa/fish-count-sync-test.mjs` 本地 wrangler（8801 新鲜 persist）10/10 PASS：补钓 20 竿回包 total/quest=20、四方（me/gear/图鉴合计/collection/榜单 total·week 数值行）一致=20；手动 1 竿 gain/scoreGain/total 正确、未 flush 四方一致；装备回包 total 一致；flush 后刷新无跳变。qa 全回归：fish-habitat/fish-panel-cache/fish-ui/fish-dynamic/profile-card-ui/broadcast/fish/poll/member/security(28)/v267/v268/fish-expansion-sim/theme/sync --check/node --check 全绿。未验证：生产存量三源历史偏差本地无法核（上线后以 fishers 口径为准显示，图鉴合计可能与总数差历史量）；真机排行行即时更新观感待所有者实看。
+- 回滚: 纯内容+抽鱼逻辑，回 v276 即恢复全局池，无数据影响（存量渔获/图鉴计数按鱼名存，不受影响）。
+
 ## v276 — 2026-12-30（身份验证系统性失败修复 + 纯 CSS 皮革按钮）
-- commit: 未推送（本地分支 `feat/buttons-css-v276`，VERSION `2026-12-30.276`，SW cache v112，schema 20270105→20270106）
+- commit: `f033b0e`（PR #6 合并，VERSION `2026-12-30.276`，SW cache v112，schema 20270105→20270106）
+- 生产验证: chat 200、sw.js?v=276、SW chat-cache-v112、主页 200、错误 token 403（2026-12-30 合并后核）。
 - 身份根因: v272 部署时在线旧页面自动重连，服务端 TOFU 绑定 clientId 并下发 identity_key，旧 JS 不认识该消息直接丢弃，key 永久丢失；刷新后新前端有 clientId 无 key，被永久拒绝「身份已绑定其他浏览器」——所有部署时在线/开着旧标签页的用户中招，非个人换浏览器。服务端带 key 重连本地实测正常，链路字段名/存储键一致。
 - 做了什么: ①identity_keys 加 authed 列（曾成功带 key 验证）；从未 authed 的绑定允许无 key 限频重绑轮换新 key（3 次/天/身份），带 key 成功即 authed 锁定，之后无/错 key 一律拒绝（冒领仍拒绝，带错 key 不走重绑）。②自助找回：我的资料新增身份找回码（clientId.key）查看/复制，换浏览器粘贴导入后刷新迁移资产；身份失败时自动打开资料页引导导入。③前端 join 前重读 localStorage key + storage 事件同步（多标签页一页绑定另一页内存为空）。④纯 CSS 皮革按钮体系（用户选 A 版小徽章，按 buttons-redo 预览）：弃按钮贴图拼接/拉伸，渐变+内高光/内阴影+虚线缝线+铜铆钉背景层；页签木托盘分段、chips 三态、宽按钮四态（抛竿深青/等待·冷却棕/提竿红，新增 waiting 类）、领取橙皮革、外出收获确认深青皮革；咬钩红圆标改橙色小胶囊徽章「! 咬钩了」浮漂上方弹跳。⑤删按钮贴图素材 btnTeal/btnOrange/btnCream/btnOrangeGold（确认无其它引用），fish-ui-assets.js 63,939B→47,944B（-15,995B）；index.html 400,233B→406,513B（CSS+找回码 UI）。
 - 测试实测: 本地 wrangler 旧库（v275 绑定未 authed）升级 v276：无 key 重绑成功下发新 key、新 key 重连 authed 锁定、authed 后无 key 拒绝、错 key 冒领拒绝、新用户首绑/带 key 重连/无 key 拒绝、找回码解析+换浏览器导入 join 成功，9/9 PASS。qa 静态相关项与渲染核见 PR 说明。
