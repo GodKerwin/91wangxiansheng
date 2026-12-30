@@ -1,0 +1,616 @@
+{
+  "version": 1,
+  "rarities": [
+    {
+      "id": 0,
+      "label": "普通",
+      "color": "#9db8cc",
+      "pts": 2
+    },
+    {
+      "id": 1,
+      "label": "优良",
+      "color": "#2fd68f",
+      "pts": 5
+    },
+    {
+      "id": 2,
+      "label": "稀有",
+      "color": "#3db9f5",
+      "pts": 12
+    },
+    {
+      "id": 3,
+      "label": "史诗",
+      "color": "#b983ff",
+      "pts": 30
+    },
+    {
+      "id": 4,
+      "label": "传说",
+      "color": "#ffc93d",
+      "pts": 100
+    }
+  ],
+  "species": [
+    {
+      "name": "小鲫鱼",
+      "rarity": 0,
+      "desc": "塘里最常见的居民，银鳞在阳光下闪闪发亮。"
+    },
+    {
+      "name": "小鲤鱼",
+      "rarity": 0,
+      "desc": "红得像一团小火苗，游起来尾巴摇个不停。"
+    },
+    {
+      "name": "泥鳅",
+      "rarity": 0,
+      "desc": "滑溜溜的钻泥高手，抓它全靠手速。"
+    },
+    {
+      "name": "青虾",
+      "rarity": 0,
+      "desc": "个头不大，弹跳力惊人，一受惊就倒着飞。",
+      "alias": "小虾米"
+    },
+    {
+      "name": "三角帆蚌",
+      "rarity": 0,
+      "desc": "壳里藏着一颗圆润的珍珠，是塘底的宝藏。",
+      "alias": "河蚌"
+    },
+    {
+      "name": "鲈鱼",
+      "rarity": 1,
+      "desc": "条纹利落的猎手，咬钩又准又狠。"
+    },
+    {
+      "name": "草鱼",
+      "rarity": 1,
+      "desc": "金鳞大个子，力气大得能把浮漂拖进水里。"
+    },
+    {
+      "name": "黑鱼",
+      "rarity": 1,
+      "desc": "一身墨纹，潜伏在水草边等猎物路过。"
+    },
+    {
+      "name": "鲶鱼",
+      "rarity": 1,
+      "desc": "长须探路，夜里最活跃，什么都吃。"
+    },
+    {
+      "name": "黄鳝",
+      "rarity": 1,
+      "desc": "金黄滑腻，钻洞本事一流。"
+    },
+    {
+      "name": "锦鲤",
+      "rarity": 2,
+      "desc": "红白花纹如锦缎，钓到它的人运气都不差。"
+    },
+    {
+      "name": "银龙鱼",
+      "rarity": 2,
+      "desc": "银鳞如甲，游动时像一条小龙巡塘。"
+    },
+    {
+      "name": "大鲵",
+      "rarity": 2,
+      "desc": "粉嫩憨厚，叫声像婴儿，是塘里的团宠。",
+      "alias": "娃娃鱼"
+    },
+    {
+      "name": "金钱龟",
+      "rarity": 2,
+      "desc": "龟壳上天生铜钱纹，寓意招财进宝。"
+    },
+    {
+      "name": "长江白鲟",
+      "rarity": 3,
+      "desc": "长吻如剑的远古来客，罕见至极。"
+    },
+    {
+      "name": "中华鲟",
+      "rarity": 3,
+      "desc": "披甲带刺的江中巨兽，气场十足。"
+    },
+    {
+      "name": "金龙鱼",
+      "rarity": 3,
+      "desc": "通体金光，鳞片大如钱币，富贵逼人。"
+    },
+    {
+      "name": "金鱼",
+      "rarity": 0,
+      "desc": "橙红小团子，尾巴像裙摆一样飘。",
+      "alias": "小金鱼"
+    },
+    {
+      "name": "鳜鱼",
+      "rarity": 1,
+      "desc": "青绿斑纹的淡水贵族，肉质鲜美。"
+    },
+    {
+      "name": "河豚",
+      "rarity": 1,
+      "desc": "圆滚滚带小刺，受惊就鼓成球。"
+    },
+    {
+      "name": "美西螈",
+      "rarity": 2,
+      "desc": "粉色羽鳃的微笑天使，其实是蝾螈。",
+      "alias": "六角恐龙"
+    },
+    {
+      "name": "孔雀鲈",
+      "rarity": 2,
+      "desc": "尾鳍带眼斑，开屏时像孔雀。"
+    },
+    {
+      "name": "帝王蟹",
+      "rarity": 2,
+      "desc": "深海霸主，钳子能夹碎贝壳。"
+    },
+    {
+      "name": "海月水母",
+      "rarity": 3,
+      "desc": "通体发蓝光，像一盏漂流的灯。",
+      "alias": "蓝光水母"
+    },
+    {
+      "name": "大海马",
+      "rarity": 3,
+      "desc": "金色小海马，尾巴卷成问号。",
+      "alias": "金海马"
+    },
+    {
+      "name": "达氏鲟",
+      "rarity": 4,
+      "desc": "传说龙王打盹时垂入塘中的一根金须，绕着明珠。",
+      "alias": "龙王的胡须"
+    },
+    {
+      "name": "昭和锦鲤",
+      "rarity": 4,
+      "desc": "活了千年的锦鲤之王，鳍如火焰，须如龙髯。",
+      "alias": "千年锦鲤王"
+    },
+    {
+      "name": "漂流瓶",
+      "rarity": 4,
+      "desc": "瓶中藏着一扇小门，打开能去任何地方。",
+      "alias": "任意门漂流瓶"
+    },
+    {
+      "name": "鲸鲨",
+      "rarity": 4,
+      "desc": "温柔的巨人，身上洒满星星斑点。"
+    },
+    {
+      "name": "半月斗鱼",
+      "rarity": 4,
+      "desc": "传说中凤凰落羽化成的鱼，鳍如火焰。",
+      "alias": "凤凰鱼"
+    }
+  ],
+  "cuts": {
+    "perfect": [
+      30,
+      58,
+      80,
+      94
+    ],
+    "good": [
+      42,
+      70,
+      86,
+      96
+    ],
+    "normal": [
+      52,
+      78,
+      91,
+      98
+    ]
+  },
+  "boost": {
+    "rodPerLevel": 2,
+    "baitPerTier": 3,
+    "spotPerTier": 4,
+    "weather": {
+      "小雨": 4,
+      "雾": 2,
+      "大风": -2
+    },
+    "night": 3,
+    "dawnDusk": 2,
+    "comboCap": 5,
+    "comboCapTrait": 10,
+    "king": 8,
+    "diminishScale": 15,
+    "diminishDivisor": 20,
+    "cutFloor": 5
+  },
+  "traits": [
+    {
+      "key": "prismatic",
+      "name": "棱彩",
+      "below": 3,
+      "multiplier": 4
+    },
+    {
+      "key": "glow",
+      "name": "发光",
+      "below": 12,
+      "multiplier": 2
+    },
+    {
+      "key": "alternate",
+      "name": "异色",
+      "below": 30,
+      "multiplier": 1.5
+    }
+  ],
+  "luck": [
+    {
+      "key": "split",
+      "below": 3,
+      "ptsMultiplier": 3,
+      "gain": 3
+    },
+    {
+      "key": "golden",
+      "below": 6,
+      "ptsMultiplier": 3
+    },
+    {
+      "key": "blessing",
+      "below": 9,
+      "noCooldown": true
+    }
+  ],
+  "spots": [
+    {
+      "name": "村口池塘",
+      "unlock": 0,
+      "up": [
+        "小鲫鱼",
+        "小鲤鱼",
+        "金鱼",
+        "锦鲤"
+      ]
+    },
+    {
+      "name": "江边深潭",
+      "unlock": 30,
+      "up": [
+        "鲶鱼",
+        "鳜鱼",
+        "大鲵",
+        "中华鲟"
+      ]
+    },
+    {
+      "name": "月光海湾",
+      "unlock": 100,
+      "up": [
+        "银龙鱼",
+        "海月水母",
+        "大海马",
+        "鲸鲨"
+      ]
+    },
+    {
+      "name": "芦苇浅滩",
+      "unlock": 200,
+      "up": [
+        "泥鳅",
+        "黄鳝",
+        "金钱龟",
+        "美西螈"
+      ]
+    },
+    {
+      "name": "深渊海沟",
+      "unlock": 400,
+      "up": [
+        "帝王蟹",
+        "孔雀鲈",
+        "达氏鲟",
+        "半月斗鱼"
+      ]
+    }
+  ],
+  "spotUpMultiplier": 3,
+  "seasons": [
+    {
+      "name": "冬汛",
+      "up": [
+        "鲶鱼",
+        "鳜鱼",
+        "中华鲟",
+        "长江白鲟"
+      ]
+    },
+    {
+      "name": "冬汛",
+      "up": [
+        "鲶鱼",
+        "鳜鱼",
+        "中华鲟",
+        "长江白鲟"
+      ]
+    },
+    {
+      "name": "春汛",
+      "up": [
+        "小鲫鱼",
+        "小鲤鱼",
+        "锦鲤",
+        "金鱼"
+      ]
+    },
+    {
+      "name": "春汛",
+      "up": [
+        "小鲫鱼",
+        "小鲤鱼",
+        "锦鲤",
+        "金鱼"
+      ]
+    },
+    {
+      "name": "春汛",
+      "up": [
+        "小鲫鱼",
+        "小鲤鱼",
+        "锦鲤",
+        "金鱼"
+      ]
+    },
+    {
+      "name": "夏汛",
+      "up": [
+        "鲈鱼",
+        "草鱼",
+        "黑鱼",
+        "黄鳝"
+      ]
+    },
+    {
+      "name": "夏汛",
+      "up": [
+        "鲈鱼",
+        "草鱼",
+        "黑鱼",
+        "黄鳝"
+      ]
+    },
+    {
+      "name": "夏汛",
+      "up": [
+        "鲈鱼",
+        "草鱼",
+        "黑鱼",
+        "黄鳝"
+      ]
+    },
+    {
+      "name": "秋汛",
+      "up": [
+        "银龙鱼",
+        "金龙鱼",
+        "昭和锦鲤",
+        "半月斗鱼"
+      ]
+    },
+    {
+      "name": "秋汛",
+      "up": [
+        "银龙鱼",
+        "金龙鱼",
+        "昭和锦鲤",
+        "半月斗鱼"
+      ]
+    },
+    {
+      "name": "秋汛",
+      "up": [
+        "银龙鱼",
+        "金龙鱼",
+        "昭和锦鲤",
+        "半月斗鱼"
+      ]
+    },
+    {
+      "name": "冬汛",
+      "up": [
+        "鲶鱼",
+        "鳜鱼",
+        "中华鲟",
+        "长江白鲟"
+      ]
+    }
+  ],
+  "seasonUpMultiplier": 2,
+  "rods": [
+    {
+      "tier": 1,
+      "name": "竹木手竿",
+      "upgradeCost": 80
+    },
+    {
+      "tier": 2,
+      "name": "玻璃钢竿",
+      "upgradeCost": 180
+    },
+    {
+      "tier": 3,
+      "name": "低碳素竿",
+      "upgradeCost": 360
+    },
+    {
+      "tier": 4,
+      "name": "中碳素竿",
+      "upgradeCost": 620
+    },
+    {
+      "tier": 5,
+      "name": "高碳素竿",
+      "upgradeCost": 1000
+    },
+    {
+      "tier": 6,
+      "name": "超高碳竿",
+      "upgradeCost": 1600
+    },
+    {
+      "tier": 7,
+      "name": "纳米硼纤维竿",
+      "upgradeCost": 2500
+    },
+    {
+      "tier": 8,
+      "name": "钛合金竿",
+      "upgradeCost": null
+    }
+  ],
+  "baits": [
+    {
+      "name": "商品面饵",
+      "price": 0
+    },
+    {
+      "name": "蚯蚓",
+      "price": 30
+    },
+    {
+      "name": "活虾饵",
+      "price": 80
+    },
+    {
+      "name": "红虫",
+      "price": 150
+    },
+    {
+      "name": "沙蚕",
+      "price": 300
+    }
+  ],
+  "rodTraits": [
+    {
+      "key": "lucky",
+      "label": "幸运型 · 幸运事件×2"
+    },
+    {
+      "key": "combo",
+      "label": "连击型 · 连击上限10"
+    },
+    {
+      "key": "magnet",
+      "label": "磁吸型 · 词条鱼×1.8"
+    }
+  ],
+  "rodTraitCosts": [
+    0,
+    200,
+    400
+  ],
+  "treasures": [
+    "青花瓷片",
+    "铜钱",
+    "玉佩",
+    "珍珠",
+    "金币",
+    "银锭",
+    "玛瑙",
+    "珊瑚枝",
+    "夜明珠",
+    "藏宝图碎片"
+  ],
+  "treasureSourceSpecies": "漂流瓶",
+  "dailyQuestTiers": [
+    {
+      "count": 5,
+      "reward": 20
+    },
+    {
+      "count": 15,
+      "reward": 50
+    },
+    {
+      "count": 30,
+      "reward": 120
+    }
+  ],
+  "achievements": [
+    {
+      "name": "初入江湖",
+      "desc": "钓到第一条鱼",
+      "type": "total",
+      "value": 1
+    },
+    {
+      "name": "小有收获",
+      "desc": "累计 30 条",
+      "type": "total",
+      "value": 30
+    },
+    {
+      "name": "百竿老手",
+      "desc": "累计 100 条",
+      "type": "total",
+      "value": 100
+    },
+    {
+      "name": "千竿宗师",
+      "desc": "累计 1000 条",
+      "type": "total",
+      "value": 1000
+    },
+    {
+      "name": "稀有猎手",
+      "desc": "钓到稀有鱼",
+      "type": "best",
+      "value": 2
+    },
+    {
+      "name": "史诗收藏家",
+      "desc": "钓到史诗鱼",
+      "type": "best",
+      "value": 3
+    },
+    {
+      "name": "传说猎手",
+      "desc": "钓到传说鱼",
+      "type": "best",
+      "value": 4
+    },
+    {
+      "name": "发光之缘",
+      "desc": "钓到发光词条",
+      "type": "trait",
+      "value": "发光"
+    },
+    {
+      "name": "棱彩之光",
+      "desc": "钓到棱彩词条",
+      "type": "trait",
+      "value": "棱彩"
+    },
+    {
+      "name": "图鉴过半",
+      "desc": "收集 15 种",
+      "type": "distinct",
+      "value": 15
+    },
+    {
+      "name": "图鉴大师",
+      "desc": "集齐 30 种",
+      "type": "distinct",
+      "value": 30
+    }
+  ]
+}

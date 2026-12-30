@@ -1,4 +1,12 @@
-const VERSION = "2026-12-30.261";
+const VERSION = "2026-12-30.262";
+import FISH_CONTENT from "../content/fish-content.json";
+// Derived views over the single content source (content/fish-content.json)
+const FISH_TIERS = FISH_CONTENT.rarities.map((r) => ({ rarity: r.id, label: r.label, pts: r.pts,
+  names: FISH_CONTENT.species.filter((sp) => sp.rarity === r.id).map((sp) => sp.name) }));
+const ROD_UPGRADE_COST = Object.fromEntries(FISH_CONTENT.rods.map((r) => [r.tier, r.upgradeCost]));
+const ROD_MAX = Math.max(...FISH_CONTENT.rods.map((r) => r.tier));
+const BAIT_PRICE = Object.fromEntries(FISH_CONTENT.baits.map((b, i) => [i, b.price]));
+const SPOT_UNLOCK = FISH_CONTENT.spots.map((sp) => sp.unlock);
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -585,16 +593,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const g = this.sql.exec("SELECT total, rod, bait, spot, bait_owned FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
       const prow = this.pointsRow(att.clientId);
       let points = prow ? prow.points : 0;
-      const ROD_COST = [0, 80, 180, 360, 620, 1000, 1600, 2500];
-      if (msg.action === "buy_rod" && g.rod < 8) {
-        const cost = ROD_COST[g.rod];
+      if (msg.action === "buy_rod" && g.rod < ROD_MAX) {
+        const cost = ROD_UPGRADE_COST[g.rod];
         if (points < cost) { ws.send(JSON.stringify({ type: "error", text: "积分不够，升级鱼竿还差 " + (cost - points) + " 分" })); return; }
         points -= cost;
         this.sql.exec("UPDATE points SET points = ? WHERE client_id = ?", points, att.clientId);
         this.sql.exec("UPDATE fishers SET rod = rod + 1 WHERE client_id = ?", att.clientId);
       } else if (msg.action === "buy_bait") {
-        const BAIT = { 0: 0, 1: 30, 2: 80, 3: 150, 4: 300 };
-        const cost = BAIT[msg.bait];
+        const cost = BAIT_PRICE[msg.bait];
         if (cost === undefined) return;
         const ownedMask = (g.bait_owned || 0) | (g.bait ? (1 << g.bait) : 0);
         if (msg.bait && !(ownedMask & (1 << msg.bait))) {
@@ -605,7 +611,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         }
         this.sql.exec("UPDATE fishers SET bait = ? WHERE client_id = ?", msg.bait, att.clientId);
       } else if (msg.action === "set_spot") {
-        const need = [0, 30, 100, 200, 400][msg.spot];
+        const need = SPOT_UNLOCK[msg.spot];
         if (need === undefined) return;
         const cnt = this.sql.exec("SELECT COUNT(*) AS n FROM fish_catches WHERE client_id = ?", att.clientId).toArray()[0].n;
         if (cnt < need) { ws.send(JSON.stringify({ type: "error", text: "累计钓满 " + need + " 条才能去这个钓点（当前 " + cnt + " 条）" })); return; }
@@ -647,35 +653,31 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         return;
       }
       const quality = reaction < 350 ? "perfect" : reaction < 700 ? "good" : "normal";
-      const FISH = [
-        { rarity: 0, label: "普通", pts: 2, names: ["小鲫鱼", "小鲤鱼", "泥鳅", "青虾", "三角帆蚌", "金鱼"] },
-        { rarity: 1, label: "优良", pts: 5, names: ["鲈鱼", "草鱼", "黑鱼", "鲶鱼", "黄鳝", "鳜鱼", "河豚"] },
-        { rarity: 2, label: "稀有", pts: 12, names: ["锦鲤", "银龙鱼", "大鲵", "金钱龟", "美西螈", "孔雀鲈", "帝王蟹"] },
-        { rarity: 3, label: "史诗", pts: 30, names: ["长江白鲟", "中华鲟", "金龙鱼", "海月水母", "大海马"] },
-        { rarity: 4, label: "传说", pts: 100, names: ["达氏鲟", "昭和锦鲤", "漂流瓶", "鲸鲨", "半月斗鱼"] },
-      ];
+      const FISH = FISH_TIERS;
       const gear = this.sql.exec("SELECT rod, bait, spot, combo, rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] || { rod: 1, bait: 0, spot: 0, combo: 0 };
       const wx = fishWeather();
-      const boost = (gear.rod - 1) * 2 + gear.bait * 3 + gear.spot * 4
-        + (wx.w === "小雨" ? 4 : wx.w === "雾" ? 2 : wx.w === "大风" ? -2 : 0)
-        + (wx.night ? 3 : wx.dawnDusk ? 2 : 0)
-        + Math.min(gear.combo || 0, (gear.rod_trait||"").includes("combo") ? 10 : 5) + (wx.king ? 8 : 0);
-      const baseCuts = quality === "perfect" ? [30, 58, 80, 94] : quality === "good" ? [42, 70, 86, 96] : [52, 78, 91, 98];
-      const effBoost = boost > 0 ? 15 * (1 - Math.exp(-boost / 20)) : boost;
-      const cuts = baseCuts.map((c) => Math.max(5, c - effBoost));
+      const B = FISH_CONTENT.boost;
+      const boost = (gear.rod - 1) * B.rodPerLevel + gear.bait * B.baitPerTier + gear.spot * B.spotPerTier
+        + (B.weather[wx.w] || 0)
+        + (wx.night ? B.night : wx.dawnDusk ? B.dawnDusk : 0)
+        + Math.min(gear.combo || 0, (gear.rod_trait||"").includes("combo") ? B.comboCapTrait : B.comboCap) + (wx.king ? B.king : 0);
+      const baseCuts = FISH_CONTENT.cuts[quality];
+      const effBoost = boost > 0 ? B.diminishScale * (1 - Math.exp(-boost / B.diminishDivisor)) : boost;
+      const cuts = baseCuts.map((c) => Math.max(B.cutFloor, c - effBoost));
       const roll = Math.random() * 100;
-      const tier = roll < cuts[0] ? FISH[0] : roll < cuts[1] ? FISH[1] : roll < cuts[2] ? FISH[2] : roll < cuts[3] ? FISH[3] : FISH[4];
+      const tier = FISH[cuts.findIndex((c) => roll < c)] || FISH[FISH.length - 1];
       const traitRoll = Math.random() * 100;
       const tm = (gear.rod_trait||"").includes("magnet") ? 1.8 : 1;
-      const trait = traitRoll < 3 * tm ? "prismatic" : traitRoll < 12 * tm ? "glow" : traitRoll < 30 * tm ? "alternate" : "normal";
-      const traitName = { prismatic: "棱彩", glow: "发光", alternate: "异色", normal: "" }[trait];
+      const traitCfg = FISH_CONTENT.traits.find((t) => traitRoll < t.below * tm) || null;
+      const trait = traitCfg ? traitCfg.key : "normal";
+      const traitName = traitCfg ? traitCfg.name : "";
       const fish = traitName + pickSpecies(tier.names, gear.spot);
-      let pts = Math.round(tier.pts * { prismatic: 4, glow: 2, alternate: 1.5, normal: 1 }[trait]);
+      let pts = Math.round(tier.pts * (traitCfg ? traitCfg.multiplier : 1));
       const luckRoll = Math.random() * 100;
       const lm = (gear.rod_trait||"").includes("lucky") ? 2 : 1;
-      const luck = luckRoll < 3 * lm ? "split" : luckRoll < 6 * lm ? "golden" : luckRoll < 9 * lm ? "blessing" : null;
-      if (luck === "golden") pts *= 3;
-      if (luck === "split") pts *= 3;
+      const luckCfg = FISH_CONTENT.luck.find((l) => luckRoll < l.below * lm) || null;
+      const luck = luckCfg ? luckCfg.key : null;
+      if (luckCfg && luckCfg.ptsMultiplier) pts *= luckCfg.ptsMultiplier;
       const weight = Math.round((0.1 + Math.random() * (tier.rarity + 1) * 1.8) * 10) / 10;
       const total = (f ? f.total : 0) + (luck === "split" ? 3 : 1);
       const best = Math.max(f ? f.best : 0, tier.rarity);
@@ -701,9 +703,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         "INSERT INTO points (client_id, name, points, streak, last_day) VALUES (?, ?, ?, 0, NULL) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, points = excluded.points",
         att.clientId, att.name, points);
       let treasure = null;
-      if (fish.replace(/^(棱彩|发光|异色)/, "") === "漂流瓶") {
-        const TREASURES = ["青花瓷片","铜钱","玉佩","珍珠","金币","银锭","玛瑙","珊瑚枝","夜明珠","藏宝图碎片"];
-        treasure = TREASURES[Math.floor(Math.random() * TREASURES.length)];
+      if (fish.replace(/^(棱彩|发光|异色)/, "") === FISH_CONTENT.treasureSourceSpecies) {
+        treasure = FISH_CONTENT.treasures[Math.floor(Math.random() * FISH_CONTENT.treasures.length)];
         this.sql.exec("INSERT INTO treasures (client_id, item, n) VALUES (?, ?, 1) ON CONFLICT(client_id, item) DO UPDATE SET n = n + 1", att.clientId, treasure);
       }
       ws.send(JSON.stringify({ type: "fish_result", treasure, fish, rarity: tier.rarity, label: tier.label,
@@ -721,35 +722,29 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (casts < 2) return;
       const gear = this.sql.exec("SELECT rod, bait, spot, rod_trait, last_cast FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
       if (!gear) return;
-      const FISH = [
-        { rarity: 0, pts: 2, names: ["小鲫鱼", "小鲤鱼", "泥鳅", "青虾", "三角帆蚌", "金鱼"] },
-        { rarity: 1, pts: 5, names: ["鲈鱼", "草鱼", "黑鱼", "鲶鱼", "黄鳝", "鳜鱼", "河豚"] },
-        { rarity: 2, pts: 12, names: ["锦鲤", "银龙鱼", "大鲵", "金钱龟", "美西螈", "孔雀鲈", "帝王蟹"] },
-        { rarity: 3, pts: 30, names: ["长江白鲟", "中华鲟", "金龙鱼", "海月水母", "大海马"] },
-        { rarity: 4, pts: 100, names: ["达氏鲟", "昭和锦鲤", "漂流瓶", "鲸鲨", "半月斗鱼"] },
-      ];
+      const FISH = FISH_TIERS;
       const wx = fishWeather();
-      const boost = (gear.rod - 1) * 2 + gear.bait * 3 + gear.spot * 4 + (wx.w === "小雨" ? 4 : wx.w === "雾" ? 2 : wx.w === "大风" ? -2 : 0) + (wx.night ? 3 : wx.dawnDusk ? 2 : 0) + (wx.king ? 8 : 0);
-      const effBoost = boost > 0 ? 15 * (1 - Math.exp(-boost / 20)) : boost;
-      const cuts = [52, 78, 91, 98].map((c) => Math.max(5, c - effBoost));
+      const B = FISH_CONTENT.boost;
+      const boost = (gear.rod - 1) * B.rodPerLevel + gear.bait * B.baitPerTier + gear.spot * B.spotPerTier + (B.weather[wx.w] || 0) + (wx.night ? B.night : wx.dawnDusk ? B.dawnDusk : 0) + (wx.king ? B.king : 0);
+      const effBoost = boost > 0 ? B.diminishScale * (1 - Math.exp(-boost / B.diminishDivisor)) : boost;
+      const cuts = FISH_CONTENT.cuts.normal.map((c) => Math.max(B.cutFloor, c - effBoost));
       const tm = (gear.rod_trait || "").includes("magnet") ? 1.8 : 1;
       let totalPts = 0, bestFish = null;
       for (let i = 0; i < casts; i++) {
         const roll = Math.random() * 100;
-        const tier = roll < cuts[0] ? FISH[0] : roll < cuts[1] ? FISH[1] : roll < cuts[2] ? FISH[2] : roll < cuts[3] ? FISH[3] : FISH[4];
+        const tier = FISH[cuts.findIndex((c) => roll < c)] || FISH[FISH.length - 1];
         const tr = Math.random() * 100;
-        const trait = tr < 3 * tm ? "prismatic" : tr < 12 * tm ? "glow" : tr < 30 * tm ? "alternate" : "normal";
-        const traitName = { prismatic: "棱彩", glow: "发光", alternate: "异色", normal: "" }[trait];
+        const traitCfg = FISH_CONTENT.traits.find((t) => tr < t.below * tm) || null;
+        const traitName = traitCfg ? traitCfg.name : "";
         const fish = traitName + pickSpecies(tier.names, gear.spot);
-        const pts = Math.round(tier.pts * { prismatic: 4, glow: 2, alternate: 1.5, normal: 1 }[trait]);
+        const pts = Math.round(tier.pts * (traitCfg ? traitCfg.multiplier : 1));
         totalPts += pts;
         if (!bestFish || tier.rarity > bestFish.rarity) bestFish = { fish, rarity: tier.rarity };
         const weight = Math.round((0.1 + Math.random() * (tier.rarity + 1) * 1.8) * 10) / 10;
         this.sql.exec("INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts) VALUES (?, ?, ?, ?, ?, ?)",
           att.clientId, att.name, fish, tier.rarity, weight, since + (i + 1) * 30000);
-        if (fish.replace(/^(棱彩|发光|异色)/, "") === "漂流瓶") {
-          const TREASURES = ["青花瓷片","铜钱","玉佩","珍珠","金币","银锭","玛瑙","珊瑚枝","夜明珠","藏宝图碎片"];
-          const item = TREASURES[Math.floor(Math.random() * TREASURES.length)];
+        if (fish.replace(/^(棱彩|发光|异色)/, "") === FISH_CONTENT.treasureSourceSpecies) {
+          const item = FISH_CONTENT.treasures[Math.floor(Math.random() * FISH_CONTENT.treasures.length)];
           this.sql.exec("INSERT INTO treasures (client_id, item, n) VALUES (?, ?, 1) ON CONFLICT(client_id, item) DO UPDATE SET n = n + 1", att.clientId, item);
         }
       }
@@ -767,11 +762,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const weekAgo = Date.now() - 7 * 86400e3;
       const boards = {
         total: topQ.map((r) => ({ name: r.name, v: r.total + " 条" })),
-        legend: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE rarity = 4 GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.n + " 条传说" })),
+        legend: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE rarity = " + (FISH_TIERS.length - 1) + " GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.n + " 条传说" })),
         trait: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE fish LIKE '异色%' OR fish LIKE '发光%' OR fish LIKE '棱彩%' OR fish LIKE '闪光%' GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.n + " 条词条鱼" })),
         heavy: this.sql.exec("SELECT name, fish, MAX(weight) AS w FROM fish_catches GROUP BY client_id ORDER BY w DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: r.fish + " " + r.w + " 斤" })),
         week: this.sql.exec("SELECT name, COUNT(*) AS n FROM fish_catches WHERE ts > ? GROUP BY client_id ORDER BY n DESC LIMIT 10", weekAgo).toArray().map((r) => ({ name: r.name, v: "本周 " + r.n + " 条" })),
-        score: this.sql.exec("SELECT name, SUM(CASE rarity WHEN 0 THEN 2 WHEN 1 THEN 5 WHEN 2 THEN 12 WHEN 3 THEN 30 ELSE 100 END) AS n FROM fish_catches GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: "渔获价值 " + r.n + " 分" })),
+        score: this.sql.exec("SELECT name, SUM(CASE rarity " + FISH_CONTENT.rarities.map((r) => "WHEN " + (r.id|0) + " THEN " + (r.pts|0)).join(" ") + " ELSE 0 END) AS n FROM fish_catches GROUP BY client_id ORDER BY n DESC LIMIT 10").toArray().map((r) => ({ name: r.name, v: "渔获价值 " + r.n + " 分" })),
       };
       const recentRaw = this.sql.exec("SELECT name, fish, rarity, weight, ts FROM fish_catches ORDER BY id DESC LIMIT 24").toArray();
       const recentQ = [];
@@ -802,12 +797,12 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "fish_trait") {
-      if (!att.clientId || !["lucky", "combo", "magnet"].includes(msg.trait)) return;
+      if (!att.clientId || !FISH_CONTENT.rodTraits.some((t) => t.key === msg.trait)) return;
       this.sql.exec("INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, 0, 0, 0) ON CONFLICT(client_id) DO NOTHING", att.clientId, att.name);
       const cur = this.sql.exec("SELECT rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0];
       const owned = cur && cur.rod_trait ? cur.rod_trait.split(",").filter(Boolean) : [];
       if (owned.includes(msg.trait)) { const pr0 = this.pointsRow(att.clientId); ws.send(JSON.stringify({ type: "fish_trait", ok: true, trait: msg.trait, traits: owned.join(","), points: pr0 ? pr0.points : 0 })); return; }
-      const cost = [0, 200, 400][Math.min(owned.length, 2)];
+      const cost = FISH_CONTENT.rodTraitCosts[Math.min(owned.length, FISH_CONTENT.rodTraitCosts.length - 1)];
       if (cost > 0) {
         const prow = this.pointsRow(att.clientId);
         if (!prow || prow.points < cost) { ws.send(JSON.stringify({ type: "fish_trait", ok: false, error: "积分不足，改装需 " + cost + " 分" })); return; }
@@ -820,7 +815,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       return;
     }
     if (msg.type === "fish_quest_claim") {
-      const TIERS = [[5,20],[15,50],[30,120]];
+      const TIERS = FISH_CONTENT.dailyQuestTiers.map((t) => [t.count, t.reward]);
       const qday = new Date(Date.now() + 8*3600e3).toISOString().slice(0,10);
       const qr = att.clientId ? this.sql.exec("SELECT quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
       const dayStart3 = Date.parse(qday + "T00:00:00+08:00");
@@ -869,7 +864,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           this.sql.exec("UPDATE points SET points = ? WHERE client_id = ?", points, att.clientId);
         }
         if (item.kind === "color") row.color = item.value; else row.frame = item.value;
-        this._presenceCache = null; this._presenceCache = null; this.sql.exec("UPDATE cosmetics SET name = ?, color = ?, frame = ?, owned = ? WHERE client_id = ?",
+        this._presenceCache = null; this.sql.exec("UPDATE cosmetics SET name = ?, color = ?, frame = ?, owned = ? WHERE client_id = ?",
           att.name, row.color, row.frame, JSON.stringify(owned), att.clientId);
         this.broadcastPresence();
       }
@@ -1723,15 +1718,10 @@ function botViolation(q) {
   for (const [re, why] of rules) if (re.test(q)) return why;
   return null;
 }function pickSpecies(names, spot) {
-  const UP = [["小鲫鱼","小鲤鱼","金鱼","锦鲤"],["鲶鱼","鳜鱼","大鲵","中华鲟"],["银龙鱼","海月水母","大海马","鲸鲨"],["泥鳅","黄鳝","金钱龟","美西螈"],["帝王蟹","孔雀鲈","达氏鲟","半月斗鱼"]];
-  const up = UP[spot] || [];
+  const up = (FISH_CONTENT.spots[spot] || {}).up || [];
   const month = new Date(Date.now() + 8 * 3600e3).getUTCMonth();
-  const SEASON = [["鲶鱼","鳜鱼","中华鲟","长江白鲟"],["鲶鱼","鳜鱼","中华鲟","长江白鲟"],["小鲫鱼","小鲤鱼","锦鲤","金鱼"],
-    ["小鲫鱼","小鲤鱼","锦鲤","金鱼"],["小鲫鱼","小鲤鱼","锦鲤","金鱼"],["鲈鱼","草鱼","黑鱼","黄鳝"],
-    ["鲈鱼","草鱼","黑鱼","黄鳝"],["鲈鱼","草鱼","黑鱼","黄鳝"],["银龙鱼","金龙鱼","昭和锦鲤","半月斗鱼"],
-    ["银龙鱼","金龙鱼","昭和锦鲤","半月斗鱼"],["银龙鱼","金龙鱼","昭和锦鲤","半月斗鱼"],["鲶鱼","鳜鱼","中华鲟","长江白鲟"]];
-  const seasonUp = SEASON[month] || [];
-  let total = 0; const weights = names.map((n) => { const w = (up.includes(n) ? 3 : 1) * (seasonUp.includes(n) ? 2 : 1); total += w; return w; });
+  const seasonUp = (FISH_CONTENT.seasons[month] || {}).up || [];
+  let total = 0; const weights = names.map((n) => { const w = (up.includes(n) ? FISH_CONTENT.spotUpMultiplier : 1) * (seasonUp.includes(n) ? FISH_CONTENT.seasonUpMultiplier : 1); total += w; return w; });
   let r = Math.random() * total;
   for (let i = 0; i < names.length; i++) { r -= weights[i]; if (r < 0) return names[i]; }
   return names[names.length - 1];
