@@ -1,5 +1,5 @@
 // v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
-const VERSION = "2026-12-30.275";
+const VERSION = "2026-12-30.276";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
@@ -159,7 +159,7 @@ export class ChatRoom {
     // schema gate: wake reads 1 meta row, skips ~90 DDL. New table/col MUST bump version.
     try {
       const v = this.db.queryOne("schema", "version_check", "SELECT value FROM schema_meta WHERE key = 'version'");
-      if (v && Number(v.value) >= 20270105) return;
+      if (v && Number(v.value) >= 20270106) return;
     } catch (e) {}
     this.db.execute("schema", "create", 
       "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL)"
@@ -252,8 +252,13 @@ export class ChatRoom {
     this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS quota_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL DEFAULT 0)");
     this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_quota_config_updated ON quota_config(updated_at)");
     // v272 身份绑定表：client_id 主键点查，key 只存哈希。
-    this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS identity_keys (client_id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, created INTEGER NOT NULL)");
-    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270105')");
+    // v276 加 authed：是否曾成功带 key 验证。v272 部署时在线旧页面自动重连触发
+    // TOFU 绑定、旧 JS 丢弃 identity_key 下发，key 永久丢失、全员被拒（系统性）；
+    // 从未 authed 的绑定允许无 key 限频重绑轮换，authed 后无/错 key 一律拒绝。
+    this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS identity_keys (client_id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, created INTEGER NOT NULL, authed INTEGER NOT NULL DEFAULT 0)");
+    const icols = this.db.queryAll("schema", "pragma", "PRAGMA table_info(identity_keys)").map((r) => r.name);
+    if (!icols.includes("authed")) this.db.execute("schema", "alter", "ALTER TABLE identity_keys ADD COLUMN authed INTEGER NOT NULL DEFAULT 0");
+    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270106')");
   }
 
   memberRow(clientId) {
@@ -1014,13 +1019,25 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       let issuedIdentityKey = null;
       if (myClient && att.verifiedClientId !== myClient) {
         const bound = this.db.queryOne("identity", "select_identity_keys",
-          "SELECT key_hash FROM identity_keys WHERE client_id = ?", myClient);
+          "SELECT key_hash, authed FROM identity_keys WHERE client_id = ?", myClient);
         if (bound) {
           const presented = clean(msg.identityKey, 80);
           const okKey = presented && timingSafeEq(await sha256Hex(presented), bound.key_hash);
-          if (!okKey) {
+          if (okKey) {
+            if (!bound.authed) this.db.execute("identity", "update_identity_keys",
+              "UPDATE identity_keys SET authed = 1 WHERE client_id = ?", myClient);
+          } else if (!presented && !bound.authed
+              && this.rateOk(ws, { ...att, clientId: myClient }, "identityRebind", 3, 86400000)) {
+            // v276 迁移重绑：绑定从未成功验过 key（v272 旧页面丢 key 的受害者），
+            // 无 key 轮换新 key 下发；下次带 key join 成功即 authed 锁定。
+            // 带错 key 不走此路（冒领仍拒绝）；重绑限频 3 次/天/身份。
+            issuedIdentityKey = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, "");
+            this.db.execute("identity", "update_identity_keys",
+              "UPDATE identity_keys SET key_hash = ?, created = ? WHERE client_id = ?",
+              await sha256Hex(issuedIdentityKey), Date.now(), myClient);
+          } else {
             if (!this.rateOk(ws, { ...att, clientId: myClient }, "identityFail", 5, 600000)) { try { ws.close(1008, "identity"); } catch {} return; }
-            ws.send(JSON.stringify({ type: "error", text: "身份验证失败：这个身份已绑定其他浏览器，换个昵称重新进入或联系房主重置" }));
+            ws.send(JSON.stringify({ type: "error", text: "身份验证失败：这个身份已绑定其他浏览器，可在我的资料里用找回码迁移，或联系房主重置" }));
             return;
           }
         } else {

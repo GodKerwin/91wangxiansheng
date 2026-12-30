@@ -16,15 +16,25 @@
 
 ---
 
+## v276 — 2026-12-30（身份验证系统性失败修复 + 纯 CSS 皮革按钮）
+- commit: 未推送（本地分支 `feat/buttons-css-v276`，VERSION `2026-12-30.276`，SW cache v112，schema 20270105→20270106）
+- 身份根因: v272 部署时在线旧页面自动重连，服务端 TOFU 绑定 clientId 并下发 identity_key，旧 JS 不认识该消息直接丢弃，key 永久丢失；刷新后新前端有 clientId 无 key，被永久拒绝「身份已绑定其他浏览器」——所有部署时在线/开着旧标签页的用户中招，非个人换浏览器。服务端带 key 重连本地实测正常，链路字段名/存储键一致。
+- 做了什么: ①identity_keys 加 authed 列（曾成功带 key 验证）；从未 authed 的绑定允许无 key 限频重绑轮换新 key（3 次/天/身份），带 key 成功即 authed 锁定，之后无/错 key 一律拒绝（冒领仍拒绝，带错 key 不走重绑）。②自助找回：我的资料新增身份找回码（clientId.key）查看/复制，换浏览器粘贴导入后刷新迁移资产；身份失败时自动打开资料页引导导入。③前端 join 前重读 localStorage key + storage 事件同步（多标签页一页绑定另一页内存为空）。④纯 CSS 皮革按钮体系（用户选 A 版小徽章，按 buttons-redo 预览）：弃按钮贴图拼接/拉伸，渐变+内高光/内阴影+虚线缝线+铜铆钉背景层；页签木托盘分段、chips 三态、宽按钮四态（抛竿深青/等待·冷却棕/提竿红，新增 waiting 类）、领取橙皮革、外出收获确认深青皮革；咬钩红圆标改橙色小胶囊徽章「! 咬钩了」浮漂上方弹跳。⑤删按钮贴图素材 btnTeal/btnOrange/btnCream/btnOrangeGold（确认无其它引用），fish-ui-assets.js 63,939B→47,944B（-15,995B）；index.html 400,233B→406,513B（CSS+找回码 UI）。
+- 测试实测: 本地 wrangler 旧库（v275 绑定未 authed）升级 v276：无 key 重绑成功下发新 key、新 key 重连 authed 锁定、authed 后无 key 拒绝、错 key 冒领拒绝、新用户首绑/带 key 重连/无 key 拒绝、找回码解析+换浏览器导入 join 成功，9/9 PASS。qa 静态相关项与渲染核见 PR 说明。
+- 未验证: 生产存量绑定中已 authed 与未 authed 比例（本地无法核生产库）；真机按钮观感待所有者实看；生产未部署。
+- 回滚: 回滚 v275 后 authed 列旧代码忽略，但未 authed 用户重绑通道关闭、身份失败回归，不建议；无数据破坏。
+
 ## v275 — 2026-12-30（钓鱼条数口径一致修复）
-- commit: 未推送（本地分支 `fix/fish-count-consistency`，VERSION `2026-12-30.275`，SW cache v111，无 schema/SQL 变更）
+- commit: `6b12c3b`（PR #5 合并，VERSION `2026-12-30.275`，SW cache v111，无 schema/SQL 变更）
+- 生产验证: chat 200、sw.js?v=275、SW chat-cache-v111、主页 200、错误 token 403（2026-12-30 合并后核）。
 - 做了什么: 用户实报「钓鱼条数还是有点问题」排查：①排行榜总条数等六榜只读 fish_board_agg，未结算 batch（攒批 ≤10 分钟）不计入，挂机中榜单比「我共钓」少未 flush 的量，公共快照再缓存 60s；改 publicBoards 合并内存 batch 增量（总/传说+/词条/本周/价值/最重，零新增 SQL，查询 LIMIT 10→30 后合并排序取 10），钓获/补钓后失效公共快照下次开面板重建。②前端分裂鱼钩（一竿三条）图鉴增量只 +1，改按实际条数 +3。③前端 fishGear.total 钓获后不同步（钓点解锁显示/本地缓存旧值），改同步 m.total。④前端 me.best 误用重量与稀有度比大小，改用 rarity。⑤UI：选中态 chips/页签/领取按钮方角修复（用户截图实报深渊海沟/路亚假饵方正违和：border-image 不受 border-radius 裁剪；改圆角胶囊+贴图按高度等比居中铆钉不变形+渐变兜底，抛竿/收获确认保留九宫格）。
 - 测试实测: 本地 wrangler 新鲜 persist 造数据对账（修前）：手动 1 竿 total/me/species/collection/quest 全 =1 但 boards.total=[]（batch 未 flush+快照缓存）；补钓 10 竿 casts/summary 合计/me/species/collection/quest 全 =10，boards 仍 []；重复补钓被 last_catchup 挡住 0 响应；直查本地库 fishers/agg/collection/catches 对账一致。修后复测见 PR 说明。
 - 未验证: 生产存量 agg/collection/fishers 历史偏差（本地无法核生产库）；真机观感待所有者实看。
 - 回滚: 纯代码+版本号，无数据变更，回滚 v274 无兼容问题。
 
 ## v274 — 2026-12-30（钓鱼动态竿线漂 + 渔具卡 + 钓获卡/按钮/图鉴修复）
-- commit: 未推送（本地分支 `feat/fishing-dynamic-v274`，钓点图重绘另一路整合后由父代理推；VERSION `2026-12-30.274`，SW cache v110，无 schema/SQL 变更，额度不动）
+- commit: `7de63ff`（PR #4 合并，VERSION `2026-12-30.274`，SW cache v110，无 schema/SQL 变更，额度不动）
+- 生产验证: chat 200、sw.js?v=274、SW chat-cache-v110、主页 200、错误 token 403（2026-12-30 合并后核）。
 - 做了什么: ①动态竿线漂（用户定规：钓点图换无竿无漂无线版、图 key 不变 pond/spot1-6，竿/线/漂动态生成）：竿用现有 rod 图 10 档克制变色（去辉光 drop-shadow 发光、统一接触阴影、保留材质色差），竿尖锚点随竿图定位（图右上 98.5%/3.5%）；鱼线 SVG 竿尖→浮漂细线微垂弧线；浮漂 CSS 小浮漂（高光/内阴影/水面影）档位皮肤换色红白→…→紫玉。状态动画真实克制：抛竿落水短促落定（无抛物线飞漂）、等待极轻微起伏 ±1.5px/3.8s 慢周期、咬钩下沉轻倾+「!」、提竿弯竿漂起、idle 无漂无线；无放射光圈/粒子/发光信号。②落点安全区：每钓点水面多边形（塘容器百分比坐标，按现图构图估算并注释，避岸/荷叶/礁石/码头；pond 原浮漂 62.6/65、深渊海沟饵漂 45.6/60.7 在区内），抛竿区内拒绝采样随机落点、浮漂必在水里，配置前端常量 `SPOT_SAFE_ZONES`。③渔具卡（现网无、新增）：品质色带（1-3 蓝/4-6 紫/7-8 金/9-10 橙红）/星级/属性（稀有加成=(档-1)×rodPerLevel 真实口径）/竿图缩略/品质标，面板与塘框边框随档。④钓获卡底部切字修：卡高自适应（height:auto+max-height calc(100%-12px)+可滚不截断、鱼图限高桌面 98/手机 72）+木框羊皮纸底/鱼图投影/品质边框稀有度分档（普通不寒酸），去放射光/粒子。⑤皮革按钮九宫格：border-image 切角（抛竿/chips/页签/领取/外出收获确认，铆钉不变形、中段拉伸），素材未加载走渐变兜底。⑥图鉴神话卡顶部紫色装饰条去掉（金边浅紫底保留）；⑦图鉴品质底色恢复（用户实报稀有/史诗全米白：根因 v273 `#fish-modal .dex-cell` 米白底以 ID 特异性盖掉 `.dex-cell.rX` 品质底/边框/d-count 色；v274 同级特异性恢复各稀有度浅底与边框呼应、未解锁剪影卡保持灰、词条页底色同步）。⑧版本四处同步 v274（VERSION/引用 ?v=274×5 含 fish-content/sw.js?v=274/SW cache v110），面板缓存 key 同步 v274。素材台账登记钓点图重绘（AI 编辑去竿漂线）。
 - 测试实测: 本地 wrangler dev --local（8799 LOCAL_DEV:1+QA_METRICS:1+测试 secret 经 --var 未入库，8800 隔离实例）。新增 qa/fish-dynamic-test.mjs 全过：安全区每钓点采样 2000 点全在多边形内（distinct ≥1972）+两参考点在区内、五状态机结构、竿 10 档无辉光、浮漂皮肤 10 档、渔具卡/钓获卡不切字/九宫格/图鉴去紫条结构、图鉴各稀有度底色级联模拟胜出色断言（r0 #eef3f6/r1 #d2f5e0/r2 #bfe6ff/r3 #ddc8ff/r4 #ffe1a0/r5 #f3e8ff/locked #e9e6dc）。现有 qa 全绿：fish-ui、fish-panel-cache、profile-card-ui、fish、broadcast、poll、member、v267（CHAT_WS 指定）、v268（单元+集成）、fish-expansion-sim、security 26/26（需 MUSIC_TOKEN 占位 var，否则音乐签名项 503 环境问题与本版无关）、theme OK、fish-content sync --check in sync、node --check 服务端+内联 JS。钓鱼流程多钓点多档位实测 7/7：本地种子 7 用户（total/agg 2000、积分 99999，本地 DB 直写、未入库），spot0-6 × rod1/3/5/7/8/9/10 逐个升级竿→切钓点→抛竿→咬钩提竿全上鱼。静态核：index ?v=274 共 5 处、fish-content.json?v=274 200、SW chat-cache-v110。
 - 未验证: 桌面 1280/手机 390 真机截图与动画观感（落点/线弧/漂皮肤/九宫格铆钉/钓获卡）待所有者浏览器实看；钓点图重绘未整合（本分支仍旧图，动态漂与旧图场景漂短暂并存，整合后消失）；安全区按现构图估算，重绘图构图若漂移需复核多边形；生产未部署。
