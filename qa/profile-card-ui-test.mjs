@@ -63,5 +63,9 @@ for (const [label, inner] of [["桌面1280", 260], ["手机390", 326.6]]) {
   ok(`${label} 卡宽不溢出视口`, inner + 40 <= (label === "桌面1280" ? 1280 : 390));
 }
 
+// v279 头像正圆防拉伸：p-head flex:1 只给文字区，头像固定52正圆
+ok("p-head flex:1 排除头像", html.includes("#profile-card .p-head > div:not(.p-avatar) { min-width:0; flex:1; }") && !html.includes("#profile-card .p-head > div { min-width:0; flex:1; }"));
+ok("资料卡头像52正圆", html.includes("#profile-card .p-avatar { width:52px; height:52px; flex:none; aspect-ratio:1;"));
+ok("全站头像 flex:none aspect-ratio", html.includes(".avatar, .o-avatar, .p-avatar, #me-avatar, #me-edit-preview { flex:none; aspect-ratio:1; }"));
 console.log(fail ? `\n${fail} FAIL` : "\nALL PASS");
 process.exit(fail ? 1 : 0);
