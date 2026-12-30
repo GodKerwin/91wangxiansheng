@@ -1,5 +1,5 @@
 // v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
-const VERSION = "2026-12-30.272";
+const VERSION = "2026-12-30.273";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
@@ -504,7 +504,10 @@ export class ChatRoom {
   // Recent catches: bounded in-memory list (24 raw), cold-loaded once,
   // updated on every catch. Display collapse happens in fish_board.
   pushRecent(entries) {
-    if (!this._recentCatches) this._recentCatches = [];
+    // v273 冷加载毒化修复：缓存未冷加载时不初始化空数组——否则 recentCatches()
+    // 误判缓存已热、永不查库，史诗播报条在 DO 重启后变空直至下次重启。
+    // 两处调用点都在 fish_catches 落库之后，冷加载 SELECT 能读到这些行，不新增行读。
+    if (!this._recentCatches) return;
     for (const e of entries) if (e.rarity >= 3) this._recentCatches.unshift(e);
     if (this._recentCatches.length > 24) this._recentCatches.length = 24;
   }
@@ -1309,6 +1312,9 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         weight, pts, points, total, quest: questNow, cooldown: luck === "blessing" ? 0 : 30, luck, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
       if (tier.rarity >= 3) {
         this.fishBroadcast(att.name, tier.rarity === MYTHIC_CFG.rarity ? "✦神话降临✦" : tier.label, fish, weight, pts);
+        // v273 史诗+ 实时推送最近上鱼列表（内存组装不查库），客户端播报条/列表即时更新，
+        // 不再等下次开面板拉 fish_board。播报规则不变（仍只有史诗+）。
+        this.broadcast({ type: "fish_recent", recent: this.recentCatches() });
       }
       return;
     }
@@ -1389,8 +1395,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           applySettlePayloads(this.db, FISH_TIERS, att.clientId, att.name, [payload]);
         });
       }
-      this.pushRecent(catchRows.slice(-24).reverse().map((r) =>
+      this.pushRecent(catchRows.slice(-24).map((r) =>
         ({ name: att.name, fish: r.fish, rarity: r.rarity, weight: r.weight, ts: r.ts })));
+      // v273 补钓含史诗+ 时推送最近上鱼（内存组装，不查库；冷缓存时 recentCatches 冷加载一次）
+      if (catchRows.some((r) => r.rarity >= 3))
+        this.broadcast({ type: "fish_recent", recent: this.recentCatches() });
       this.invalidatePersonal(att.clientId);
       // v272 外出收获汇总卡数据：结算时顺手统计（aggEntries/treasureItems 已有），
       // 不新增 SQL。史诗以上逐鱼、稀有逐鱼、普通/优良合并计数。
@@ -1433,7 +1442,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       } else {
         this.metrics.cacheHit("fish", "board_personal", false);
         const fisherRow = att.clientId ? this.db.queryOne("fish", "board_fisher",
-          "SELECT total, best, last_cast, rod, bait, spot, combo, rod_trait, quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?",
+          "SELECT total, best, last_cast, rod, bait, spot, combo, rod_trait, bait_owned, quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?",
           att.clientId) : null;
         let collectionRows = att.clientId ? this._collectionCache.get(att.clientId) : null;
         const collectionTtl = this.quotaLevel() >= 1 ? 120000 : 60000; // L1 cache extension
@@ -1480,10 +1489,13 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const me = fisherRow || batchB ? { total: meCount,
         best: Math.max(fisherRow ? fisherRow.best : 0, batchB ? batchB.best : 0),
         last_cast: batchB ? batchB.last_cast : fisherRow.last_cast } : null;
+      // bait_owned 必须随 fish_board 下发：此前 gearRow 漏此字段，开面板已购态永不显示，
+      // 直到点装备触发 fish_gear 才出现（用户实报「已购加载非常慢」）。同 PK 行多一列，零新增行读。
       const gearRow = fisherRow
         ? { total: meCount, rod: fisherRow.rod, bait: fisherRow.bait, spot: fisherRow.spot,
-            combo: batchB ? batchB.combo : fisherRow.combo, rod_trait: fisherRow.rod_trait }
-        : { total: meCount, rod: 1, bait: 0, spot: 0, combo: batchB ? batchB.combo : 0, rod_trait: "" };
+            combo: batchB ? batchB.combo : fisherRow.combo, rod_trait: fisherRow.rod_trait,
+            bait_owned: fisherRow.bait_owned || 0 }
+        : { total: meCount, rod: 1, bait: 0, spot: 0, combo: batchB ? batchB.combo : 0, rod_trait: "", bait_owned: 0 };
       const quest = { count: todayCount,
         claimed: batchB && batchB.quest_day === qday2 ? batchB.quest_claimed
           : fisherRow && fisherRow.quest_day === qday2 ? (fisherRow.quest_claimed || 0) : 0 };

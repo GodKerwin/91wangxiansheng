@@ -23,5 +23,7 @@
   Cache-Control: public, max-age=604800
 /chat/art-expansion.js
   Cache-Control: public, max-age=2592000, immutable
+/chat/fish-ui-assets.js
+  Cache-Control: public, max-age=2592000, immutable
 /chat/art-expansion/*
   Cache-Control: public, max-age=2592000, immutable
