@@ -2485,11 +2485,15 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
 html.fui-ready #fish-modal .fish-cast-btn { background:none; border-style:solid; border-width:13px 20px;
   border-image:var(--fui-btn-orange) 24 34 fill / 13px 20px / 0 stretch; }
 html.fui-ready #fish-modal #fish-cast.fish-cast-btn:disabled { background:none; }
+/* chips/页签选中态不用 border-image（不受 border-radius 裁剪会方角违和）：
+   圆角胶囊 + 贴图按高度等比居中（铆钉不变形）+ 渐变兜底边色 */
 html.fui-ready #fish-modal .gear-chip.on, html.fui-ready #fish-modal .fs-tabs button.on {
-  background:none; border-style:solid; border-width:9px 15px;
-  border-image:var(--fui-btn-teal) 22 32 fill / 9px 15px / 0 stretch; padding:0 6px; }
-html.fui-ready #fish-modal #quest-claim.gear-chip { background:none; border-style:solid; border-width:9px 15px;
-  border-image:var(--fui-btn-orange) 22 32 fill / 9px 15px / 0 stretch; padding:0 6px; }
+  border:2px solid #0b5566; border-radius:99px; padding:7px 14px;
+  background:var(--fui-btn-teal) center/auto 100% no-repeat, linear-gradient(135deg,#14b8a6,#0e7490); }
+html.fui-ready #fish-modal .fs-tabs button.on { border-radius:11px; }
+html.fui-ready #fish-modal #quest-claim.gear-chip {
+  border:2px solid #b45f06; border-radius:99px; padding:7px 14px;
+  background:var(--fui-btn-orange) center/auto 100% no-repeat, linear-gradient(135deg,#f59e0b,#ea7c1e); }
 html.fui-ready .catchup-popup .swal2-confirm { background:none !important; border-style:solid !important;
   border-width:11px 22px !important;
   border-image:var(--fui-btn-teal) 22 34 fill / 11px 22px / 0 stretch !important; padding:2px 26px !important; }

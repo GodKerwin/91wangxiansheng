@@ -83,9 +83,11 @@ ok("钓获卡鱼图限高防撑爆（桌面98/手机72）",
   v274.includes("max-height:98px") && v274.includes("max-height:72px"));
 
 // ---- 按钮九宫格 / 图鉴去紫条 ----
-ok("皮革按钮九宫格 border-image（抛竿/chips/页签/领取/收获确认）",
-  (v274.match(/border-image:var\(--fui-btn-/g) || []).length >= 4
-  && v274.includes("html.fui-ready #fish-modal .fish-cast-btn"));
+ok("皮革按钮九宫格 border-image（抛竿/收获确认；chips/页签/领取圆角背景防方角）",
+  (v274.match(/border-image:var\(--fui-btn-/g) || []).length >= 2
+  && v274.includes("html.fui-ready #fish-modal .fish-cast-btn")
+  && /gear-chip\.on[^{]*\{[^}]*border-radius:99px[^}]*center\/auto 100%/.test(v274)
+  && !/gear-chip\.on[^{]*\{[^}]*border-image/.test(v274));
 ok("图鉴神话卡去顶部紫条（无 ribbon 背景、padding 复位）",
   v274.includes("#fish-modal .dex-cell.r5 { padding-top:10px;")
   && !/\.dex-cell\.r5 \{[^}]*ribbon-purple/.test(v274));

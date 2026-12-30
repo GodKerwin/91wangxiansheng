@@ -18,7 +18,7 @@
 
 ## v275 — 2026-12-30（钓鱼条数口径一致修复）
 - commit: 未推送（本地分支 `fix/fish-count-consistency`，VERSION `2026-12-30.275`，SW cache v111，无 schema/SQL 变更）
-- 做了什么: 用户实报「钓鱼条数还是有点问题」排查：①排行榜总条数等六榜只读 fish_board_agg，未结算 batch（攒批 ≤10 分钟）不计入，挂机中榜单比「我共钓」少未 flush 的量，公共快照再缓存 60s；改 publicBoards 合并内存 batch 增量（总/传说+/词条/本周/价值/最重，零新增 SQL，查询 LIMIT 10→30 后合并排序取 10），钓获/补钓后失效公共快照下次开面板重建。②前端分裂鱼钩（一竿三条）图鉴增量只 +1，改按实际条数 +3。③前端 fishGear.total 钓获后不同步（钓点解锁显示/本地缓存旧值），改同步 m.total。④前端 me.best 误用重量与稀有度比大小，改用 rarity。
+- 做了什么: 用户实报「钓鱼条数还是有点问题」排查：①排行榜总条数等六榜只读 fish_board_agg，未结算 batch（攒批 ≤10 分钟）不计入，挂机中榜单比「我共钓」少未 flush 的量，公共快照再缓存 60s；改 publicBoards 合并内存 batch 增量（总/传说+/词条/本周/价值/最重，零新增 SQL，查询 LIMIT 10→30 后合并排序取 10），钓获/补钓后失效公共快照下次开面板重建。②前端分裂鱼钩（一竿三条）图鉴增量只 +1，改按实际条数 +3。③前端 fishGear.total 钓获后不同步（钓点解锁显示/本地缓存旧值），改同步 m.total。④前端 me.best 误用重量与稀有度比大小，改用 rarity。⑤UI：选中态 chips/页签/领取按钮方角修复（用户截图实报深渊海沟/路亚假饵方正违和：border-image 不受 border-radius 裁剪；改圆角胶囊+贴图按高度等比居中铆钉不变形+渐变兜底，抛竿/收获确认保留九宫格）。
 - 测试实测: 本地 wrangler 新鲜 persist 造数据对账（修前）：手动 1 竿 total/me/species/collection/quest 全 =1 但 boards.total=[]（batch 未 flush+快照缓存）；补钓 10 竿 casts/summary 合计/me/species/collection/quest 全 =10，boards 仍 []；重复补钓被 last_catchup 挡住 0 响应；直查本地库 fishers/agg/collection/catches 对账一致。修后复测见 PR 说明。
 - 未验证: 生产存量 agg/collection/fishers 历史偏差（本地无法核生产库）；真机观感待所有者实看。
 - 回滚: 纯代码+版本号，无数据变更，回滚 v274 无兼容问题。
