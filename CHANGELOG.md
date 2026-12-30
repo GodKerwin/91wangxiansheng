@@ -17,11 +17,12 @@
 ---
 
 ## v269 — 2026-12-30（钓鱼扩展包）
-- commit: 见推送回填（本地包 `91wangxiansheng-chat-v269r`，VERSION `2026-12-30.269`，rebase 自 v268 `daa90332`）
+- commit: `9907b5a8`（15 文件，VERSION `2026-12-30.269`，rebase 自 v268 `daa90332`；扩展美术因推送工具不支持二进制改 base64 data URI 懒加载 JS 约 502KB，源 webp 留本地）
 - 做了什么: 钓鱼 P1 内容包：鱼 30→50（含神话档 5：鲲/龙鲤/九尾锦鲤/玄武龟/麒麟鱼，神话约 0.03%–0.05%/竿、装备衰减、UP/季节不放大、无保底）、钓点+2（冰川湖 600 条/火山温泉 1000 条）、竿+2（石墨烯/陨铁）、饵+2（玉米粒/路亚假饵）、宝物 10→20；真实命名、图鉴按品质排序、配置走 fish-content.json。2026-12-30 对齐收尾：配置名单按美术 20 图改真实中国物种（普通+白条鱼/麦穗鱼/柳根鱼，优良+青鱼/鲢鱼/鳙鱼/虹鳟，稀有+长江刀鱼/松江鲈/胭脂鱼/唐鱼，史诗+鲥鱼/哲罗鲑/秦岭细鳞鲑/云南金线鲃，神话 5 不变；移除棒花鱼/翘嘴鲌/细鳞鲑/孔雀鱼/七彩神仙鱼/腔棘鱼/巨骨舌鱼/匙吻鲟/达氏鳇），钓点 UP 冰川湖=虹鳟/哲罗鲑/秦岭细鳞鲑/云南金线鲃、火山温泉=唐鱼/胭脂鱼/松江鲈/长江刀鱼，季节引用同步（冬汛秦岭细鳞鲑/夏汛鲢鱼/秋汛唐鱼+胭脂鱼），成就 12 项不变；美术 22 图嵌入 `public/chat/art-expansion/`，`art-expansion.js?v=269` 在 art-data.js onload 后懒加载合并（art-data 整表赋值 fish，并行加载会被覆盖），图鉴 img loading=lazy、背景选中钓点才请求，`_headers` 该目录+清单 immutable 长缓存；竿 9/10 滤镜按美术定案补最后样式块；站内更新日志鱼名同步。
 - 测试实测: 本地（wrangler fresh persist 8799）：protocol/theme/sync --check/内联 JS 语法/node --check 全过；fish-expansion-sim 10 万竿×4 场景神话率 3σ 内；unit/smoke/fish/agg/member/poll/settle-recovery 全过；v267-test 15/16 过，唯一 FAIL 为断言硬编码版本 .267 与本树 .269 预留版不一致。桌面 1280+手机 390 截图亲眼核图鉴真图（50/50 加载、扩展图 20、lazy 50、零页面错误、无横向溢出）与冰川湖/火山温泉背景（v269-aligned-*.png，本地测试身份 total 1200/竿 10/图鉴全开）；开钓鱼面板前 art-expansion 请求 0，背景只在选中钓点时请求，_headers 长缓存本地 curl 实测生效。
 - rebase 实测（2026-12-30，本地 wrangler fresh persist 8897，QA_METRICS:1）：三方合并 v267 基线→v268 生产 + v269 扩展，冲突 5 处手工解（播报保留史诗+门槛+全房聚合、神话标签「✦神话降临✦」；导览扩展包+额度阶梯并存；SW v=269/cache v105）。protocol/theme/sync --check/node --check 全过；unit/smoke/fish/agg/member/poll/settle-recovery/v267-test/v268-test/fish-expansion-sim 全过（fish/v267 两处 recent 断言按史诗+口径更新、版本硬编码更新 .269）。桌面 1280+手机 390 截图亲眼核：图鉴 0/50、神话 0/5、宝物 0/20、ticker「史诗上鱼」、扩展图 20 张入 DOM、无横向溢出、零 JS 错误（v269r-*.png）。
-- 未验证: 神话概率长周期实测、真机未核实；生产验证见推送后回填。
+- 生产验证: SW `chat-cache-v105`、主页 200、fish-content 50 鱼/7 钓点/10 竿/7 饵/20 宝物、art-expansion.js 200、页面含史诗上鱼/扩展包导览。
+- 未验证: 神话概率长周期实测、真机未核实。
 - 回滚: 未推送无需回滚；推送后回滚 v268 需确认旧配置对新鱼种/新钓点渔获记录的兼容（未核实）。
 
 ## v268 — 2026-12-30（优化剩余项 + 播报）
