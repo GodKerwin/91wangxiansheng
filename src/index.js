@@ -1,4 +1,4 @@
-const VERSION = "2026-12-29.258";
+const VERSION = "2026-12-30.259";
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -297,12 +297,15 @@ export class ChatRoom {
     function pub(f) { return { name: f.name, skills: f.skills.map((x) => x.n) }; }
     return { a: pub(A), b: pub(B), events, winner: winner.name };
   }
-  sysMessage(text, kind = "text") {
+  sysMessage(text, kind = "text", persist = true) {
     const now = Date.now();
-    this.sql.exec(
-      "INSERT INTO messages (name, text, ts, kind) VALUES ('系统', ?, ?, ?)", text, now, kind);
-    const id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
-    this.prune();
+    let id = -now;
+    if (persist) {
+      this.sql.exec(
+        "INSERT INTO messages (name, text, ts, kind) VALUES ('系统', ?, ?, ?)", text, now, kind);
+      id = this.sql.exec("SELECT last_insert_rowid() AS id").one().id;
+      this.prune();
+    }
     this.broadcast({ type: "msg", version: VERSION, id, name: "系统", text, ts: now, kind, imageId: null, reply: null, reactions: {} });
   }
 
@@ -560,7 +563,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (myLevel === 3) {
         const already = this.state.getWebSockets().some((other) => other !== ws && other.readyState === 1 &&
           (other.deserializeAttachment() || {}).name === name);
-        if (!already) this.sysMessage("钻石会员 " + name + " 进入了聊天室");
+        if (!already) this.sysMessage("钻石会员 " + name + " 进入了聊天室", "text", false);
       }
       return;
     }
@@ -787,7 +790,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         for (const r of this.sql.exec("SELECT fish, COUNT(*) AS n FROM fish_catches WHERE client_id = ? GROUP BY fish", att.clientId).toArray()) species[r.fish] = r.n;
       }
       const gearRow0 = att.clientId ? this.sql.exec("SELECT total, rod, bait, spot, combo, rod_trait FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
-      const gearRow = gearRow0 ? { ...gearRow0, total: meCount } : null;
+      const gearRow = gearRow0 ? { ...gearRow0, total: meCount } : { total: 0, rod: 1, bait: 0, spot: 0, combo: 0, rod_trait: "" };
       const qday2 = new Date(Date.now() + 8*3600e3).toISOString().slice(0,10);
       const qrow = att.clientId ? this.sql.exec("SELECT quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId).toArray()[0] : null;
       const dayStart2 = Date.parse(qday2 + "T00:00:00+08:00");
@@ -897,7 +900,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         "INSERT INTO points (client_id, name, points, streak, last_day) VALUES (?, ?, ?, ?, ?) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, points = excluded.points, streak = excluded.streak, last_day = excluded.last_day",
         att.clientId, att.name, points, streak, today);
       ws.send(JSON.stringify({ type: "checkin_result", already: false, reward, points, streak }));
-      this.sysMessage(att.name + " 签到成功，连续 " + streak + " 天，+" + reward + " 积分", "poke");
+      this.sysMessage(att.name + " 签到成功，连续 " + streak + " 天，+" + reward + " 积分", "poke", false);
       return;
     }
     if (msg.type === "points_board") {
@@ -1124,7 +1127,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       }
       this.saveMusic(m);
       this.sql.exec("INSERT INTO song_log (name, title, ts) VALUES (?, ?, ?)", att.name, song.title, Date.now());
-      this.sysMessage(att.name + " 点了《" + song.title + "》");
+      this.sysMessage(att.name + " 点了《" + song.title + "》", "text", false);
       return;
     }
 
@@ -1145,7 +1148,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         this.advanceMusic();
       } else {
         this.saveMusic(m);
-        this.sysMessage(att.name + " 想切歌（" + m.skipVotes.length + "/" + (Math.floor(online / 2) + 1) + " 票）");
+        this.sysMessage(att.name + " 想切歌（" + m.skipVotes.length + "/" + (Math.floor(online / 2) + 1) + " 票）", "text", false);
       }
       return;
     }
@@ -1194,7 +1197,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!online) { err(target + " 不在线"); return; }
       const b = { phase: "invited", from: att.name, to: target, expires: Date.now() + 60000, talk: [] };
       this.saveBattle(b);
-      this.sysMessage(att.name + " 向 " + target + " 发起邀战！");
+      this.sysMessage(att.name + " 向 " + target + " 发起邀战！", "text", false);
       return;
     }
     if (msg.type === "battle_respond") {
@@ -1202,7 +1205,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!cur || cur.phase !== "invited" || cur.to !== att.name || cur.expires < Date.now()) return;
       if (!msg.accept) {
         this.saveBattle(null);
-        this.sysMessage(att.name + " 拒绝了 " + cur.from + " 的邀战");
+        this.sysMessage(att.name + " 拒绝了 " + cur.from + " 的邀战", "text", false);
         return;
       }
       const sim = this.simulateBattle(cur.from, cur.to);
