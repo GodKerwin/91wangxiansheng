@@ -1525,7 +1525,6 @@
     border-radius:999px; padding:9px; font-size:13.5px; font-weight:700; cursor:pointer; }
   #fish-auto.on { background:linear-gradient(135deg,#37c3a5,#1593d6); color:#fff; border-color:transparent; }
   .dex-cell { cursor:pointer; }
-  #dex-desc { min-height:20px; text-align:center; font-size:13px; color:var(--muted); margin-top:10px; }
 
   /* v164 Fluent 3D 图标 + 玩法面板美术 */
   .rail-ic img.ic3d { width:27px; height:27px; display:block; filter:drop-shadow(0 3px 5px rgba(10,50,90,.3)); }
@@ -1750,15 +1749,12 @@
   html[data-theme="night"] .dex-cell.r2, html[data-theme="cyber"] .dex-cell.r2,
   html[data-theme="night"] .dex-cell.r3, html[data-theme="cyber"] .dex-cell.r3,
   html[data-theme="night"] .dex-cell.r4, html[data-theme="cyber"] .dex-cell.r4 { background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04)); }
-  #dex-desc { background:rgba(21,147,214,.07); border-radius:12px; padding:10px 12px; font-size:13px; }
   .catch-card { border-radius:18px; box-shadow:0 16px 40px rgba(0,0,0,.3); }
 
-  /* v277 图鉴产地小标：卡角钓点首字（塘江海滩渊冰泉），悬停看全名，未钓到也提示去哪钓 */
-  .dex-cell { position:relative; }
-  .d-hab { position:absolute; top:5px; right:5px; z-index:1; font-size:9.5px; line-height:1; font-weight:800;
-    letter-spacing:1px; color:#7a5c2e; background:rgba(255,248,230,.88); border:1px solid rgba(190,150,60,.45);
-    border-radius:999px; padding:2px 5px 2px 6px; pointer-events:none; }
-  html[data-theme="night"] .d-hab, html[data-theme="cyber"] .d-hab { color:#e8d9ae; background:rgba(30,40,60,.85); }
+  /* v278 缩写产地小标撤下（用户定规：缩写看不懂），产地只在详情页全名胶囊展示 */
+  .dex-cell { position:relative; cursor:pointer; }
+  .dex-cell:hover { filter:brightness(1.03); }
+  .dex-cell:active { transform:scale(.98); }
   .d-traits { display:flex; gap:4px; justify-content:center; margin-top:4px; }
   .d-trait { --tc:#999; padding:1px 7px; border-radius:999px; font-size:10.5px; line-height:16px; font-weight:800;
     color:#b9c6cf; border:1.5px solid #d5e0e7; background:#fff; }
@@ -2278,7 +2274,6 @@ html[data-theme="night"] #fish-modal, html[data-theme="cyber"] #fish-modal {
   background:var(--fui-ribbon-purple,linear-gradient(135deg,#6d28d9,#4c1d95)) top center/100% 24px no-repeat,
     linear-gradient(180deg,#fdf4ff,#f3e8ff);
   box-shadow:0 0 16px rgba(168,85,247,.45), inset 0 0 0 1px rgba(201,162,39,.6); }
-#fish-modal #dex-desc, #fish-modal #fish-ach { color:#5c4512; }
 #fish-modal .fish-recent { color:#3a2f14; }
 #fish-modal .fish-recent > div, #fish-modal .fish-recent .board-row { border-bottom-color:#ead9b0; }
 /* 钓获卡：百分比/clamp 防溢出 + 稀有度分档（普通简洁 / 史诗+放射光粒子 / 神话再加一档） */
@@ -2332,7 +2327,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   transition:filter .15s,transform .08s; }
 /* v273 在线「🎣 钓鱼中」文字小标签（A 干净档：主题色胶囊，零位图） */
 .online-row .o-name { flex-wrap:wrap; row-gap:2px; }
-.online-row .o-name-text { flex:1 1 0; min-width:0; }
+.online-row .o-name-text { flex:1 1 72px; min-width:0; }
 .online-row .o-fishing { flex:none; white-space:nowrap; font-size:10.5px; font-weight:700;
   line-height:1.5; padding:0 7px; border-radius:99px; color:var(--blue);
   background:color-mix(in srgb, var(--blue) 13%, transparent);
@@ -2610,6 +2605,117 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   #fish-modal .fish-cast-btn { font-size:16px; height:52px; } }
 @media (prefers-reduced-motion:reduce) {
   #fish-modal .pond[data-phase="biting"] .bite-mark, #fish-modal #fish-cast.reel { animation:none !important; } }
+
+/* ===== v278 图鉴卡牌详情页（预览定版：品质卡框/椭圆立绘窗/名称条/稀有度宝石）===== */
+#fish-detail { max-width:392px; margin:0 auto; }
+.fd-card { --frame1:#a8b6bd; --frame2:#6e838d; --gem:#dfe7ea; border-radius:26px; padding:10px;
+  position:relative; background:linear-gradient(160deg,var(--frame1),var(--frame2) 55%,var(--frame1));
+  box-shadow:0 3px 8px rgba(60,42,16,.18),0 18px 42px rgba(60,42,16,.22),inset 0 1px 0 rgba(255,255,255,.65),inset 0 -2px 6px rgba(0,0,0,.25);
+  animation:fdIn .35s ease; }
+@keyframes fdIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+.fd-card.r1 { --frame1:#8fd8ae; --frame2:#3d9e68; --gem:#2fd68f; }
+.fd-card.r2 { --frame1:#8ecdf2; --frame2:#2f7fc4; --gem:#3db9f5; }
+.fd-card.r3 { --frame1:#c4a6f2; --frame2:#7c4fc4; --gem:#b983ff; }
+.fd-card.r4 { --frame1:#f2cf7a; --frame2:#c08a1e; --gem:#ffc93d; }
+.fd-card.r5 { --frame1:#f0c46a; --frame2:#9a5a1e; --gem:#ff4d6d; }
+.fd-card.locked { --frame1:#9b8fa8; --frame2:#5d5170; --gem:#8d7d99; }
+.fd-inner { border-radius:19px; padding:14px 14px 12px; color:#3d2c14;
+  background:linear-gradient(180deg,#fdf6e3,#f6ead0 70%,#efdfba);
+  box-shadow:inset 0 0 0 1px rgba(146,106,52,.35),inset 0 2px 10px rgba(146,106,52,.18); }
+.fd-top { display:flex; align-items:center; padding:0 2px 10px; }
+.fd-top button, .fd-nav button { font:inherit; font-size:13px; font-weight:600; background:rgba(255,252,244,.85);
+  color:#7a5a30; border:0; border-radius:99px; padding:6px 14px; cursor:pointer;
+  box-shadow:0 1px 4px rgba(101,72,32,.15); transition:background .18s,transform .12s; }
+.fd-top button:hover, .fd-nav button:hover:not(:disabled) { background:#fff; }
+.fd-top button:active, .fd-nav button:active:not(:disabled) { transform:scale(.96); }
+.fd-nav button:disabled { opacity:.4; cursor:default; }
+.fd-no { margin-left:auto; font-size:12px; font-weight:600; letter-spacing:.1em;
+  font-variant-numeric:tabular-nums; color:#a98d5f; }
+.fd-stage { position:relative; height:232px; border-radius:50% 50% 46% 46%/58% 58% 42% 42%; overflow:hidden;
+  background:radial-gradient(ellipse at 50% 22%,#dff3f2,#8fc6cf 45%,#3f7d94 88%);
+  box-shadow:inset 0 0 0 3px rgba(255,250,235,.75),inset 0 0 0 5px rgba(90,60,25,.35),inset 0 -26px 38px rgba(10,50,70,.35),0 6px 16px rgba(60,42,16,.18); }
+.fd-card.r5 .fd-stage { background:radial-gradient(ellipse at 50% 22%,#f2e4ff,#9a7fc0 45%,#46336e 90%); }
+.fd-card.locked .fd-stage { background:radial-gradient(ellipse at 50% 22%,#e8e2ef,#a79bb8 50%,#5d5170 92%); }
+.fd-stage::before { content:""; position:absolute; inset:0;
+  background:repeating-linear-gradient(115deg,transparent 0 34px,rgba(255,255,255,.10) 34px 52px,transparent 52px 96px); }
+.fd-stage .fd-art { position:absolute; left:50%; top:50%; width:262px; max-width:80%;
+  transform:translate(-50%,-50%); animation:fdFloat 4.5s ease-in-out infinite; }
+.fd-stage .fd-art img, .fd-stage .fd-art svg { width:100%; display:block;
+  filter:drop-shadow(0 16px 18px rgba(0,30,40,.35)); }
+.fd-card.locked .fd-art img, .fd-card.locked .fd-art svg {
+  filter:brightness(0) opacity(.45) drop-shadow(0 10px 12px rgba(0,30,40,.3)); }
+@keyframes fdFloat { 0%,100% { transform:translate(-50%,-52%); } 50% { transform:translate(-50%,-47%); } }
+.fd-bubble { position:absolute; bottom:-14px; border-radius:50%;
+  background:radial-gradient(circle at 32% 32%,rgba(255,255,255,.95),rgba(255,255,255,.12) 62%);
+  animation:fdRise 5s linear infinite; }
+@keyframes fdRise { to { transform:translateY(-260px); } }
+.fd-badge { position:absolute; top:16px; z-index:3; min-width:46px; text-align:center; font-weight:800;
+  font-variant-numeric:tabular-nums; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.45); }
+.fd-badge.no2 { left:22px; padding:9px 8px; border-radius:14px 14px 18px 18px; font-size:15px;
+  background:linear-gradient(180deg,#6fc3e8,#2b6ea8);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 4px 10px rgba(20,60,90,.35); }
+.fd-badge.coin { right:22px; padding:9px 10px; border-radius:99px; font-size:14px;
+  background:radial-gradient(circle at 35% 30%,#ffe9a8,#e8a93d 65%,#b97a1e);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 4px 10px rgba(120,80,10,.35); }
+.fd-banner { position:relative; z-index:2; margin:-34px 6px 0; text-align:center; padding:11px 16px 20px;
+  border-radius:14px; background:linear-gradient(180deg,#7a5230,#5d3d20); color:#fff7e6;
+  box-shadow:0 8px 18px rgba(60,42,16,.35),inset 0 1px 0 rgba(255,235,200,.55),inset 0 -2px 5px rgba(0,0,0,.35); }
+.fd-card.r5 .fd-banner { background:linear-gradient(180deg,#8a3a54,#5e2438); }
+.fd-banner b { font-size:24px; font-weight:800; letter-spacing:.14em; text-shadow:0 2px 4px rgba(0,0,0,.4); }
+.fd-banner .fd-rar { display:block; margin-top:2px; font-size:11px; font-weight:600;
+  letter-spacing:.34em; color:#f2d8a0; }
+.fd-gem { position:absolute; left:50%; bottom:-13px; width:26px; height:26px;
+  transform:translateX(-50%) rotate(45deg); border-radius:7px;
+  background:linear-gradient(135deg,rgba(255,255,255,.55),var(--gem) 45%,rgba(0,0,0,.2));
+  box-shadow:0 4px 10px rgba(60,42,16,.4),inset 0 0 0 2px rgba(255,250,235,.8); }
+.fd-desc { margin:30px 6px 0; text-align:center; line-height:1.85; font-size:14px; color:#6b5433; }
+.fd-panel { margin-top:16px; background:rgba(255,252,244,.65); border-radius:16px; padding:14px;
+  box-shadow:inset 0 0 0 1px rgba(146,106,52,.18); }
+.fd-label { font-size:11px; font-weight:700; color:#a07c4f; letter-spacing:.24em;
+  margin:0 2px 10px; text-align:center; }
+.fd-spots { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+.fd-spot { font-size:12px; font-weight:500; padding:7px 10px; border-radius:99px;
+  color:#b8a27c; background:rgba(255,255,255,.5); }
+.fd-spot.on { background:#dff2e4; color:#1d5c4e; font-weight:700;
+  box-shadow:inset 0 0 0 1px rgba(46,125,107,.3); }
+.fd-spot.on::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:#2e9e7d; margin-right:6px; vertical-align:1px; }
+.fd-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+.fd-grid.two { grid-template-columns:1fr 1fr; margin-top:8px; }
+.fd-stat { background:rgba(255,255,255,.75); border-radius:13px; padding:11px 2px 10px;
+  text-align:center; box-shadow:0 1px 4px rgba(101,72,32,.08); }
+.fd-stat b { display:block; font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
+.fd-stat span { display:block; margin-top:3px; font-size:11px; letter-spacing:.06em; color:#a98d5f; }
+.fd-traits { display:flex; gap:8px; }
+.fd-trait { flex:1; text-align:center; font-size:13px; font-weight:500; letter-spacing:.05em;
+  padding:9px 0; border-radius:99px; color:#b8a27c; background:rgba(255,255,255,.5); }
+.fd-trait.got { font-weight:700; color:#fff; box-shadow:0 4px 10px rgba(101,72,32,.2); }
+.fd-trait.got.alt { background:linear-gradient(180deg,#54c4f7,#2f9fd8); }
+.fd-trait.got.glow { background:linear-gradient(180deg,#f5ae4d,#e08a26); }
+.fd-trait.got.prism { background:linear-gradient(90deg,#ff7d9c,#ffc93d,#5fd68a,#3db9f5); }
+.fd-shine { position:absolute; inset:0; border-radius:26px; pointer-events:none; opacity:0;
+  transition:opacity .4s; mix-blend-mode:color-dodge;
+  background:repeating-linear-gradient(115deg,transparent 0 60px,rgba(255,180,220,.35) 80px,rgba(160,220,255,.35) 105px,transparent 135px);
+  background-size:220% 220%; }
+.fd-card.r5:hover .fd-shine { opacity:.75; animation:fdSweep 1.6s ease; }
+@keyframes fdSweep { from { background-position:120% 0; } to { background-position:-40% 0; } }
+.fd-nav { display:flex; justify-content:space-between; padding:14px 4px 2px; }
+.fd-nav button { font-size:14px; padding:9px 18px; }
+@media (max-width:520px) { .fd-stage { height:204px; } .fd-banner b { font-size:21px; } }
+@media (prefers-reduced-motion:reduce) {
+  .fd-card, .fd-stage .fd-art, .fd-bubble, .fd-card.r5:hover .fd-shine { animation:none !important; } }
+/* v278 昵称优先完整显示：徽章换行第二行、邀战不挤压；资料卡/排行同类防截断 */
+#profile-card .p-head > div { min-width:0; flex:1; }
+#profile-card .p-name { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px;
+  min-width:0; overflow-wrap:anywhere; }
+#fish-modal .fish-recent .board-row > span:first-child { flex:1; min-width:0;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#fish-modal .fish-recent .board-row > span:last-child { flex:none; white-space:nowrap; }
+/* v278 咬钩徽章五态必隐藏：仅 biting 可见，其余态 opacity+visibility 双关 */
+#fish-modal .pond .bite-mark { opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity .15s ease, visibility .15s; }
+#fish-modal .pond[data-phase="biting"] .bite-mark { opacity:1; visibility:visible; }
+#fish-modal .pond.badge-off .bite-mark { display:none !important; }
 </style>
 </head>
 
@@ -2869,7 +2975,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       <div class="fish-auto-row"><span>挂机垂钓</span><button type="button" id="fish-auto" class="switch" role="switch" aria-checked="false" aria-label="挂机垂钓开关"><span class="switch-knob"></span></button><span id="fish-auto-state">关</span></div>
       <div id="fish-gear"></div>
     </div>
-    <div id="fish-pane-dex" hidden><div id="fish-ach"></div><div id="dex-tabs"></div><div class="dex-grid" id="dex-grid"></div><div id="dex-desc">点一条鱼看介绍</div></div>
+    <div id="fish-pane-dex" hidden><div id="fish-ach"></div><div id="dex-tabs"></div><div class="dex-grid" id="dex-grid"></div><div id="fish-detail" hidden></div></div>
     <div id="fish-pane-rank" hidden><div class="fish-recent" id="fish-recent"></div></div>
   </div>
 </div>
@@ -4892,6 +4998,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       } else if (m.type === "fish_recent") {
         // v273 史诗+ 实时推送：播报条/列表即时更新，不等下次开面板
         renderTicker(m.recent || []);
+    if (detailName && !$("fish-detail").hidden) renderFishDetail();
         if (window.__fishListPending) { const f = window.__fishListPending; window.__fishListPending = null; f(); }
       } else if (m.type === "fish_board") {
         applyFishBoard(m);
@@ -5082,6 +5189,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     };
     ws.onclose = () => {
       clearTimeout(stableTimer);
+      if (typeof setPondPhase === "function") setPondPhase("idle");
       sendBtn.disabled = true;
       presence.textContent = "已断开，重连中…";
       retry += 1;
@@ -5277,22 +5385,21 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   // 钓鱼 + 积分商城（竞品式 UI）
   // Fishing content: single source content/fish-content.json, synced to /chat/fish-content.json
   let FISH_CONTENT = null;
-  let RARITY_LABELS = [], RARITY_COLORS = [], FISH_DEX = [], FISH_DESC = {}, FISH_ALIAS = {}, FISH_HABITAT = {}, FISH_HABITAT_SHORT = {};
+  let RARITY_LABELS = [], RARITY_COLORS = [], RARITY_PTS = [], FISH_DEX = [], FISH_DESC = {}, FISH_ALIAS = {}, FISH_SPOTS = [];
   let SPOTS = [], SPOT_UP = [], SPOT_UNLOCK = [], BAITS = [], BAIT_PRICES = [];
   let SEASON_NAMES = [], SEASON_UP = [], ROD_COST = [], ROD_NAMES = [], ROD_MAX = 0; // ROD_MAX 由 fish-content.json 驱动
   let ROD_TRAITS = [], ROD_TRAIT_COSTS = [0, 200, 400], TREASURE_ALL = [], QUEST_TIERS = [], ACHIEVEMENTS = [];
-  const fishContentReady = fetch("/chat/fish-content.json?v=277").then((r) => r.json()).then((cfg) => {
+  const fishContentReady = fetch("/chat/fish-content.json?v=278").then((r) => r.json()).then((cfg) => {
     FISH_CONTENT = cfg;
     RARITY_LABELS = cfg.rarities.map((r) => r.label);
     RARITY_COLORS = cfg.rarities.map((r) => r.color);
     FISH_DEX = cfg.species.map((sp) => [sp.name, sp.rarity]);
     FISH_DESC = Object.fromEntries(cfg.species.map((sp) => [sp.name, sp.desc || ""]));
     FISH_ALIAS = Object.fromEntries(cfg.species.filter((sp) => sp.alias).map((sp) => [sp.name, sp.alias]));
-    FISH_HABITAT = Object.fromEntries(cfg.species.map((sp) => [sp.name,
-      cfg.spots.filter((s) => (sp.habitats || []).includes(s.habitat)).map((s) => s.name).join("、")]));
-    const HAB_SHORT = { pond: "塘", river: "江", sea: "海", marsh: "滩", deepsea: "渊", cold: "冰", hotspring: "泉" };
-    FISH_HABITAT_SHORT = Object.fromEntries(cfg.species.map((sp) => [sp.name,
-      cfg.spots.filter((s) => (sp.habitats || []).includes(s.habitat)).map((s) => HAB_SHORT[s.habitat] || "").join("")]));
+    // v278 产地只在详情页全名展示：每鱼可钓钓点全名列表（habitats 派生，单一数据源）
+    FISH_SPOTS = Object.fromEntries(cfg.species.map((sp) => [sp.name,
+      cfg.spots.filter((s) => (sp.habitats || []).includes(s.habitat)).map((s) => s.name)]));
+    RARITY_PTS = cfg.rarities.map((r) => r.pts);
     SPOTS = cfg.spots.map((sp) => sp.name);
     SPOT_UP = cfg.spots.map((sp) => sp.up);
     SPOT_UNLOCK = cfg.spots.map((sp) => sp.unlock);
@@ -5337,7 +5444,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (t && t.classList && t.classList.contains("fish-art-img"))
       t.outerHTML = fishSvg(RARITY_COLORS[+t.dataset.rarity] || "#ffffff");
   }, true);
-  let fishCooldownUntil = 0, fishTimer = null, fishSpecies = {};
+  let fishCooldownUntil = 0, fishTimer = null, fishSpecies = {}, fishSpeciesDetail = {};
   function syncFishBtn() {
     const left = Math.ceil((fishCooldownUntil - Date.now()) / 1000);
     const btn = $("fish-cast");
@@ -5377,6 +5484,16 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       // 增量更新图鉴/宝物/缓存，不再定时重拉 fish_board（面板只加载一次）
       if (m.fish) {
         fishSpecies[m.fish] = (fishSpecies[m.fish] || 0) + (m.luck === "split" ? 3 : 1); // 分裂鱼钩一竿三条，图鉴增量按实际条数
+        // v278 详情记录增量：最大一条/首次/词条掩码与服务端同口径，零新增请求
+        { const base0 = m.fish.replace(/^(棱彩|发光|异色|闪光)/, "");
+          const REV0 = Object.fromEntries(Object.entries(FISH_ALIAS).map(([k, v]) => [v, k]));
+          const base = REV0[base0] || base0;
+          const d = fishSpeciesDetail[base] || (fishSpeciesDetail[base] = { max: 0, first: 0, traitMask: 0 });
+          if (m.weight > d.max) d.max = m.weight;
+          if (!d.first) d.first = Date.now();
+          d.traitMask |= m.fish.startsWith("棱彩") ? 4 : m.fish.startsWith("发光") ? 2
+            : (m.fish.startsWith("异色") || m.fish.startsWith("闪光")) ? 1 : 0;
+          if (fishBoardCache) fishBoardCache.speciesDetail = fishSpeciesDetail; }
         if (fishBoardCache) {
           fishBoardCache.species = fishSpecies;
           if (fishBoardCache.me) { fishBoardCache.me.total = m.total; fishBoardCache.me.best = Math.max(fishBoardCache.me.best || 0, m.rarity || 0); }
@@ -5443,7 +5560,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   // 补钓/重连标脏下次打开单次刷新，另有手动「↻ 刷新」。缓存只作首绘与重复打开渲染，
   // 每会话首次打开仍拉一次校准，已购态不会被旧缓存钉死。
   let fishBoardLoaded = false, fishBoardLoadingAt = 0, fishBoardCache = null;
-  const fishCacheKey = () => "chat-fish-panel-v277-" + CLIENT_ID;
+  const fishCacheKey = () => "chat-fish-panel-v278-" + CLIENT_ID;
   const beijingDayStr = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   function saveFishCache() {
     try {
@@ -5680,27 +5797,111 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     for (const [name, rarity] of [...FISH_DEX].sort((a, b) => a[1] - b[1])) {
       const { n, traitN } = counts[name];
       const cell = document.createElement("div");
-      const habBadge = '<span class="d-hab">' + (FISH_HABITAT_SHORT[name] || "") + '</span>';
-      cell.title = "出没：" + (FISH_HABITAT[name] || "");
+      cell.title = "查看详情";
       if (dexView === "all") {
         const traitHtml = n ? '<div class="d-traits">' + [["异色","#e85d9e"],["发光","#f0a81c"],["棱彩","#8b5cf6"]].map(([t,c]) =>
           '<span class="d-trait' + (traitN[t] ? " got" : "") + '" style="--tc:' + c + '" title="' + t + (traitN[t] ? " ×" + traitN[t] : " 未钓到") + '">' + t + '</span>').join("") + '</div>' : "";
         cell.className = "dex-cell r" + rarity + (n ? "" : " locked");
-        cell.innerHTML = habBadge + fishArt(name, rarity)
+        cell.innerHTML = fishArt(name, rarity)
           + '<div class="d-name">' + (n ? name : "???") + '</div>'
           + '<div class="d-count">' + RARITY_LABELS[rarity] + (n ? " · ×" + n : "") + '</div>' + traitHtml;
-        cell.onclick = () => { $("dex-desc").textContent = n ? name + "：" + (FISH_DESC[name] || "") + " 出没：" + (FISH_HABITAT[name] || "") + "（异色 ×" + (traitN["异色"]||0) + " · 发光 ×" + (traitN["发光"]||0) + " · 棱彩 ×" + (traitN["棱彩"]||0) + "）" : "还没钓到它，出没：" + (FISH_HABITAT[name] || ""); };
+        cell.onclick = () => openFishDetail(name);
       } else {
         const tn = traitN[dexView] || 0;
         cell.className = "dex-cell r" + rarity + (tn ? " " + traitCls[dexView] : " locked");
-        cell.innerHTML = habBadge + fishArt(name, rarity)
+        cell.innerHTML = fishArt(name, rarity)
           + '<div class="d-name">' + (tn ? dexView + name : "???") + '</div>'
           + '<div class="d-count">' + dexView + (tn ? " ×" + tn : " 未钓到") + '</div>';
-        cell.onclick = () => { $("dex-desc").textContent = tn ? dexView + name + "：已钓到 " + tn + " 次。" + (FISH_DESC[name] || "") : "还没钓到" + dexView + name + "，磁吸型竿型能提高词条鱼概率"; };
+        cell.onclick = () => openFishDetail(name);
       }
       grid.append(cell);
     }
   }
+  // v278 卡牌详情页：图鉴卡整卡可点，面板内视图切换，返回保留滚动与筛选；
+  // 产地七钓点全名胶囊（亮=可钓），未解锁剪影只露产地与品质不剧透。
+  let dexScrollTop = 0, detailName = null;
+  const dexOrder = () => [...FISH_DEX].sort((a, b) => a[1] - b[1]);
+  function dexCounts(name) {
+    let n = 0; const traitN = {};
+    for (const base of [name, FISH_ALIAS[name]].filter(Boolean))
+      for (const pre of ["", "棱彩", "发光", "异色", "闪光"]) {
+        const c = fishSpecies[pre + base] || 0; n += c; if (pre) traitN[pre] = (traitN[pre] || 0) + c; }
+    return { n, traitN };
+  }
+  function openFishDetail(name) {
+    detailName = name;
+    const body = document.querySelector("#fish-modal .fs-body");
+    if ($("fish-detail").hidden && body) dexScrollTop = body.scrollTop;
+    renderFishDetail();
+    $("fish-ach").hidden = true; $("dex-tabs").hidden = true; $("dex-grid").hidden = true;
+    $("fish-detail").hidden = false;
+    if (body) body.scrollTop = 0;
+  }
+  function closeFishDetail() {
+    detailName = null;
+    $("fish-detail").hidden = true;
+    $("fish-ach").hidden = false; $("dex-tabs").hidden = false; $("dex-grid").hidden = false;
+    const body = document.querySelector("#fish-modal .fs-body");
+    if (body) body.scrollTop = dexScrollTop;
+  }
+  function renderFishDetail() {
+    if (!detailName || !FISH_CONTENT) return;
+    const order = dexOrder();
+    const idx = order.findIndex(([n]) => n === detailName);
+    if (idx < 0) return;
+    const [name, rarity] = order[idx];
+    const { n, traitN } = dexCounts(name);
+    const locked = !n;
+    const d = fishSpeciesDetail[name] || { max: 0, first: 0, traitMask: 0 };
+    const mask = d.traitMask || ((traitN["异色"] || traitN["闪光"] ? 1 : 0)
+      | (traitN["发光"] ? 2 : 0) | (traitN["棱彩"] ? 4 : 0));
+    const onSpots = FISH_SPOTS[name] || [];
+    const wMax = (0.1 + (rarity + 1) * 1.8).toFixed(1);
+    const firstTxt = d.first ? (() => { const t = new Date(d.first + 8 * 3600e3);
+      return (t.getUTCMonth() + 1) + "-" + String(t.getUTCDate()).padStart(2, "0"); })() : "—";
+    const bubbles = [18, 34, 58, 76, 88].map((l, i) =>
+      '<i class="fd-bubble" style="left:' + l + '%;width:' + (7 + i * 2) + 'px;height:' + (7 + i * 2)
+      + 'px;animation-delay:' + (i * 0.9) + 's"></i>').join("");
+    const traitCell = (label, bit, cls) => '<span class="fd-trait' + (mask & bit ? " got " + cls : "")
+      + '">' + label + (mask & bit ? " ✓" : "") + '</span>';
+    $("fish-detail").innerHTML =
+      '<article class="fd-card r' + rarity + (locked ? " locked" : "") + '"><div class="fd-inner">'
+      + '<div class="fd-top"><button type="button" id="fd-back">‹ 图鉴</button>'
+      + '<span class="fd-no">No.' + String(idx + 1).padStart(2, "0") + ' / ' + order.length + '</span></div>'
+      + '<div class="fd-stage"><span class="fd-badge no2">' + String(idx + 1).padStart(2, "0") + '</span>'
+      + '<span class="fd-badge coin">' + (locked ? "？" : (RARITY_PTS[rarity] || 0)) + '</span>'
+      + bubbles + '<div class="fd-art">' + fishArt(name, rarity) + '</div></div>'
+      + '<div class="fd-banner"><b>' + (locked ? "？？？" : name) + '</b>'
+      + '<span class="fd-rar">' + RARITY_LABELS[rarity] + '</span><i class="fd-gem"></i></div>'
+      + '<p class="fd-desc">' + (locked ? "尚未钓获。去它出没的水域试试运气吧。" : (FISH_DESC[name] || "")) + '</p>'
+      + '<section class="fd-panel"><div class="fd-label">产地 · 可钓钓点</div><div class="fd-spots">'
+      + SPOTS.map((sp) => '<span class="fd-spot' + (onSpots.includes(sp) ? " on" : "") + '">' + sp + '</span>').join("")
+      + '</div></section>'
+      + '<section class="fd-panel"><div class="fd-label">我的记录</div><div class="fd-grid">'
+      + '<div class="fd-stat"><b>' + (locked ? "？" : "0.1–" + wMax + " 斤") + '</b><span>重量范围</span></div>'
+      + '<div class="fd-stat"><b>×' + n + '</b><span>我的捕获</span></div>'
+      + '<div class="fd-stat"><b>' + (d.max ? d.max + " 斤" : "—") + '</b><span>最大一条</span></div></div>'
+      + '<div class="fd-grid two">'
+      + '<div class="fd-stat"><b>' + (locked ? "？" : (RARITY_PTS[rarity] || 0) + " 积分") + '</b><span>基础价值</span></div>'
+      + '<div class="fd-stat"><b>' + firstTxt + '</b><span>首次捕获</span></div></div></section>'
+      + '<section class="fd-panel"><div class="fd-label">词条收集</div><div class="fd-traits">'
+      + traitCell("异色", 1, "alt") + traitCell("发光", 2, "glow") + traitCell("棱彩", 4, "prism")
+      + '</div></section>'
+      + '<div class="fd-nav"><button type="button" id="fd-prev"' + (idx === 0 ? " disabled" : "") + '>‹ 上一条</button>'
+      + '<button type="button" id="fd-next"' + (idx === order.length - 1 ? " disabled" : "") + '>下一条 ›</button></div>'
+      + '</div><div class="fd-shine"></div></article>';
+    $("fd-back").onclick = closeFishDetail;
+    const pv = $("fd-prev"), nx = $("fd-next");
+    if (pv) pv.onclick = () => { if (idx > 0) { detailName = order[idx - 1][0]; renderFishDetail(); } };
+    if (nx) nx.onclick = () => { if (idx < order.length - 1) { detailName = order[idx + 1][0]; renderFishDetail(); } };
+  }
+  document.addEventListener("keydown", (e) => {
+    if (!detailName || $("fish-detail").hidden) return;
+    const order = dexOrder(); const idx = order.findIndex(([n]) => n === detailName);
+    if (e.key === "ArrowLeft" && idx > 0) { detailName = order[idx - 1][0]; renderFishDetail(); }
+    if (e.key === "ArrowRight" && idx < order.length - 1) { detailName = order[idx + 1][0]; renderFishDetail(); }
+    if (e.key === "Escape") closeFishDetail();
+  });
   function renderTicker(items) {
     const tk = $("fish-ticker");
     if (localStorage.getItem("fish-ticker-off")==="1") { tk.style.display="none"; }
@@ -5729,6 +5930,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   }
   function renderFishBoard(m) {
     fishSpecies = m.species || {};
+    if (m.speciesDetail) fishSpeciesDetail = m.speciesDetail;
     window.__globalSpecies = m.globalSpecies || {};
     renderDex();
     const total = m.me ? m.me.total : 0, best = m.me ? m.me.best : 0;
@@ -5813,9 +6015,11 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       + '</span></span><span>' + r.weight + ' 斤</span></div>').join("") + '</div>' : "暂无渔获";
     Swal.fire({ title: "最近上鱼", html, confirmButtonText: "关闭" });
   };
-  const closeFish = () => { $("fish-modal").classList.remove("open"); $("fish-mask").classList.remove("open"); };
+  const closeFish = () => { $("fish-modal").classList.remove("open"); $("fish-mask").classList.remove("open");
+    $("pond").classList.add("badge-off"); }; // v278 关面板咬钩徽章必隐藏
   $("rail-fish").onclick = () => {
     $("fish-modal").classList.add("open"); $("fish-mask").classList.add("open");
+    $("pond").classList.remove("badge-off");
     // 只加载一次：先缓存渲染（内存/localStorage，已购态立即正确），
     // 本会话未加载才发一次 fish_board 校准；重复打开零请求。
     if (!fishGear) loadFishCache();
@@ -5832,7 +6036,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   $("fish-cast").onclick = () => {
     if (fishPhase === "waiting" || fishPhase === "biting") {
       clearTimeout(fishBiteTimer);
-      fishPhase = "idle";
+      fishPhase = "idle"; fishPhaseSince = Date.now();
       setPondPhase("reeling"); // 提竿弯竿、漂起，结算回来切 idle
       $("fish-cast").classList.remove("reel", "waiting");
       send({ type: "fish_reel" });
@@ -5862,7 +6066,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       btn.classList.add("reel");
       btn.textContent = "提竿！";
       fishBiteTimer = setTimeout(() => {
-        if (fishPhase === "biting") btn.click();
+        if (fishPhase === "biting") { setPondPhase("reeling"); btn.click(); } // 脱钩窗口结束徽章先消失
       }, fishAuto ? 260 : 1300);
     }, m.biteMs);
   }
@@ -5871,7 +6075,9 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   function fishAutoLoop() {
     if (!fishAuto) return;
     try { localStorage.setItem("fish-auto-ts", String(Date.now())); } catch (e) {}
-    if (fishPhase !== "idle" && Date.now() - fishPhaseSince > 15000) { fishPhase = "idle"; $("fish-cast").disabled = false; }
+    if (fishPhase !== "idle" && Date.now() - fishPhaseSince > 15000) {
+      fishPhase = "idle"; setPondPhase("idle"); clearTimeout(fishBiteTimer);
+      const b = $("fish-cast"); b.disabled = false; b.classList.remove("reel", "waiting"); }
     if (fishPhase === "idle" && Date.now() >= fishCooldownUntil) { const b = $("fish-cast"); b.disabled = false; fishPhaseSince = Date.now(); b.click(); }
     fishAutoTimer = setTimeout(fishAutoLoop, 1200);
   }
@@ -5990,7 +6196,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (fishUiLoaded) return;
     fishUiLoaded = true;
     const sc = document.createElement("script");
-    sc.src = "/chat/fish-ui-assets.js?v=277";
+    sc.src = "/chat/fish-ui-assets.js?v=278";
     document.head.append(sc);
   }
   // 美术素材懒加载（插画 data URI 独立文件，打开玩法时才载）
@@ -6003,12 +6209,12 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
     const loadExpansionArt = () => {
       const scx = document.createElement("script");
-      scx.src = "/chat/art-expansion.js?v=277";
+      scx.src = "/chat/art-expansion.js?v=278";
       scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
       document.head.append(scx);
     };
     const sc = document.createElement("script");
-    sc.src = "/chat/art-data.js?v=277";
+    sc.src = "/chat/art-data.js?v=278";
     sc.onerror = loadExpansionArt;
     sc.onload = () => {
       loadExpansionArt();
@@ -6050,7 +6256,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=277").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=278").then((r) => r.update()).catch(() => {});
 </script>
 
 

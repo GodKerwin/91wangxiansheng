@@ -119,5 +119,15 @@ for (const [cls, color] of Object.entries(dexExpect)) {
 ok("图鉴底色不再全米白（v273 覆盖已修复）",
   ["r2", "r3", "r4"].every((c) => !dexBgWinner(c).bg.includes("#fdf6e3")));
 
-console.log(fail ? fail + " FAIL" : "ALL PASS");
+
+// v278 在线昵称优先 + 咬钩徽章五态显隐
+ok('昵称 basis72 徽章换行不挤短名', html.includes('.online-row .o-name-text { flex:1 1 72px'));
+ok('资料卡昵称换行不溢出', html.includes('#profile-card .p-name { display:flex; flex-wrap:wrap'));
+ok('钓鱼排行行名省略值不挤', html.includes('.fish-recent .board-row > span:first-child'));
+ok('咬钩徽章仅 biting 可见', html.includes('#fish-modal .pond[data-phase="biting"] .bite-mark { opacity:1; visibility:visible; }')
+  && html.includes('#fish-modal .pond .bite-mark { opacity:0; visibility:hidden'));
+ok('关面板徽章必隐藏', html.includes('badge-off') && html.includes('关面板咬钩徽章必隐藏'));
+ok('脱钩超时徽章先消失', html.includes('脱钩窗口结束徽章先消失'));
+ok('watchdog 复位同步 pond 相位', html.includes('setPondPhase("idle"); clearTimeout(fishBiteTimer)'));
+console.log(fail ? fail + ' FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

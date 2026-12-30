@@ -28,7 +28,16 @@ export function addPoints(db, clientId, name, delta) {
   return points;
 }
 
+// v278 词条位掩码：异色1/发光2/棱彩4（闪光为旧称按异色计）。鱼名带词条前缀。
+export function traitMaskOf(fish) {
+  return fish.startsWith("棱彩") ? 4 : fish.startsWith("发光") ? 2
+    : (fish.startsWith("异色") || fish.startsWith("闪光")) ? 1 : 0;
+}
+
 // Incremental aggregate: 1 fish_board_agg row + 1 fish_collection row per species.
+// v278 详情记录同行合并写：max_weight/first_ts/trait_mask 随 collection upsert
+// 一次写，不新增行写次数。first_ts 只在插入时写，冲突保留旧值（存量 NULL
+// 留给 fish_board 懒回填算真实最早，不被新渔获冒充首次）。
 export function recordCatchAgg(db, tiers, clientId, name, entries) {
   if (!clientId || !entries.length) return;
   const wk = weekStartBeijing(Date.now());
@@ -44,9 +53,11 @@ export function recordCatchAgg(db, tiers, clientId, name, entries) {
     best = Math.max(best, e.rarity);
     if (e.weight > heavy) { heavy = e.weight; heavyFish = e.fish; }
     db.execute("fish", "collection_upsert",
-      "INSERT INTO fish_collection (client_id, fish, rarity, n) VALUES (?, ?, ?, ?) " +
-      "ON CONFLICT(client_id, fish, rarity) DO UPDATE SET n = n + excluded.n",
-      clientId, e.fish, e.rarity, e.n);
+      "INSERT INTO fish_collection (client_id, fish, rarity, n, max_weight, first_ts, trait_mask) VALUES (?, ?, ?, ?, ?, ?, ?) " +
+      "ON CONFLICT(client_id, fish, rarity) DO UPDATE SET n = n + excluded.n, " +
+      "max_weight = MAX(COALESCE(max_weight, 0), excluded.max_weight), " +
+      "trait_mask = COALESCE(trait_mask, 0) | excluded.trait_mask",
+      clientId, e.fish, e.rarity, e.n, e.weight || 0, e.firstTs || e.ts || Date.now(), traitMaskOf(e.fish));
   }
   db.execute("fish", "agg_upsert",
     "INSERT INTO fish_board_agg (client_id, name, total, legend, trait, heavy, heavy_fish, week_count, week_start, score, best) " +
@@ -100,10 +111,12 @@ export function applySettlePayloads(db, tiers, clientId, name, payloads) {
     pointsDelta += p.pointsDelta || 0;
     for (const e of p.aggEntries || []) {
       const k = e.fish + "|" + e.rarity;
-      const cur = agg.get(k) || { fish: e.fish, rarity: e.rarity, weight: 0, n: 0, ts: e.ts || 0 };
+      const cur = agg.get(k) || { fish: e.fish, rarity: e.rarity, weight: 0, n: 0, ts: e.ts || 0, firstTs: e.firstTs || e.ts || 0 };
       cur.n += e.n;
       cur.weight = Math.max(cur.weight, e.weight || 0);
       cur.ts = Math.max(cur.ts || 0, e.ts || 0);
+      const ft = e.firstTs || e.ts || 0;
+      if (ft && (!cur.firstTs || ft < cur.firstTs)) cur.firstTs = ft;
       agg.set(k, cur);
     }
     // Consecutive absolute fisher snapshots collapse to the latest one.

@@ -14,8 +14,8 @@ ok("gearRow 含 bait_owned（含无行默认 0）",
   src.includes("bait_owned: fisherRow.bait_owned || 0") && src.includes('rod_trait: "", bait_owned: 0'));
 
 // 前端缓存：按版本+身份、任务/天气按日失效、已购首绘
-ok("缓存 key 按版本+身份", html.includes('"chat-fish-panel-v277-" + CLIENT_ID'));
-ok("缓存版本与前端引用一致 v277", html.includes("?v=277"));
+ok("缓存 key 按版本+身份", html.includes('"chat-fish-panel-v278-" + CLIENT_ID'));
+ok("缓存版本与前端引用一致 v278", html.includes("?v=278"));
 ok("loadFishCache 任务/天气按日失效",
   html.includes("if (c.day === beijingDayStr()) { fishQuest = c.quest || fishQuest;"));
 ok("开面板先缓存渲染、未加载才请求一次",

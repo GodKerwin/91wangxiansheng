@@ -9,14 +9,14 @@ const headers = read("public/_headers");
 let fail = 0;
 const ok = (name, cond) => { console.log((cond ? "PASS " : "FAIL ") + name); if (!cond) fail++; };
 
-ok("VERSION v277", src.includes('const VERSION = "2026-12-30.277";'));
-ok("前端引用 ?v=277 x5", (html.match(/\?v=277/g) || []).length === 5);
+ok("VERSION v278", src.includes('const VERSION = "2026-12-30.278";'));
+ok("前端引用 ?v=278 x5", (html.match(/\?v=278/g) || []).length === 5);
 ok("无残留 ?v=273", !html.includes("?v=273"));
-ok("SW cache v113", sw.includes('"chat-cache-v113"'));
+ok("SW cache v114", sw.includes('"chat-cache-v114"'));
 const assetsBytes = statSync(new URL("../public/chat/fish-ui-assets.js", import.meta.url)).size;
 ok("fish-ui-assets.js ≤70KB（实测 " + assetsBytes + "B）", assetsBytes <= 70 * 1024);
 ok("素材懒加载（loadFishUi + 面板点击触发）",
-  html.includes("function loadFishUi()") && html.includes('sc.src = "/chat/fish-ui-assets.js?v=277"')
+  html.includes("function loadFishUi()") && html.includes('sc.src = "/chat/fish-ui-assets.js?v=278"')
   && html.includes('$("rail-fish").addEventListener("click", loadFishUi)'));
 ok("素材长缓存头", headers.includes("/chat/fish-ui-assets.js"));
 ok("chips 三态 CSS（v276 纯CSS皮革选中/已购浅绿/未选米白金边，无贴图）",
@@ -54,10 +54,10 @@ ok("播报条固定布局（文字 flex:1 单行截断/列表 flex:none 贴右�
   && html.includes("#fish-modal #fish-ticker .tk-more { margin-left:auto;")
   && html.includes("flex:none; white-space:nowrap; }")
   && html.includes("tk.append(lab, it, more, x)"));
-ok("在线钓鱼中文字标签（胶囊/主题色/名字先截断）",
+ok("在线钓鱼中文字标签（胶囊/主题色/昵称优先徽章换行）",
   html.includes('fs.textContent = "🎣 钓鱼中"')
   && html.includes(".online-row .o-fishing { flex:none; white-space:nowrap;")
-  && html.includes(".online-row .o-name-text { flex:1 1 0; min-width:0; }"));
+  && html.includes(".online-row .o-name-text { flex:1 1 72px; min-width:0; }"));
 // ---- v276 纯CSS皮革按钮 + 咬钩小徽章 + 身份找回 ----
 ok("v276 页签木托盘分段（托盘渐变+选中整段深青皮革+铆钉背景层）",
   html.includes("#fish-modal .fs-tabs { display:flex; gap:6px; background:linear-gradient(180deg,#e6cf9e,#d9ba7c);")
@@ -80,7 +80,7 @@ ok("v276 身份找回码（查看复制/导入迁移/失败引导）",
   html.includes('id="me-recovery-code"') && html.includes('id="me-recovery-apply"')
   && html.includes('localStorage.setItem("chat-identity-key", m[2])')
   && html.includes('m.text.startsWith("身份验证失败")'));
-ok("v276 服务端未authed重绑 + authed锁定（schema 20270106）",
-  src.includes("20270106") && src.includes("identityRebind") && src.includes("bound.authed"));
+ok("v276 服务端未authed重绑 + authed锁定（schema 20270107）",
+  src.includes("20270107") && src.includes("identityRebind") && src.includes("bound.authed"));
 console.log(fail ? fail + " FAIL" : "ALL PASS");
 process.exit(fail ? 1 : 0);
