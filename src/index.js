@@ -1,5 +1,5 @@
 // v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
-const VERSION = "2026-12-30.277";
+const VERSION = "2026-12-30.278";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
@@ -171,7 +171,7 @@ export class ChatRoom {
     // schema gate: wake reads 1 meta row, skips ~90 DDL. New table/col MUST bump version.
     try {
       const v = this.db.queryOne("schema", "version_check", "SELECT value FROM schema_meta WHERE key = 'version'");
-      if (v && Number(v.value) >= 20270106) return;
+      if (v && Number(v.value) >= 20270107) return;
     } catch (e) {}
     this.db.execute("schema", "create", 
       "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL)"
@@ -270,7 +270,13 @@ export class ChatRoom {
     this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS identity_keys (client_id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, created INTEGER NOT NULL, authed INTEGER NOT NULL DEFAULT 0)");
     const icols = this.db.queryAll("schema", "pragma", "PRAGMA table_info(identity_keys)").map((r) => r.name);
     if (!icols.includes("authed")) this.db.execute("schema", "alter", "ALTER TABLE identity_keys ADD COLUMN authed INTEGER NOT NULL DEFAULT 0");
-    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270106')");
+    // v278 图鉴详情记录列：最大一条/首次捕获/词条掩码。存量行三列为 NULL/0，
+    // fish_board 首次打开时按 fish_catches 明细懒回填 max/first（词条从 v278 累计）。
+    const ccols = this.db.queryAll("schema", "pragma", "PRAGMA table_info(fish_collection)").map((r) => r.name);
+    if (!ccols.includes("max_weight")) this.db.execute("schema", "alter", "ALTER TABLE fish_collection ADD COLUMN max_weight REAL");
+    if (!ccols.includes("first_ts")) this.db.execute("schema", "alter", "ALTER TABLE fish_collection ADD COLUMN first_ts INTEGER");
+    if (!ccols.includes("trait_mask")) this.db.execute("schema", "alter", "ALTER TABLE fish_collection ADD COLUMN trait_mask INTEGER NOT NULL DEFAULT 0");
+    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270107')");
   }
 
   memberRow(clientId) {
@@ -1327,7 +1333,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const eventId = crypto.randomUUID();
       const payload = { v: 1, kind: "reel", clientId: att.clientId, name: att.name,
         pointsDelta: pts,
-        aggEntries: [{ fish, rarity: tier.rarity, weight, n: gain, ts: now }],
+        aggEntries: [{ fish, rarity: tier.rarity, weight, n: gain, ts: now, firstTs: now }],
         fisher: { mode: "absolute", last_cast: lastCast, total, best, combo,
           quest_day: qday, quest_count: questCount, quest_claimed: questClaimed } };
       // Detail rows + treasure + settle event: one transaction, before the
@@ -1347,7 +1353,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!this._fishBatch) this._fishBatch = new Map();
       const aggEntries = batchPrev && batchPrev.aggEntries ? batchPrev.aggEntries : new Map();
       { const k = fish + "|" + tier.rarity;
-        const e = aggEntries.get(k) || { fish, rarity: tier.rarity, weight: 0, n: 0, ts: now };
+        const e = aggEntries.get(k) || { fish, rarity: tier.rarity, weight: 0, n: 0, ts: now, firstTs: now };
         e.n += gain; e.weight = Math.max(e.weight, weight); e.ts = now; aggEntries.set(k, e); }
       this._fishBatch.set(att.clientId, {
         name: att.name, last_cast: lastCast, total, best, combo,
@@ -1408,8 +1414,9 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           ? FISH_CONTENT.treasures[Math.floor(Math.random() * FISH_CONTENT.treasures.length)] : null;
         catchRows.push({ fish, rarity: tier.rarity, weight, ts: since + (i + 1) * 30000, pts, treasure });
         const ak = fish + "|" + tier.rarity;
-        const ae = aggEntries.get(ak) || { fish, rarity: tier.rarity, weight: 0, n: 0, ts: now };
-        ae.n++; ae.weight = Math.max(ae.weight, weight); aggEntries.set(ak, ae);
+        const ae = aggEntries.get(ak) || { fish, rarity: tier.rarity, weight: 0, n: 0, ts: now, firstTs: since + (i + 1) * 30000 };
+        ae.n++; ae.weight = Math.max(ae.weight, weight);
+        ae.firstTs = Math.min(ae.firstTs, since + (i + 1) * 30000); aggEntries.set(ak, ae);
         if (treasure) treasureItems.push(treasure);
       }
       // Catchup settles immediately in chunks of 30 casts: each chunk is
@@ -1510,7 +1517,25 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         } else {
           this.metrics.cacheHit("fish", "collection_cache", false);
           collectionRows = att.clientId ? this.db.queryAll("fish", "board_collection",
-            "SELECT fish, rarity, n FROM fish_collection WHERE client_id = ?", att.clientId) : [];
+            "SELECT fish, rarity, n, max_weight, first_ts, trait_mask FROM fish_collection WHERE client_id = ?", att.clientId) : [];
+          // v278 存量懒回填：详情列为空的行按 fish_catches 明细算 max/first，
+          // 走 idx_fish_client_ts 前缀、每用户只跑一次（回填后 first_ts 非空不再触发）。
+          // 词条掩码不回填历史，从 v278 上线起累计（不造假）。
+          if (att.clientId && collectionRows.some((r) => r.n > 0 && !r.first_ts)) {
+            const hist = this.db.queryAll("fish", "collection_backfill",
+              "SELECT fish, MAX(weight) AS mw, MIN(ts) AS ft FROM fish_catches WHERE client_id = ? GROUP BY fish",
+              att.clientId);
+            const byFish = Object.fromEntries(hist.map((h) => [h.fish, h]));
+            for (const r of collectionRows) {
+              if (r.n > 0 && !r.first_ts && byFish[r.fish]) {
+                r.max_weight = Math.max(r.max_weight || 0, byFish[r.fish].mw || 0);
+                r.first_ts = byFish[r.fish].ft;
+                this.db.execute("fish", "collection_backfill_update",
+                  "UPDATE fish_collection SET max_weight = ?, first_ts = ? WHERE client_id = ? AND fish = ? AND rarity = ?",
+                  r.max_weight, r.first_ts, att.clientId, r.fish, r.rarity);
+              }
+            }
+          }
           if (att.clientId) {
             this._collectionCache.set(att.clientId, { ts: nowB, rows: collectionRows });
             this._capMap(this._collectionCache, 200);
@@ -1531,15 +1556,34 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const qday2 = new Date(nowB + 8*3600e3).toISOString().slice(0,10);
       let meCount = 0;
       const collectionMap = {}, species = {};
+      // v278 详情记录按基础鱼种聚合（剥词条前缀、别名归一）：最大一条/首次/词条掩码。
+      const speciesDetail = {};
+      const aliasRev = Object.fromEntries(FISH_CONTENT.species.filter((sp) => sp.alias).map((sp) => [sp.alias, sp.name]));
+      const detailOf = (fishName) => {
+        const base0 = fishName.replace(/^(棱彩|发光|异色|闪光)/, "");
+        const base = aliasRev[base0] || base0;
+        return speciesDetail[base] || (speciesDetail[base] = { max: 0, first: 0, traitMask: 0 });
+      };
+      const traitBit = (fishName) => fishName.startsWith("棱彩") ? 4 : fishName.startsWith("发光") ? 2
+        : (fishName.startsWith("异色") || fishName.startsWith("闪光")) ? 1 : 0;
       for (const r of collectionRows) {
         meCount += r.n;
         collectionMap[r.rarity] = (collectionMap[r.rarity] || 0) + r.n;
         species[r.fish] = (species[r.fish] || 0) + r.n;
+        const d = detailOf(r.fish);
+        if (r.max_weight > d.max) d.max = r.max_weight;
+        if (r.first_ts && (!d.first || r.first_ts < d.first)) d.first = r.first_ts;
+        d.traitMask |= (r.trait_mask || 0);
       }
       if (batchB && batchB.aggEntries) for (const e of batchB.aggEntries.values()) {
         meCount += e.n;
         collectionMap[e.rarity] = (collectionMap[e.rarity] || 0) + e.n;
         species[e.fish] = (species[e.fish] || 0) + e.n;
+        const d = detailOf(e.fish);
+        if (e.weight > d.max) d.max = e.weight;
+        const ft = e.firstTs || e.ts;
+        if (ft && (!d.first || ft < d.first)) d.first = ft;
+        d.traitMask |= traitBit(e.fish);
       }
       const todayCount = batchB && batchB.quest_day === qday2 ? batchB.quest_count
         : fisherRow && fisherRow.quest_day === qday2 ? (fisherRow.quest_count || 0) : 0;
@@ -1561,7 +1605,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         claimed: batchB && batchB.quest_day === qday2 ? batchB.quest_claimed
           : fisherRow && fisherRow.quest_day === qday2 ? (fisherRow.quest_claimed || 0) : 0 };
       ws.send(JSON.stringify({ type: "fish_board", treasures, top: pub.top, recent,
-        me: me || null, collection, species, gear: gearRow, weather: fishWeather(), quest,
+        me: me || null, collection, species, speciesDetail, gear: gearRow, weather: fishWeather(), quest,
         points: personal.pointsBase + (batchB ? batchB.pointsDelta : 0),
         boards: pub.boards, snapshotTs: pub.snapshotTs, cached, retryAfterMs }));
       return;

@@ -25,7 +25,7 @@ ok("UP 名单全为本钓点原生种", badUp.length === 0, badUp.join(","));
 const mythicInUp = cfg.spots.flatMap((s) => s.up).filter((n) => cfg.species.find((x) => x.name === n)?.rarity === 5);
 ok("神话不在 UP 名单（不放大定规）", mythicInUp.length === 0);
 ok("服务端 habitatPool 硬过滤", src.includes("function habitatPool") && src.includes("habitatPool(allNames, spot)") && src.includes("habitatPool(tier.names, spot)"));
-ok("图鉴产地小标（首字+悬停全名）", html.includes("d-hab") && html.includes("FISH_HABITAT_SHORT") && html.includes('cell.title = "出没："'));
+ok("缩写小标已撤、产地只在详情全名", !html.includes("d-hab") && html.includes("fd-spot"));
 
 // ---- 模拟：每钓点 10 万竿，normal 质量，装备 boost 按钓点档位估（rod=spot+3,bait=spot）----
 function mulberry32(seed) {
