@@ -1,5 +1,5 @@
 // v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
-const VERSION = "2026-12-30.270";
+const VERSION = "2026-12-30.271";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
@@ -50,7 +50,6 @@ const MEMBER_TIERS = {
   2: { name: "铂金会员", price: 328, days: 90 },
   3: { name: "钻石会员", price: 648, days: 365 },
 };
-const ANNOUNCE_TOKEN_HASH = "5e4a5205d50bf642a30ee212f9d1cc00aa856c2506d144e171f6584025addfff";
 const MAX_NAME = 20;
 const MAX_TEXT = 500;
 const HISTORY_LIMIT = 200;
@@ -61,6 +60,22 @@ const AUDIO_MIMES = new Set(["audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg
 const VIDEO_MIMES = new Set(["video/mp4", "video/webm", "video/quicktime"]);
 const MAX_VIDEO_B64 = 7000000;
 const REACTIONS = new Set(["👍", "❤️", "😂", "🎉", "😮", "🙏"]);
+
+// 管理员口令只走 Worker secret ADMIN_TOKEN（明文存 secret，代码/仓库不留任何口令或哈希）。
+// 未设置 secret 一律拒绝（fail closed）。两边先 SHA-256 再恒定时间比较，防时序泄漏。
+async function adminTokenOk(env, token) {
+  const expected = env && env.ADMIN_TOKEN;
+  if (typeof expected !== "string" || !expected) return false;
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(String(token || ""))),
+    crypto.subtle.digest("SHA-256", enc.encode(expected)),
+  ]);
+  const x = new Uint8Array(a), y = new Uint8Array(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
 
 function clean(value, max) {
   return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -574,6 +589,24 @@ export class ChatRoom {
     if (this._fishBatch && this._fishBatch.size) this.scheduleFishFlush();
   }
 
+  // 管理员 HTTP 端点内存限频：同 IP 失败 5 次锁 10 分钟（单 DO 实例内存态，
+  // 重启清零；只防在线爆破，不落库不耗额度）。
+  _adminFailMap() { if (!this._adminFails) this._adminFails = new Map(); return this._adminFails; }
+  _adminIp(request) { return request.headers.get("CF-Connecting-IP") || "unknown"; }
+  adminHttpLocked(request) {
+    const e = this._adminFailMap().get(this._adminIp(request));
+    return !!(e && e.until > Date.now());
+  }
+  adminHttpResult(request, ok) {
+    const m = this._adminFailMap(), ip = this._adminIp(request), now = Date.now();
+    if (ok) { m.delete(ip); return; }
+    const e = m.get(ip) || { n: 0, until: 0 };
+    e.n++;
+    if (e.n >= 5) { e.until = now + 10 * 60 * 1000; e.n = 0; }
+    m.set(ip, e);
+    if (m.size > 500) for (const [k, v] of m) if (v.until <= now && v.n === 0) m.delete(k);
+  }
+
   announcement() {
     const rows = this.db.queryAll("chat", "select_announcement", "SELECT text, ts FROM announcement WHERE id = 1");
     return rows.length && rows[0].text ? { text: rows[0].text, ts: rows[0].ts } : null;
@@ -586,9 +619,10 @@ export class ChatRoom {
     if (url.pathname.endsWith("/announce") && request.method === "POST") {
       let body;
       try { body = await request.json(); } catch { return new Response("Bad request", { status: 400 }); }
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(body.token || "")));
-      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-      if (hex !== ANNOUNCE_TOKEN_HASH) return new Response("Forbidden", { status: 403 });
+      if (this.adminHttpLocked(request)) return new Response("Too many attempts", { status: 429 });
+      const tokenOk = await adminTokenOk(this.env, body.token);
+      this.adminHttpResult(request, tokenOk);
+      if (!tokenOk) return new Response("Forbidden", { status: 403 });
       const text = clean(body.text, 200);
       const ts = Date.now();
       if (text) this.db.execute("chat", "insert_announcement", "INSERT OR REPLACE INTO announcement (id, text, ts) VALUES (1, ?, ?)", text, ts);
@@ -599,9 +633,10 @@ export class ChatRoom {
     if (url.pathname.endsWith("/cleanup") && request.method === "POST") {
       let body;
       try { body = await request.json(); } catch { return new Response("Bad request", { status: 400 }); }
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(body.token || "")));
-      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-      if (hex !== ANNOUNCE_TOKEN_HASH) return new Response("Forbidden", { status: 403 });
+      if (this.adminHttpLocked(request)) return new Response("Too many attempts", { status: 429 });
+      const tokenOk = await adminTokenOk(this.env, body.token);
+      this.adminHttpResult(request, tokenOk);
+      if (!tokenOk) return new Response("Forbidden", { status: 403 });
       if (body.action === "clear_music") {
         this.saveMusic({ current: null, queue: [], startedAt: 0, pausedAt: 0, playing: false, skipVotes: [] });
         return Response.json({ ok: true, cleared: true });
@@ -615,9 +650,11 @@ export class ChatRoom {
     if (url.pathname.endsWith("/metrics") && request.method === "POST") {
       let body;
       try { body = await request.json(); } catch { return new Response("Bad request", { status: 400 }); }
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(body.token || "")));
-      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-      if (hex !== ANNOUNCE_TOKEN_HASH && !(this.env && this.env.QA_METRICS)) return new Response("Forbidden", { status: 403 });
+      const qaExempt = !!(this.env && this.env.QA_METRICS);
+      if (!qaExempt && this.adminHttpLocked(request)) return new Response("Too many attempts", { status: 429 });
+      const tokenOk = qaExempt || await adminTokenOk(this.env, body.token);
+      if (!qaExempt) this.adminHttpResult(request, tokenOk);
+      if (!tokenOk) return new Response("Forbidden", { status: 403 });
       console.log(this.metrics.summaryLine());
       return Response.json(this.metricsReport());
     }
@@ -1482,14 +1519,18 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "admin_login") {
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(msg.token || "")));
-      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-      if (hex === ANNOUNCE_TOKEN_HASH) {
+      // 同一连接失败 5 次断开，防在线爆破（计数存 attachment，休眠不丢）。
+      if ((att.adminFails || 0) >= 5) { try { ws.close(1008, "admin login locked"); } catch {} return; }
+      if (await adminTokenOk(this.env, msg.token)) {
         att.admin = true;
+        att.adminFails = 0;
         ws.serializeAttachment(att);
         ws.send(JSON.stringify({ type: "admin_ok" }));
       } else {
+        att.adminFails = (att.adminFails || 0) + 1;
+        ws.serializeAttachment(att);
         ws.send(JSON.stringify({ type: "error", text: "管理员口令不对" }));
+        if (att.adminFails >= 5) { try { ws.close(1008, "admin login locked"); } catch {} }
       }
       return;
     }

@@ -16,6 +16,13 @@
 
 ---
 
+## v271 — 2026-12-30（管理员口令改走 Worker secret）
+- commit: 未推送（本地分支 `fix/admin-secret`，等所有者在 Cloudflare 控制台设置 secret 后再推；VERSION `2026-12-30.271`，SW cache v107）
+- 做了什么: 删除源码中硬编码的管理员口令哈希（公开仓已暴露，旧口令随本版失效、必须轮换）；四处校验（/announce、/cleanup、/metrics、WS admin_login）统一改读 Worker secret `ADMIN_TOKEN`（新管理员口令明文存 secret，代码/仓库不留口令或哈希），输入与 secret 分别 SHA-256 后恒定时间比较；secret 未设置一律拒绝（fail closed，/metrics 的 QA_METRICS 本地豁免保留）；admin_login 同一连接失败 5 次断开（计数存 attachment），三个 HTTP 端点同 IP 失败 5 次锁 10 分钟（DO 内存态、重启清零、不落库不耗额度）。版本四处同步 bump v271 / SW v107。
+- 测试实测: 本地 wrangler dev --local 新鲜 persist，--var 注入测试 secret（未写入任何被跟踪文件）：/announce 正确 200、错误 403；/cleanup 错误 403；/metrics 正确 200、错误 403；WS admin_login 正确 admin_ok、错误 5 次后连接以 1008 断开；HTTP 错误累计 5 次后正确口令也返回 429（锁定生效）；不注入 secret 重启后 /announce、/metrics、WS admin_login 全部拒绝（fail closed）。现有 qa：broadcast/fish/poll/member 全过，theme-check OK，fish-content sync --check in sync，node --check src/index.js 过。
+- 未验证: 生产 secret 尚未设置（所有者操作），未推送未部署；生产 admin_login/公告端点待 secret 设置并推送后验证；桌面 1280/手机 390 截图未做（本版无 UI 改动，仅版本号引用）。
+- 回滚: 回滚 v270 代码会恢复旧口令校验（已暴露口令重新生效，不建议）；如需回滚应先轮换 secret 并评估。无 schema 变更、无数据兼容问题。推送前置：所有者先在 Cloudflare 控制台给 Worker 设置 secret `ADMIN_TOKEN` 为新口令，否则本版上线后管理员功能全部拒绝（fail closed）。
+
 ## v270 — 2026-12-30（鱼图修复真正入生产 + 美术版本化）
 - commit: `5f4f8950`（7 文件，VERSION `2026-12-30.270`，SW cache v106）
 - 做了什么: 根因修复——v268/v269 声称的半月斗鱼残片修复只在本地 art-data.js，推送文件清单未包含该文件，生产仍是旧图（半月斗鱼 alpha bbox x8–232、左侧残片段 x8–55 与鱼体 x78–231 分离）；且 index.html 引用 art-data.js 无版本号、_headers max-age=3600、CF-Cache HIT，用户/CDN 可钉旧图 1 小时。本版推送修复版 art-data.js（半月斗鱼 bbox x43–197、全 30 鱼居中无残片），art-data/art-expansion/sw 引用统一 ?v=270，SW cache bump v106，art-data 改 immutable 长缓存（URL 带版本才可长缓存）；night/cyber 音乐搜索框占位字对比度补齐（深底修复已在生产 index，本版截图复核）。

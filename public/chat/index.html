@@ -5138,12 +5138,12 @@
     // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
     const loadExpansionArt = () => {
       const scx = document.createElement("script");
-      scx.src = "/chat/art-expansion.js?v=270";
+      scx.src = "/chat/art-expansion.js?v=271";
       scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
       document.head.append(scx);
     };
     const sc = document.createElement("script");
-    sc.src = "/chat/art-data.js?v=270";
+    sc.src = "/chat/art-data.js?v=271";
     sc.onerror = loadExpansionArt;
     sc.onload = () => {
       loadExpansionArt();
@@ -5184,7 +5184,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=270").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=271").then((r) => r.update()).catch(() => {});
 </script>
 
 
