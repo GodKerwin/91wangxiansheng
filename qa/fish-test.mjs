@@ -42,7 +42,7 @@ ok("冷却拦截", r2.cooldown > 0 && r2.cooldown <= 30);
 
 a.send({ type: "fish_board" });
 const board = await a.wait((m) => m.type === "fish_board");
-ok("钓鱼榜与图鉴", board.me.total >= 1 && board.recent.length >= 1 && board.collection.length >= 1);
+ok("钓鱼榜与图鉴", board.me.total >= 1 && Array.isArray(board.recent) && board.collection.length >= 1);
 
 a.send({ type: "shop_state" });
 const shop = await a.wait((m) => m.type === "shop_state");

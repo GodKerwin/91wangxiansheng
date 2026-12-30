@@ -1,4 +1,5 @@
-const VERSION = "2026-12-30.268";
+// v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
+const VERSION = "2026-12-30.269";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
@@ -15,6 +16,35 @@ const ROD_UPGRADE_COST = Object.fromEntries(FISH_CONTENT.rods.map((r) => [r.tier
 const ROD_MAX = Math.max(...FISH_CONTENT.rods.map((r) => r.tier));
 const BAIT_PRICE = Object.fromEntries(FISH_CONTENT.baits.map((b, i) => [i, b.price]));
 const SPOT_UNLOCK = FISH_CONTENT.spots.map((sp) => sp.unlock);
+// v269 神话档：独立判定，不进 cuts。cuts 保持普通→传说 5 档，神话在传说之上单独 roll；
+// 概率 = min(cap, base + 装备boost/20*0.01) 个百分点（0.03%~0.05%/竿），装备加成大幅衰减，
+// 钓点 UP / 季节鱼汛 / 天气 / 连击 / 提竿质量均不放大神话，无保底。
+const MYTHIC_CFG = FISH_CONTENT.mythic || { rarity: 5, basePercent: 0.03, gearBoostDivisor: 20, gearBoostPercentPerDivisor: 0.01, capPercent: 0.05 };
+const MYTHIC_TIER = FISH_TIERS.find((t) => t.rarity === MYTHIC_CFG.rarity) || null;
+const CUT_TIERS = FISH_TIERS.filter((t) => t.rarity < MYTHIC_CFG.rarity);
+function mythicChancePercent(gearBoost) {
+  return Math.min(MYTHIC_CFG.capPercent,
+    MYTHIC_CFG.basePercent + Math.max(0, gearBoost) / MYTHIC_CFG.gearBoostDivisor * MYTHIC_CFG.gearBoostPercentPerDivisor);
+}
+function gearBoostOf(gear) {
+  const B = FISH_CONTENT.boost;
+  return (gear.rod - 1) * B.rodPerLevel + gear.bait * B.baitPerTier + gear.spot * B.spotPerTier;
+}
+// reel 与 catchup 共用同一判定，保证两路径概率一致。
+function rollFishTier(quality, boost, gearBoost) {
+  if (MYTHIC_TIER && Math.random() * 100 < mythicChancePercent(gearBoost)) return MYTHIC_TIER;
+  const B = FISH_CONTENT.boost;
+  const effBoost = boost > 0 ? B.diminishScale * (1 - Math.exp(-boost / B.diminishDivisor)) : boost;
+  const cuts = FISH_CONTENT.cuts[quality].map((c) => Math.max(B.cutFloor, c - effBoost));
+  const roll = Math.random() * 100;
+  return CUT_TIERS[cuts.findIndex((c) => roll < c)] || CUT_TIERS[CUT_TIERS.length - 1];
+}
+function pickSpeciesForTier(tier, spot) {
+  // 神话均匀抽取：不吃钓点 UP / 季节加成（且神话不在 UP/季节名单内，双保险）。
+  if (tier.rarity === MYTHIC_CFG.rarity)
+    return tier.names[Math.floor(Math.random() * tier.names.length)];
+  return pickSpecies(tier.names, spot);
+}
 const MEMBER_TIERS = {
   1: { name: "黄金会员", price: 128, days: 30 },
   2: { name: "铂金会员", price: 328, days: 90 },
@@ -435,7 +465,7 @@ export class ChatRoom {
       .filter((r) => r.v > 0).map((r) => ({ name: r.name, v: fmt(r) }));
     const boards = {
       total: boardQ("total", (r) => r.v + " 条"),
-      legend: boardQ("legend", (r) => r.v + " 条传说"),
+      legend: boardQ("legend", (r) => r.v + " 条传说+"), // 传说及以上（含神话）
       trait: boardQ("trait", (r) => r.v + " 条词条鱼"),
       heavy: boardQ("heavy", (r) => (r.heavy_fish || "") + " " + r.v + " 斤"),
       week: boardQ("week_count", (r) => "本周 " + r.v + " 条", "WHERE week_start = ?", [wkNow]),
@@ -1015,17 +1045,13 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         + (B.weather[wx.w] || 0)
         + (wx.night ? B.night : wx.dawnDusk ? B.dawnDusk : 0)
         + Math.min(gear.combo || 0, (gear.rod_trait||"").includes("combo") ? B.comboCapTrait : B.comboCap) + (wx.king ? B.king : 0);
-      const baseCuts = FISH_CONTENT.cuts[quality];
-      const effBoost = boost > 0 ? B.diminishScale * (1 - Math.exp(-boost / B.diminishDivisor)) : boost;
-      const cuts = baseCuts.map((c) => Math.max(B.cutFloor, c - effBoost));
-      const roll = Math.random() * 100;
-      const tier = FISH[cuts.findIndex((c) => roll < c)] || FISH[FISH.length - 1];
+      const tier = rollFishTier(quality, boost, gearBoostOf(gear));
       const traitRoll = Math.random() * 100;
       const tm = (gear.rod_trait||"").includes("magnet") ? 1.8 : 1;
       const traitCfg = FISH_CONTENT.traits.find((t) => traitRoll < t.below * tm) || null;
       const trait = traitCfg ? traitCfg.key : "normal";
       const traitName = traitCfg ? traitCfg.name : "";
-      const fish = traitName + pickSpecies(tier.names, gear.spot);
+      const fish = traitName + pickSpeciesForTier(tier, gear.spot);
       let pts = Math.round(tier.pts * (traitCfg ? traitCfg.multiplier : 1));
       const luckRoll = Math.random() * 100;
       const lm = (gear.rod_trait||"").includes("lucky") ? 2 : 1;
@@ -1090,7 +1116,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       ws.send(JSON.stringify({ type: "fish_result", treasure, fish, rarity: tier.rarity, label: tier.label,
         weight, pts, points, total, quest: questNow, cooldown: luck === "blessing" ? 0 : 30, luck, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
       if (tier.rarity >= 3) {
-        this.fishBroadcast(att.name, tier.label, fish, weight, pts);
+        this.fishBroadcast(att.name, tier.rarity === MYTHIC_CFG.rarity ? "✦神话降临✦" : tier.label, fish, weight, pts);
       }
       return;
     }
@@ -1109,18 +1135,16 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const wx = fishWeather();
       const B = FISH_CONTENT.boost;
       const boost = (gear.rod - 1) * B.rodPerLevel + gear.bait * B.baitPerTier + gear.spot * B.spotPerTier + (B.weather[wx.w] || 0) + (wx.night ? B.night : wx.dawnDusk ? B.dawnDusk : 0) + (wx.king ? B.king : 0);
-      const effBoost = boost > 0 ? B.diminishScale * (1 - Math.exp(-boost / B.diminishDivisor)) : boost;
-      const cuts = FISH_CONTENT.cuts.normal.map((c) => Math.max(B.cutFloor, c - effBoost));
+      const gearBoost = gearBoostOf(gear);
       const tm = (gear.rod_trait || "").includes("magnet") ? 1.8 : 1;
       let totalPts = 0, bestFish = null; const aggEntries = new Map();
       const catchRows = [], treasureItems = [];
       for (let i = 0; i < casts; i++) {
-        const roll = Math.random() * 100;
-        const tier = FISH[cuts.findIndex((c) => roll < c)] || FISH[FISH.length - 1];
+        const tier = rollFishTier("normal", boost, gearBoost);
         const tr = Math.random() * 100;
         const traitCfg = FISH_CONTENT.traits.find((t) => tr < t.below * tm) || null;
         const traitName = traitCfg ? traitCfg.name : "";
-        const fish = traitName + pickSpecies(tier.names, gear.spot);
+        const fish = traitName + pickSpeciesForTier(tier, gear.spot);
         const pts = Math.round(tier.pts * (traitCfg ? traitCfg.multiplier : 1));
         totalPts += pts;
         if (!bestFish || tier.rarity > bestFish.rarity) bestFish = { fish, rarity: tier.rarity };

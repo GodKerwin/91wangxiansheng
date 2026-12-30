@@ -32,14 +32,15 @@ export function addPoints(db, clientId, name, delta) {
 export function recordCatchAgg(db, tiers, clientId, name, entries) {
   if (!clientId || !entries.length) return;
   const wk = weekStartBeijing(Date.now());
-  const legendR = tiers.length - 1;
+  // v269: legend 榜 = 传说及以上（rarity>=4，含神话），不能用 tiers.length-1（那会变成只数神话）。
+  const ptsByRarity = Object.fromEntries(tiers.map((t) => [t.rarity, t.pts]));
   let total = 0, legend = 0, trait = 0, week = 0, score = 0, best = 0, heavy = 0, heavyFish = null;
   for (const e of entries) {
     total += e.n;
-    if (e.rarity === legendR) legend += e.n;
+    if (e.rarity >= 4) legend += e.n;
     if (/^(棱彩|发光|异色|闪光)/.test(e.fish)) trait += e.n;
     if ((e.ts || Date.now()) >= wk) week += e.n;
-    score += (tiers[e.rarity] ? tiers[e.rarity].pts : 0) * e.n;
+    score += (ptsByRarity[e.rarity] || 0) * e.n;
     best = Math.max(best, e.rarity);
     if (e.weight > heavy) { heavy = e.weight; heavyFish = e.fish; }
     db.execute("fish", "collection_upsert",

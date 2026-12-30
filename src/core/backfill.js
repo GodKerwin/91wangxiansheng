@@ -32,7 +32,7 @@ export function runAggBackfill(db, tiers, opts = {}) {
   }
   let progress = progressRaw ? JSON.parse(progressRaw) : { phase: "catches", lastId: 0 };
   const wk = weekStartBeijing(Date.now());
-  const legendR = tiers.length - 1;
+  // v269: legend = 传说及以上（rarity>=4，含神话）。
   const scoreCase = "CASE rarity " +
     tiers.map((t) => "WHEN " + t.rarity + " THEN " + t.pts).join(" ") + " ELSE 0 END";
   let batches = 0;
@@ -52,7 +52,7 @@ export function runAggBackfill(db, tiers, opts = {}) {
       db.transaction("schema", "backfill_catch_batch", () => {
         db.execute("schema", "backfill_agg",
           "INSERT INTO fish_board_agg (client_id, name, total, legend, trait, heavy, heavy_fish, week_count, week_start, score, best) " +
-          "SELECT client_id, MAX(name), COUNT(*), SUM(rarity = " + legendR + "), " +
+          "SELECT client_id, MAX(name), COUNT(*), SUM(rarity >= 4), " +
           "SUM(fish LIKE '异色%' OR fish LIKE '发光%' OR fish LIKE '棱彩%' OR fish LIKE '闪光%'), " +
           "MAX(weight), fish, SUM(ts >= ?), ?, SUM(" + scoreCase + "), MAX(rarity) " +
           "FROM fish_catches WHERE id > ? AND id <= ? GROUP BY client_id " +

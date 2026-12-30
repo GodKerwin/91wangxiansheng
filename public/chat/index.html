@@ -1214,6 +1214,7 @@
   .rarity-0 { color:var(--muted); } .rarity-1 { color:#12b76a; font-weight:700; }
   .rarity-2 { color:#1e9be0; font-weight:800; } .rarity-3 { color:#8b5cf6; font-weight:800; }
   .rarity-4 { color:#e8930c; font-weight:900; }
+  .rarity-5 { color:#e11d48; font-weight:900; text-shadow:0 0 8px rgba(255,77,109,.45); }
   .shop-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 0; }
   .shop-item { border:1px solid var(--line); border-radius:14px; padding:12px; text-align:center; }
   .shop-item .swatch { height:34px; display:grid; place-items:center; font-weight:900; font-size:16px; margin-bottom:6px; }
@@ -1295,6 +1296,7 @@
   .catch-card.r2 { background:linear-gradient(160deg,#29a8e8,#0f6fb8); }
   .catch-card.r3 { background:linear-gradient(160deg,#a86bf5,#6d35d6); }
   .catch-card.r4 { background:linear-gradient(160deg,#ffc93d,#e8930c 60%,#c46a06); }
+  .catch-card.r5 { background:linear-gradient(160deg,#ff4d6d,#c9184a 55%,#590d22); box-shadow:0 0 34px rgba(255,77,109,.75); }
   .catch-card > * { position:relative; }
   .catch-card .c-rarity { font-size:12px; font-weight:900; letter-spacing:3px; opacity:.95; }
   .catch-card .c-fish { width:104px; margin:4px auto 0; filter:drop-shadow(0 8px 14px rgba(0,0,0,.3));
@@ -1317,6 +1319,8 @@
   .dex-cell.locked .d-name { color:var(--muted); }
   .dex-cell.r1 { border-color:#22c07a; } .dex-cell.r2 { border-color:#29a8e8; }
   .dex-cell.r3 { border-color:#a86bf5; } .dex-cell.r4 { border-color:#f0a81c; background:rgba(255,201,61,.12); }
+  .dex-cell.r5 { border-color:#ff4d6d; background:rgba(255,77,109,.12); box-shadow:0 0 14px rgba(255,77,109,.35); }
+  .dex-cell.locked img { filter:brightness(0) opacity(.22); }
   .shop-preview { display:flex; gap:12px; align-items:flex-start; border:1px solid var(--line);
     border-radius:16px; padding:14px; margin-bottom:14px; }
   .shop-preview .p-avatar { width:44px; height:44px; border-radius:50%; flex:none; display:grid;
@@ -1853,6 +1857,7 @@
   .pond[data-rod="3"] #rod-body{stroke:#3f5a6b} .pond[data-rod="4"] #rod-body{stroke:#2e4a63}
   .pond[data-rod="5"] #rod-body{stroke:#1f3a5f} .pond[data-rod="6"] #rod-body{stroke:#312e81}
   .pond[data-rod="7"] #rod-body{stroke:#6d28d9} .pond[data-rod="8"] #rod-body{stroke:#d97706}
+  .pond[data-rod="9"] #rod-body{stroke:#0f766e} .pond[data-rod="10"] #rod-body{stroke:#7c2d12}
   .pond.casting #rod-svg { animation:rodSway 3.2s ease-in-out infinite; transform-origin:8% 88%; }
   @keyframes rodSway { 0%,100%{transform:rotate(0)} 50%{transform:rotate(-.7deg)} }
   .pond.biting #rod-svg { animation:rodBend .32s ease-in-out infinite; }
@@ -1905,6 +1910,7 @@
   .pond[data-rod="1"]{--rodw:56%} .pond[data-rod="2"]{--rodw:57.5%} .pond[data-rod="3"]{--rodw:59%}
   .pond[data-rod="4"]{--rodw:60.5%} .pond[data-rod="5"]{--rodw:62%} .pond[data-rod="6"]{--rodw:63.5%}
   .pond[data-rod="7"]{--rodw:65%} .pond[data-rod="8"]{--rodw:67%}
+  .pond[data-rod="9"]{--rodw:68.5%} .pond[data-rod="10"]{--rodw:70%}
   #rod-img{width:var(--rodw,60%)!important}
   @media(min-width:521px){#rod-img{width:calc(var(--rodw,60%) * .78)!important}}
   .pond[data-rod="1"] #rod-img{filter:sepia(.65) saturate(1.15) brightness(1.02) drop-shadow(0 4px 6px rgba(0,20,50,.30))}
@@ -1915,6 +1921,8 @@
   .pond[data-rod="6"] #rod-img{filter:hue-rotate(24deg) saturate(1.45) drop-shadow(0 0 7px rgba(124,58,237,.45))}
   .pond[data-rod="7"] #rod-img{filter:hue-rotate(42deg) saturate(1.6) brightness(1.05) drop-shadow(0 0 9px rgba(190,60,200,.50))}
   .pond[data-rod="8"] #rod-img{filter:sepia(.75) saturate(2.3) hue-rotate(-14deg) brightness(1.06) drop-shadow(0 0 11px rgba(245,179,1,.65))}
+  .pond[data-rod="9"] #rod-img{filter:hue-rotate(120deg) saturate(1.2) brightness(.92) drop-shadow(0 0 9px rgba(20,184,166,.55))}
+  .pond[data-rod="10"] #rod-img{filter:sepia(.9) saturate(1.6) hue-rotate(-28deg) brightness(.9) drop-shadow(0 0 12px rgba(249,115,22,.7))}
   /* 2026-12-30 审计修复：深色下最近上鱼横条与输入占位字对比度 */
   html[data-theme="night"] #fish-ticker, html[data-theme="cyber"] #fish-ticker { background:#13223a; border-color:#2c4468; color:#dceaff; }
   html[data-theme="night"] #fish-ticker .tk-label, html[data-theme="cyber"] #fish-ticker .tk-label { color:#5eead4; }
@@ -2031,6 +2039,7 @@
   .pond[data-rod="3"] #rod-body{stroke:#3f5a6b} .pond[data-rod="4"] #rod-body{stroke:#2e4a63}
   .pond[data-rod="5"] #rod-body{stroke:#1f3a5f} .pond[data-rod="6"] #rod-body{stroke:#312e81}
   .pond[data-rod="7"] #rod-body{stroke:#6d28d9} .pond[data-rod="8"] #rod-body{stroke:#d97706}
+  .pond[data-rod="9"] #rod-body{stroke:#0f766e} .pond[data-rod="10"] #rod-body{stroke:#7c2d12}
   .pond.casting #rod-svg { animation:rodSway 3.2s ease-in-out infinite; transform-origin:8% 88%; }
   @keyframes rodSway { 0%,100%{transform:rotate(0)} 50%{transform:rotate(-.7deg)} }
   .pond.biting #rod-svg { animation:rodBend .32s ease-in-out infinite; }
@@ -2083,6 +2092,7 @@
   .pond[data-rod="1"]{--rodw:56%} .pond[data-rod="2"]{--rodw:57.5%} .pond[data-rod="3"]{--rodw:59%}
   .pond[data-rod="4"]{--rodw:60.5%} .pond[data-rod="5"]{--rodw:62%} .pond[data-rod="6"]{--rodw:63.5%}
   .pond[data-rod="7"]{--rodw:65%} .pond[data-rod="8"]{--rodw:67%}
+  .pond[data-rod="9"]{--rodw:68.5%} .pond[data-rod="10"]{--rodw:70%}
   #rod-img{width:var(--rodw,60%)!important}
   @media(min-width:521px){#rod-img{width:calc(var(--rodw,60%) * .78)!important}}
   .pond[data-rod="1"] #rod-img{filter:sepia(.65) saturate(1.15) brightness(1.02) drop-shadow(0 4px 6px rgba(0,20,50,.30))}
@@ -2093,6 +2103,8 @@
   .pond[data-rod="6"] #rod-img{filter:hue-rotate(24deg) saturate(1.45) drop-shadow(0 0 7px rgba(124,58,237,.45))}
   .pond[data-rod="7"] #rod-img{filter:hue-rotate(42deg) saturate(1.6) brightness(1.05) drop-shadow(0 0 9px rgba(190,60,200,.50))}
   .pond[data-rod="8"] #rod-img{filter:sepia(.75) saturate(2.3) hue-rotate(-14deg) brightness(1.06) drop-shadow(0 0 11px rgba(245,179,1,.65))}
+  .pond[data-rod="9"] #rod-img{filter:saturate(.12) brightness(.72) contrast(1.18) drop-shadow(0 0 8px rgba(94,234,212,.45))} /* v269 石墨烯竿：哑光黑+青辉 */
+  .pond[data-rod="10"] #rod-img{filter:sepia(.45) saturate(1.5) brightness(.82) hue-rotate(-18deg) drop-shadow(0 0 11px rgba(255,110,40,.6))} /* v269 陨铁竿：暗铁+余烬橙辉 */
 </style><style>@media(max-width:520px){.topbar .tb-btn{padding:6px 10px;font-size:13px}.bottom-nav{padding:0 4px}.bottom-nav .bn-item{min-width:0;flex:1}}</style><style>
 /* 2026-12-30 打磨：在线昵称/主题弹窗/关闭图标/鱼名标签 */
 .online-row .o-name{flex-wrap:wrap;row-gap:1px}
@@ -3352,12 +3364,12 @@
     </ul>
     <h4>钓鱼与商城</h4>
     <ul>
-      <li>玩法面板进钓鱼塘：30 秒一竿，浮漂动时点提竿，越快稀有度越高；普通到传说五档，卖鱼得积分，史诗以上全房播报</li>
-      <li>30 种鱼图鉴收集，另有异色/发光/棱彩词条图鉴；成就徽章、每日任务、鱼王时段（9:00–19:00 每小时随机 10 分钟加成）</li>
-      <li>四季鱼汛：当季 4 种鱼概率×2；钓到漂流瓶开宝物，10 种宝物收藏在图鉴里；顶部「最近上鱼」轮播点开看全房渔获</li>
+      <li>玩法面板进钓鱼塘：30 秒一竿，浮漂动时点提竿，越快稀有度越高；普通到传说五档之上还有神话档（每竿约 0.03%–0.05% 独立判定，装备只小幅提升、无保底），卖鱼得积分，史诗以上全房播报</li>
+      <li>50 种鱼图鉴收集（含鲲、龙鲤等 5 条神话鱼），另有异色/发光/棱彩词条图鉴；成就徽章、每日任务、鱼王时段（9:00–19:00 每小时随机 10 分钟加成）</li>
+      <li>四季鱼汛：当季 6 种鱼概率×2（神话鱼不进鱼汛与钓点 UP）；钓到漂流瓶开宝物，20 种宝物收藏在图鉴里；顶部「最近上鱼」轮播点开看全房渔获</li>
       <li>每日天气与夜钓/晨昏窗口影响鱼口，装备区会显示今日天气和完美连击</li>
-      <li>成长：8 档鱼竿、5 种鱼饵、5 个钓点（每个钓点有 UP 鱼群概率×3），竿型改装幸运/连击/磁吸可叠加（首个免费，后续 200/400 分）</li>
-      <li>挂机垂钓开关：自动抛竿提竿，切后台回来自动结算后台收获；六个钓鱼排行榜（总条数/传说/词条/最重/本周/价值）</li>
+      <li>成长：10 档鱼竿（新增石墨烯竿、陨铁竿）、7 种鱼饵（新增玉米粒、路亚假饵）、7 个钓点（新增冰川湖、火山温泉，每个钓点有 UP 鱼群概率×3），竿型改装幸运/连击/磁吸可叠加（首个免费，后续 200/400 分）</li>
+      <li>挂机垂钓开关：自动抛竿提竿，切后台回来自动结算后台收获；六个钓鱼排行榜（总条数/传说+/词条/最重/本周/价值，传说+含神话）</li>
       <li>积分商城兑换昵称颜色和头像框，全房间可见，可随时卸下</li>
     </ul>
     <h4>投票与签到</h4>
@@ -3383,6 +3395,9 @@
       <li>遇到 bug 或想要新功能，点顶部「反馈」告诉房主</li>
     </ul>`;
   const HELP_LOG = `
+    <h4>2026-12-30 · 钓鱼扩展包</h4>
+    <ul><li>鱼种 30→50：新增白条鱼、柳根鱼、青鱼、虹鳟、长江刀鱼、松江鲈、胭脂鱼、鲥鱼等 15 条真实鱼种，另有鲲、龙鲤、九尾锦鲤、玄武龟、麒麟鱼 5 条神话鱼（神话档独立判定，每竿约 0.03%–0.05%，无保底）</li>
+    <li>新钓点冰川湖（600 条解锁）、火山温泉（1000 条解锁）；新鱼竿石墨烯竿、陨铁竿；新鱼饵玉米粒、路亚假饵；漂流瓶宝物扩到 20 种</li></ul>
     <h4>2026-12-30 · 额度保护阶梯</h4>
     <ul><li>当日用量过半后逐步放慢榜单刷新，额度紧时暂停挂机垂钓/补钓/机器人，极紧时只保障聊天与结算，顶部横幅会说明当前状态</li></ul>
     <h4>2026-12-30 · 服务端额度与稳定性优化</h4>
@@ -4619,9 +4634,9 @@
   let FISH_CONTENT = null;
   let RARITY_LABELS = [], RARITY_COLORS = [], FISH_DEX = [], FISH_DESC = {}, FISH_ALIAS = {};
   let SPOTS = [], SPOT_UP = [], SPOT_UNLOCK = [], BAITS = [], BAIT_PRICES = [];
-  let SEASON_NAMES = [], SEASON_UP = [], ROD_COST = [], ROD_NAMES = [], ROD_MAX = 8;
+  let SEASON_NAMES = [], SEASON_UP = [], ROD_COST = [], ROD_NAMES = [], ROD_MAX = 0; // ROD_MAX 由 fish-content.json 驱动
   let ROD_TRAITS = [], ROD_TRAIT_COSTS = [0, 200, 400], TREASURE_ALL = [], QUEST_TIERS = [], ACHIEVEMENTS = [];
-  const fishContentReady = fetch("/chat/fish-content.json?v=262").then((r) => r.json()).then((cfg) => {
+  const fishContentReady = fetch("/chat/fish-content.json?v=269").then((r) => r.json()).then((cfg) => {
     FISH_CONTENT = cfg;
     RARITY_LABELS = cfg.rarities.map((r) => r.label);
     RARITY_COLORS = cfg.rarities.map((r) => r.color);
@@ -4663,8 +4678,15 @@
   function fishArt(name, rarity) {
     const base = name.replace(/^(棱彩|发光|异色|闪光)/, "");
     const src = window.CHAT_ART && window.CHAT_ART.fish && window.CHAT_ART.fish[base];
-    return src ? '<img alt="" src="' + src + '">' : fishSvg(RARITY_COLORS[rarity] || "#ffffff");
+    // 缺图（扩展包美术未到位）或图片加载失败时 fallback 到品质色 SVG，不破图。
+    return src ? '<img alt="" class="fish-art-img" loading="lazy" decoding="async" data-rarity="' + rarity + '" src="' + src + '">'
+      : fishSvg(RARITY_COLORS[rarity] || "#ffffff");
   }
+  document.addEventListener("error", (e) => {
+    const t = e.target;
+    if (t && t.classList && t.classList.contains("fish-art-img"))
+      t.outerHTML = fishSvg(RARITY_COLORS[+t.dataset.rarity] || "#ffffff");
+  }, true);
   let fishCooldownUntil = 0, fishTimer = null, fishSpecies = {};
   function syncFishBtn() {
     const left = Math.ceil((fishCooldownUntil - Date.now()) / 1000);
@@ -4688,7 +4710,9 @@
       const card = $("catch-card");
       card.className = "catch-card r" + m.rarity + (m.trait && m.trait !== "normal" ? " t-" + m.trait : "");
       const luckText = { split: "分裂鱼钩！一竿三条", golden: "点石成金！价值×3", blessing: "河神的祝福！本竿免冷却" }[m.luck];
-      card.innerHTML = (luckText ? '<div class="c-rarity" style="color:#e8930c">✦ ' + luckText + '</div>' : '') + '<div class="c-rarity">' + m.label + ' · +' + m.pts + ' 积分</div>'
+      card.innerHTML = (luckText ? '<div class="c-rarity" style="color:#e8930c">✦ ' + luckText + '</div>' : '')
+        + (m.rarity >= 5 ? '<div class="c-rarity" style="color:#ffd6de">✦ 神话降临 ✦</div>' : '')
+        + '<div class="c-rarity">' + m.label + ' · +' + m.pts + ' 积分</div>'
         + '<div class="c-fish">' + fishArt(m.fish, m.rarity) + '</div>'
         + '<div class="c-name"></div><div class="c-meta">' + m.weight + ' 斤</div>'
         + '<div class="c-quality">' + (m.quality === "perfect" ? "完美提竿" : m.quality === "good" ? "漂亮提竿" : "稳稳上鱼")
@@ -4709,7 +4733,9 @@
     '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M3 15c4-7 8 3 12-4 2-3.5 5-3 6 0" fill="none" stroke="#c2624a" stroke-width="3" stroke-linecap="round"/></svg>',
     '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M5 17c7 3 14-2 14-10-5 0-9 3-10 7" fill="none" stroke="#e07856" stroke-width="3" stroke-linecap="round"/><circle cx="17" cy="6" r="1.6" fill="#333"/></svg>',
     '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M4 8c5 4 11-3 16 1M4 14c5 4 11-3 16 1M5 20c4 3 10-2 14 0" fill="none" stroke="#d63a3a" stroke-width="2.4" stroke-linecap="round"/></svg>',
-    '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M3 13c5-6 13 6 18-3" fill="none" stroke="#a98a5b" stroke-width="3.4" stroke-linecap="round"/><path d="M7 10l1 4M12 12l1 4M17 10l0 4" stroke="#7d6238" stroke-width="1.6"/></svg>'];
+    '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M3 13c5-6 13 6 18-3" fill="none" stroke="#a98a5b" stroke-width="3.4" stroke-linecap="round"/><path d="M7 10l1 4M12 12l1 4M17 10l0 4" stroke="#7d6238" stroke-width="1.6"/></svg>',
+    '<svg viewBox="0 0 24 24" width="15" height="15"><ellipse cx="12" cy="12" rx="5" ry="8" fill="#f6c453" stroke="#d99a16"/><path d="M9 6v12M12 4v16M15 6v12M8 9h8M8 15h8" stroke="#d99a16" stroke-width="1.2"/></svg>',
+    '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M4 14c5-6 12-7 16-3-3 5-10 7-16 3Z" fill="#37c3a5" stroke="#0e7490"/><circle cx="17" cy="10" r="1.5" fill="#17324a"/><path d="M8 16l-1 4M13 16l0 4" stroke="#666" stroke-width="1.6" stroke-linecap="round"/></svg>'];
   let fishGear = null, fishWeatherInfo = null, fishQuest = null, myPoints = null, myFishTotal = null;
   function syncPoints(pts) {
     if (pts == null) return;
@@ -4732,13 +4758,13 @@
   setInterval(fitRodLine, 1200);
   function applySpotArt() {
     if (!window.CHAT_ART || !fishGear) return;
-    const img = fishGear.spot ? window.CHAT_ART["spot" + fishGear.spot] : window.CHAT_ART.pond;
+    const img = (fishGear.spot && window.CHAT_ART["spot" + fishGear.spot]) || window.CHAT_ART.pond;
     if (!img) return;
     let st = $("pond-art-style");
     if (!st) { st = document.createElement("style"); st.id = "pond-art-style"; document.head.append(st); }
-    st.textContent = ".pond{background:url(" + img + ") center/cover no-repeat}"
-      + ".fs-head.fish{background:url(" + img + ") center 30%/cover no-repeat}"
-      + (window.CHAT_ART.shop ? ".fs-head.shop{background:url(" + window.CHAT_ART.shop + ") center 38%/cover no-repeat}" : "");
+    st.textContent = '.pond{background:url("' + img + '") center/cover no-repeat}'
+      + '.fs-head.fish{background:url("' + img + '") center 30%/cover no-repeat}'
+      + (window.CHAT_ART.shop ? '.fs-head.shop{background:url("' + window.CHAT_ART.shop + '") center 38%/cover no-repeat}' : "");
   }
   function renderGear() {
     if (!FISH_CONTENT) return;
@@ -4765,7 +4791,7 @@
       + '<div class="gear-row"><span class="gear-label">UP鱼群</span><span style="font-size:13px">' + SPOT_UP[g.spot].join("、") + ' 概率×' + (FISH_CONTENT ? FISH_CONTENT.spotUpMultiplier : 3) + '</span></div>'
       + '<div class="gear-row"><span class="gear-label">当季鱼汛</span><span style="font-size:13px">' + SEASON_NAMES[new Date().getMonth()] + ' · ' + SEASON_UP[new Date().getMonth()].join("、") + ' 概率×' + (FISH_CONTENT ? FISH_CONTENT.seasonUpMultiplier : 2) + '</span></div>'
       + '<div class="gear-row"><span class="gear-label">鱼饵</span>' + BAITS.map((n, i) =>
-          '<button type="button" class="gear-chip' + (g.bait === i ? " on" : "") + '" data-bait="' + i + '">' + BAIT_ICONS[i] + n
+          '<button type="button" class="gear-chip' + (g.bait === i ? " on" : "") + '" data-bait="' + i + '">' + (BAIT_ICONS[i] || "") + n
           + (i && !(((g.bait_owned || 0) | (g.bait ? (1 << g.bait) : 0)) & (1 << i)) ? " " + BAIT_PRICES[i] + "分" : i ? " 已购" : " 免费") + '</button>').join("") + '</div>'
       + '<div class="gear-row"><span class="gear-label">鱼竿</span><button type="button" class="gear-chip" id="rod-up">'
       + (g.rod >= ROD_MAX ? ROD_NAMES[ROD_MAX] + " · 已满级" : ROD_NAMES[g.rod] + " → " + ROD_NAMES[g.rod + 1] + " " + ROD_COST[g.rod] + " 分") + '</button></div>'
@@ -4860,20 +4886,20 @@
       : a.type === "trait" ? Object.keys(fishSpecies).some((n) => n.startsWith(a.value)) : false, a.desc]);
     const got = ACH.filter((a) => a[1]).length;
     $("fish-ach").innerHTML = '<div style="font-weight:700;margin:4px 0 8px">成就徽章 ' + got + "/" + ACH.length
-      + ' · 图鉴 ' + distinct + '/30</div><div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">' + byRarity + ' · 共钓 ' + total + ' 条</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">'
+      + ' · 图鉴 ' + distinct + '/' + FISH_DEX.length + '</div><div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">' + byRarity + ' · 共钓 ' + total + ' 条</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">'
       + ACH.map((a) => '<span title="' + a[2] + '" style="padding:5px 10px;border-radius:999px;font-size:12.5px;'
         + (a[1] ? "background:linear-gradient(135deg,#f6c453,#e8930c);color:#fff;font-weight:600" : "background:rgba(120,140,170,.15);color:var(--muted)")
         + '">' + (a[1] ? "🏅 " : "🔒 ") + a[0] + '</span>').join("") + '</div>';
     const tmap = {}; for (const x of (window.__treasures || [])) tmap[x.item] = x.n;
     const tGot = TREASURE_ALL.filter((x) => tmap[x]).length;
-    $("fish-ach").innerHTML += '<div style="font-weight:700;margin:0 0 8px">宝物收藏 ' + tGot + '/10<span style="font-weight:400;color:var(--muted);font-size:12.5px">（钓到漂流瓶开出）</span></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">'
+    $("fish-ach").innerHTML += '<div style="font-weight:700;margin:0 0 8px">宝物收藏 ' + tGot + '/' + TREASURE_ALL.length + '<span style="font-weight:400;color:var(--muted);font-size:12.5px">（钓到漂流瓶开出）</span></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">'
       + TREASURE_ALL.map((x) => '<span style="padding:5px 10px;border-radius:999px;font-size:12.5px;' + (tmap[x] ? "background:linear-gradient(135deg,#f6c453,#e8930c);color:#fff;font-weight:600" : "background:rgba(120,140,170,.15);color:var(--muted)") + '">' + x + (tmap[x] ? " ×" + tmap[x] : "") + '</span>').join("") + '</div>';
     const box = $("fish-recent");
     box.innerHTML = "";
     const head = document.createElement("div");
     head.innerHTML = "<b>钓鱼排行</b><span>" + (m.me ? "我共钓 " + m.me.total + " 条" : "还没钓过") + "</span>";
     box.append(head);
-    const BOARDS = [["total","总条数"],["legend","传说数"],["trait","词条鱼"],["heavy","最重单鱼"],["week","本周活跃"],["score","渔获价值"]];
+    const BOARDS = [["total","总条数"],["legend","传说+数"],["trait","词条鱼"],["heavy","最重单鱼"],["week","本周活跃"],["score","渔获价值"]];
     const tabs = document.createElement("div");
     tabs.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;padding:8px 0";
     const listBox = document.createElement("div"); listBox.className = "board-list";
@@ -5106,15 +5132,26 @@
   function loadArt() {
     if (artLoaded) return;
     artLoaded = true;
+    // v269 扩展包美术清单（2KB，20 新鱼 URL + spot5/6 背景）：art-data.js 整表赋值
+    // CHAT_ART.fish，故必须等它 onload 后再加载合并，否则先到的扩展图会被覆盖。
+    // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
+    const loadExpansionArt = () => {
+      const scx = document.createElement("script");
+      scx.src = "/chat/art-expansion.js?v=269";
+      scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
+      document.head.append(scx);
+    };
     const sc = document.createElement("script");
     sc.src = "/chat/art-data.js";
+    sc.onerror = loadExpansionArt;
     sc.onload = () => {
+      loadExpansionArt();
       if (!window.CHAT_ART) return; if (CHAT_ART.rod) $("rod-img").src = CHAT_ART.rod;
       const st = document.createElement("style");
       st.id = "pond-art-style";
-      st.textContent = ".pond{background:url(" + window.CHAT_ART.pond + ") center/cover no-repeat}"
-        + ".fs-head.fish{background:url(" + window.CHAT_ART.pond + ") center 30%/cover no-repeat}"
-        + ".fs-head.shop{background:url(" + window.CHAT_ART.shop + ") center 38%/cover no-repeat}";
+      st.textContent = '.pond{background:url("' + window.CHAT_ART.pond + '") center/cover no-repeat}'
+        + '.fs-head.fish{background:url("' + window.CHAT_ART.pond + '") center 30%/cover no-repeat}'
+        + '.fs-head.shop{background:url("' + window.CHAT_ART.shop + '") center 38%/cover no-repeat}';
       document.head.append(st);
       renderDex();
     };
@@ -5146,7 +5183,7 @@
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=268").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=269").then((r) => r.update()).catch(() => {});
 </script>
 
 
