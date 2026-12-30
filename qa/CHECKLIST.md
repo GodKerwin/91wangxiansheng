@@ -36,7 +36,7 @@
 - 诊断遗留查询（如 globalSpecies）用完即删，不许留在生产。
 - 重连必须指数退避+抖动；部署日迭代多版时注意全员重连放大。
 - 每周看一次后台 DO 用量四项，行读过 300万/天就预警优化。
-- 四项都要盯（2026-12-29 实测占比：请求6.6%、时长0.04%、行写7.9%、行读116%）：请求靠长连接20:1+榜单去重+typing节流；时长靠休眠API，禁止服务端定时器吊实例；行写靠合并写（catchup批量、points/fishers少更新）；存储图片视频随消息清理，>1GB预警。
+- 四项都要盯（2026-12-29 实测占比：请求6.6%、时长0.04%、行写7.9%、行读116%）：请求靠长连接20:1+榜单去重+typing节流；时长靠休眠API，禁止服务端定时器吊实例；行写靠合并写（catchup批量、points/fishers少更新）；存储图片视频随消息清理，>700MB预警（单DO免费硬顶1GB）。
 - 预警线：任一项单日过60%就优化，过80%当天处理。
 - 数据库定规（2026-12-29 用户）：每张表必须有索引（主键表外按查询列建），所有查询走索引；尽可能不连表（当前零 JOIN，保持）；能缓存本地/内存的走缓存，不高频查库。新表建表同时建索引。
 
@@ -44,3 +44,24 @@
 - 单一内容源：`content/fish-content.json`（鱼种/稀有度/钓点/UP/季节/竿/饵/竿型/宝物/每日任务/成就/切线/加成参数）。服务端 `src/index.js` import 它；前端 fetch `/chat/fish-content.json`。
 - 改内容流程：只改 `content/fish-content.json` → 运行 `node scripts/sync-fish-content.mjs` 同步前端副本 → `node scripts/sync-fish-content.mjs --check` 校验一致 → 本地全测（protocol/theme/smoke/fish + 双尺寸截图）→ bump 版本号（VERSION、sw.js?v=、sw cache）→ 推送。禁止再在服务端/前端硬编码鱼种、价格、概率等内容数据。
 - 新鱼按品质插入图鉴顺序（species 数组顺序即图鉴顺序，渲染按 rarity 排序）；新稀有度档加 rarities 条目并同步 cuts 长度。
+
+## 种田+鱼缸（本地打磨，未发布）
+- 内容源：content/farm-content.json、content/aquarium-content.json；改后跑 node scripts/sync-content.mjs && --check。
+- 美术：public/chat/farm-art/*.webp 独立文件懒加载（打开面板才载图），不进 art-data.js 首屏包。
+- 测试：qa/farm-test.mjs、qa/aquarium-test.mjs（新鲜 persist，QA_PERSIST 指定目录回拨时间）；截图 ~/workspace/qa-mobile/farm-aqua-check.mjs。
+- 发布门槛：双人偷菜/参观投喂、空状态、桌面1280+手机390截图、美术联系表、导览日志、用户确认后同发。
+
+## 额度红线补充（2026-12-30 官方规范核对，详见 ../QUOTA-NORMS.md）
+- [ ] 单条查询行读 >1000 说明理由、>10000 禁止进高频路径；进屋单次总行读目标 ≤500、开面板 ≤200；新功能估算日增行读占额度 >5%（25万/天）单独说明
+- [ ] 行读按扫描行数计不按返回计；LIMIT 只在走索引时省行读；新查询 EXPLAIN 须出 SEARCH USING INDEX，不出 SCAN
+- [ ] 禁止高频路径：无 WHERE 聚合/无时间窗 GROUP BY、前导 % LIKE、ORDER BY RANDOM()、相关子查询内层无索引；列表 LIMIT ≤200，只增表（fish_catches/log）查询必须带索引等值或时间窗，log 表定保留期 prune
+- [ ] 索引：单表 ≤6 个，复合索引等值列在前范围/排序列在后（最左前缀）；主键首列已覆盖的不再建单列索引；每插 1 行的实际行写 = 1 + 命中索引数，热表加索引前先算行写
+- [ ] DDL：构造器版本门命中只读 schema_meta 1 行；新增表/列/索引必须同步抬 schema 版本号；大表（>5万行）新建索引一次性行写 = 表行数，挑低峰并计入当日行写预算（免费行写 10万/天）
+- [ ] 事务：一次操作写 ≥2 张表必须 storage.transactionSync 包裹（回调同步、禁 await/fetch/发消息）；单语句绑定参数 ≤100、IN 占位符 ≤90 分批；sql.exec 多语句绑定只作用于最后一条
+- [ ] alarm：全 DO 只有一个 alarm，新定时需求并入统一调度取最小到期时刻，禁止各功能直接 setAlarm 互相覆盖（现音乐切歌与钓鱼 flush 共用，改一处须核另一处）；最小间隔 ≥60s（切歌业务时刻除外），禁止 alarm 秒级轮询/保活；handler 必须幂等；setAlarm 每次计 1 行写，高频路径禁止调用
+- [ ] 休眠：禁止 DO 内 setTimeout/setInterval（破坏休眠、时长失控），延时走 alarm；心跳走 setWebSocketAutoResponse 或协议 ping，不逐条唤醒；attachment ≤1KB 只存小状态
+- [ ] 缓存：聚合/榜单/全量列表必须内存缓存 TTL 30-120s + 写时失效（失效覆盖管理员/alarm 写路径）或增量聚合表；强一致数据（余额/会员）不走 TTL 缓存
+- [ ] 内存回收：丢了用户会感知的状态不许只存内存；内存批量落库窗口 ≤10 分钟且注释标明丢失范围，读数/消费前先 flush 本人批次；constructor 禁全表扫描/无标记回填
+- [ ] 部署放大：大迭代日部署 ≤20 版为宜，批量验证再推；行读 >400万/天（80%）当天处理并通知用户，>450万冻结非必要部署
+- [ ] 静态资源：HTML 入口与内容 JSON 禁 immutable/长 max-age，长缓存只给 URL 变内容才变的资源；改 _headers/SW 缓存策略同版 bump SW cache 名并验旧用户能拿新版；单静态文件 >500KB 评估拆分/懒加载
+- [ ] 存储：单 DO 免费硬顶 1GB、>700MB 预警（账户总计 5GB）；SQL 单语句 ≤100KB、单行/BLOB ≤8MB
