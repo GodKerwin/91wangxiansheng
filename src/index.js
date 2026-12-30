@@ -586,7 +586,7 @@ export class ChatRoom {
         else r.v += d[col] || 0;
       }
       return [...byName.values()].filter((r) => r.v > 0)
-        .sort((x, y) => y.v - x.v).slice(0, 10).map((r) => ({ name: r.name, v: fmt(r) }));
+        .sort((x, y) => y.v - x.v).slice(0, 10).map((r) => ({ name: r.name, v: fmt(r), n: r.v, heavy_fish: r.heavy_fish || null })); // v277 数值字段供前端钓获增量同步六榜自有行
     };
     const boards = {
       total: boardQ("total", (r) => r.v + " 条"),
@@ -1363,7 +1363,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (treasure) this.invalidatePersonal(att.clientId);
       const questNow = { count: questCount, claimed: questClaimed };
       ws.send(JSON.stringify({ type: "fish_result", treasure, fish, rarity: tier.rarity, label: tier.label,
-        weight, pts, points, total, quest: questNow, cooldown: luck === "blessing" ? 0 : 30, luck, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
+        weight, pts, points, total, gain, scoreGain: tier.pts * gain, quest: questNow, cooldown: luck === "blessing" ? 0 : 30, luck, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
       if (tier.rarity >= 3) {
         this.fishBroadcast(att.name, tier.rarity === MYTHIC_CFG.rarity ? "✦神话降临✦" : tier.label, fish, weight, pts);
         // v273 史诗+ 实时推送最近上鱼列表（内存组装不查库），客户端播报条/列表即时更新，
@@ -1377,7 +1377,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (this.quotaGate(ws, att, 3, "后台补钓")) return;
       if (!att.clientId) return;
       const now = Date.now();
-      const gear = this.db.queryOne("fish", "select_fishers", "SELECT rod, bait, spot, rod_trait, last_cast, last_catchup FROM fishers WHERE client_id = ?", att.clientId);
+      const gear = this.db.queryOne("fish", "select_fishers", "SELECT rod, bait, spot, rod_trait, last_cast, last_catchup, total, quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId);
       if (!gear) return;
       // 服务端记账防伪：since 不得早于上次补钓结算/上次抛竿，防伪造古代时间刷补钓
       const since = Math.max(Math.min(Number(msg.since) || now, now), gear.last_catchup || 0, gear.last_cast || 0);
@@ -1472,7 +1472,10 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         treasures: [...treasureAgg.entries()].map(([item, n]) => ({ item, n })),
         treasureCount: treasureItems.length,
       };
-      ws.send(JSON.stringify({ type: "fish_catchup_result", casts, pts: totalPts, points, best: bestFish, summary }));
+      const questC = { count: gear.quest_day === qdayC ? (gear.quest_count || 0) + casts : casts,
+        claimed: gear.quest_day === qdayC ? (gear.quest_claimed || 0) : 0 };
+      ws.send(JSON.stringify({ type: "fish_catchup_result", casts, pts: totalPts, points, best: bestFish, summary,
+        total: (gear.total || 0) + casts, quest: questC })); // v277 回包带 total/quest 前端同步缓存，口径与 fish_result 同源
       return;
     }
     if (msg.type === "fish_board") {
@@ -1541,16 +1544,19 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const todayCount = batchB && batchB.quest_day === qday2 ? batchB.quest_count
         : fisherRow && fisherRow.quest_day === qday2 ? (fisherRow.quest_count || 0) : 0;
       const collection = Object.entries(collectionMap).map(([rarity, n]) => ({ rarity: Number(rarity), n }));
-      const me = fisherRow || batchB ? { total: meCount,
+      // v277 计数同源：me/gear total 用 fishers/batch 绝对值（与 fish_result.total 同源），
+      // collection 合计只供图鉴；历史三源差 1 条时不再刷新跳变 -1。无 fisher 行才回退 meCount。
+      const fisherTotal = batchB ? batchB.total : fisherRow ? fisherRow.total : meCount;
+      const me = fisherRow || batchB ? { total: fisherTotal,
         best: Math.max(fisherRow ? fisherRow.best : 0, batchB ? batchB.best : 0),
         last_cast: batchB ? batchB.last_cast : fisherRow.last_cast } : null;
       // bait_owned 必须随 fish_board 下发：此前 gearRow 漏此字段，开面板已购态永不显示，
       // 直到点装备触发 fish_gear 才出现（用户实报「已购加载非常慢」）。同 PK 行多一列，零新增行读。
       const gearRow = fisherRow
-        ? { total: meCount, rod: fisherRow.rod, bait: fisherRow.bait, spot: fisherRow.spot,
+        ? { total: fisherTotal, rod: fisherRow.rod, bait: fisherRow.bait, spot: fisherRow.spot,
             combo: batchB ? batchB.combo : fisherRow.combo, rod_trait: fisherRow.rod_trait,
             bait_owned: fisherRow.bait_owned || 0 }
-        : { total: meCount, rod: 1, bait: 0, spot: 0, combo: batchB ? batchB.combo : 0, rod_trait: "", bait_owned: 0 };
+        : { total: fisherTotal, rod: 1, bait: 0, spot: 0, combo: batchB ? batchB.combo : 0, rod_trait: "", bait_owned: 0 };
       const quest = { count: todayCount,
         claimed: batchB && batchB.quest_day === qday2 ? batchB.quest_claimed
           : fisherRow && fisherRow.quest_day === qday2 ? (fisherRow.quest_claimed || 0) : 0 };

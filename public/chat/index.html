@@ -4825,7 +4825,11 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       } else if (m.type === "fish_wait") {
         onFishWait(m);
       } else if (m.type === "fish_catchup_result") {
-        syncPoints(m.points);
+        // v277 补钓回包带 total/quest：同步总数/任务/缓存，不再先旧值首绘
+        if (m.total != null) { myFishTotal = m.total; if (fishGear) fishGear.total = m.total;
+          if (fishBoardCache && fishBoardCache.me) fishBoardCache.me.total = m.total; }
+        if (m.quest) fishQuest = m.quest;
+        syncPoints(m.points); renderGear(); saveFishCache();
         // v272 外出收获汇总卡（方案A+本段最佳高光）；无 summary 时回退旧 toast
         if (m.summary && window.Swal) {
           const esc = (x) => String(x).replace(/[<>&"]/g, (c) => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
@@ -4871,7 +4875,13 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
         if (m.treasure) setTimeout(() => toast("漂流瓶里开出宝物：" + m.treasure, "ok"), 1600);
       } else if (m.type === "fish_gear") {
         const prevPts = myPoints;
-        fishGear = m.gear; fishWeatherInfo = m.weather; syncPoints(m.points); renderGear(); saveFishCache();
+        fishGear = m.gear; fishWeatherInfo = m.weather;
+        // v277 装备回包同步 total 到顶部/排行标题/缓存（此前只换 gear，各处总数可不一致）
+        if (m.gear && m.gear.total != null) { myFishTotal = m.gear.total;
+          if (fishBoardCache && fishBoardCache.me) fishBoardCache.me.total = m.gear.total; }
+        syncPoints(m.points); renderGear();
+        if (fishBoardCache) renderFishBoard(fishBoardCache);
+        saveFishCache();
         if (prevPts != null && m.points != null && m.points < prevPts) toast("购买成功，扣除 " + (prevPts - m.points) + " 分，余额 " + m.points + " 分", "ok");
       } else if (m.type === "fish_trait") {
         if (m.ok) { if (fishGear) fishGear.rod_trait = m.traits || m.trait; syncPoints(m.points); renderGear(); saveFishCache(); toast("已加装" + ({lucky:"幸运型",combo:"连击型",magnet:"磁吸型"})[m.trait] + (m.points != null ? "，余额 " + m.points + " 分" : ""), "ok"); }
@@ -5377,7 +5387,41 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
             fishBoardCache.treasures = tr;
           }
         }
-        if ($("fish-modal").classList.contains("open")) renderDex();
+        // v277 六榜自有行增量同步（此前只更新图鉴/标题缓存，排行行少 1 条、重开仍 -1）：
+        // 按 gain/rarity/trait/scoreGain/weight 更新数值字段 n 并重排，文案 v 同步重组；
+        // 总条数用服务端绝对值 m.total 校准。零新增请求，手动刷新仍全量校准。
+        if (fishBoardCache && fishBoardCache.boards) {
+          const gain = m.gain || (m.luck === "split" ? 3 : 1);
+          const deltas = { total: null, legend: m.rarity >= 4 ? gain : 0,
+            trait: m.trait && m.trait !== "normal" ? gain : 0,
+            week: gain, score: m.scoreGain || 0, heavy: 0 };
+          const fmtBoard = { total: (n) => n + " 条", legend: (n) => n + " 条传说+",
+            trait: (n) => n + " 条词条鱼", week: (n) => "本周 " + n + " 条",
+            score: (n) => "渔获价值 " + n + " 分",
+            heavy: (n, r) => ((r && r.heavy_fish) || "") + " " + n + " 斤" };
+          for (const key of Object.keys(deltas)) {
+            const rows = fishBoardCache.boards[key] || (fishBoardCache.boards[key] = []);
+            let row = rows.find((r) => r.name === myName());
+            if (!row && (key === "total" || deltas[key] > 0 || (key === "heavy" && m.weight > 0))) {
+              row = { name: myName(), v: "", n: 0, heavy_fish: null }; rows.push(row);
+            }
+            if (!row) continue;
+            if (row.n == null) row.n = parseFloat(row.v) || 0; // 旧缓存无数值字段时从文案解析
+            if (key === "total") row.n = m.total;
+            else if (key === "heavy") { if (m.weight > row.n) { row.n = m.weight; row.heavy_fish = m.fish; } }
+            else row.n += deltas[key];
+            row.v = fmtBoard[key](row.n, row);
+            rows.sort((x, y) => (y.n || 0) - (x.n || 0));
+            fishBoardCache.boards[key] = rows.slice(0, 10);
+          }
+          if (fishBoardCache.top) {
+            const t = fishBoardCache.top.find((r) => r.name === myName());
+            if (t) t.total = m.total; else fishBoardCache.top.push({ name: myName(), total: m.total });
+            fishBoardCache.top.sort((x, y) => y.total - x.total);
+            fishBoardCache.top = fishBoardCache.top.slice(0, 10);
+          }
+        }
+        if (fishBoardCache) renderFishBoard(fishBoardCache); else renderDex();
         saveFishCache();
       }
     }
