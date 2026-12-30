@@ -55,7 +55,8 @@ node scripts/sync-fish-content.mjs --check
 | `docs/OPTIMIZATION-PLAN.md` | 优化排期 P0–P3 |
 | `docs/FISHING-EXPANSION.md` / `docs/FISHING-PLAN.md` | 钓鱼扩展方案 |
 | `docs/FARM-AQUARIUM-DESIGN.md` | 种田+鱼缸设计（功能分支） |
-| `docs/ASSET-SOURCING.md` | 免费美术资源调研 |
-| `docs/IDLE-RESEARCH.md` | 挂机玩法调研 |
+| `docs/research/` | 调研区：素材台账/调研项目/样图索引/待调研清单（接着调研入口） |
+| `docs/ASSET-SOURCING.md` | 免费美术资源调研（完整报告） |
+| `docs/IDLE-RESEARCH.md` | 挂机玩法调研（完整报告） |
 | `docs/BACKUP.md` | 数据库备份/恢复（功能分支） |
 | `qa/CHECKLIST.md` | 发版检查清单 |
