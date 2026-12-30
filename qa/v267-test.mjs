@@ -6,11 +6,12 @@ const URL_ = process.env.CHAT_WS || "ws://127.0.0.1:8897/chat/ws";
 const RUN = Date.now().toString(36);
 let pass = 0, fail = 0;
 const ok = (n, c, extra = "") => { c ? pass++ : fail++; console.log((c ? "PASS " : "FAIL ") + n + (extra ? " " + extra : "")); };
+const identityKeys = globalThis.__identityKeys ||= new Map(); // v272 身份绑定 key 跨连接复用
 function client(name, clientId) {
   const ws = new WebSocket(URL_);
   const waiters = [], inbox = [];
   ws.onmessage = (e) => {
-    const m = JSON.parse(e.data); inbox.push(m);
+    const m = JSON.parse(e.data); inbox.push(m); if (m.type === "identity_key") identityKeys.set(clientId, m.key);
     for (let i = waiters.length - 1; i >= 0; i--)
       if (waiters[i].pred(m)) { waiters[i].res(m); waiters.splice(i, 1); }
   };
@@ -31,7 +32,7 @@ function client(name, clientId) {
   });
   return new Promise((res) => {
     ws.onopen = () => res({ ws, wait, waitFrom, inbox,
-      join: (lastId = 0) => ws.send(JSON.stringify({ type: "join", name, clientId, lastId })),
+      join: (lastId = 0) => ws.send(JSON.stringify({ type: "join", name, clientId, identityKey: identityKeys.get(clientId) || "", lastId })),
       send: (o) => ws.send(JSON.stringify({ name, clientId, ...o })) });
   });
 }
@@ -174,7 +175,7 @@ if (fw.type === "fish_wait") {
 // --- metrics report shape ---
 {
   const rep = await metrics(b);
-  ok("metrics 报表", rep.version === "2026-12-30.269" && rep.totals.sqlCount > 0 &&
+  ok("metrics 报表", /^\d{4}-\d{2}-\d{2}\.\d+$/.test(rep.version || "") && rep.totals.sqlCount > 0 &&
     Array.isArray(rep.byModuleAction) && rep.settlePending !== null && !!rep.cache);
   console.log("metrics totals", JSON.stringify(rep.totals),
     "top", rep.byModuleAction.slice(0, 3).map((x) => `${x.module}/${x.action}:${x.rowsRead}r/${x.rowsWritten}w`).join(" "));

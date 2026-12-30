@@ -1,0 +1,6 @@
+# 本地开发：复制为 .dev.vars（已 gitignore，勿入库、勿写进 wrangler.toml [vars]）
+# LOCAL_DEV=1 让本地 wrangler dev 的 /chat/* 路径可用（生产靠 chat 域路由隔离，
+# 生产环境绝不能设置 LOCAL_DEV）。
+LOCAL_DEV=1
+# ADMIN_TOKEN=<本地测试口令>
+# MUSIC_TOKEN=<本地测试值>
