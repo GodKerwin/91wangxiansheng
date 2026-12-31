@@ -1,11 +1,12 @@
 // v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
-const VERSION = "2026-12-30.279";
+const VERSION = "2026-12-31.280";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
 import { weekStartBeijing, addPoints as settleAddPoints, recordCatchAgg as settleRecordCatchAgg,
   insertSettleEvent, settlePending, pendingSettleCount, applySettlePayloads } from "./core/settle.js";
 import { runAggBackfill } from "./core/backfill.js";
+import { uidOf, runIdentityBackfill } from "./core/identity.js";
 import { QuotaGovernor } from "./core/quota.js";
 import { fairQueue, advanceQueue } from "./modules/music.js";
 import { simulateBattle } from "./modules/battle.js";
@@ -171,7 +172,7 @@ export class ChatRoom {
     // schema gate: wake reads 1 meta row, skips ~90 DDL. New table/col MUST bump version.
     try {
       const v = this.db.queryOne("schema", "version_check", "SELECT value FROM schema_meta WHERE key = 'version'");
-      if (v && Number(v.value) >= 20270107) return;
+      if (v && Number(v.value) >= 20270108) return;
     } catch (e) {}
     this.db.execute("schema", "create", 
       "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL)"
@@ -276,9 +277,49 @@ export class ChatRoom {
     if (!ccols.includes("max_weight")) this.db.execute("schema", "alter", "ALTER TABLE fish_collection ADD COLUMN max_weight REAL");
     if (!ccols.includes("first_ts")) this.db.execute("schema", "alter", "ALTER TABLE fish_collection ADD COLUMN first_ts INTEGER");
     if (!ccols.includes("trait_mask")) this.db.execute("schema", "alter", "ALTER TABLE fish_collection ADD COLUMN trait_mask INTEGER NOT NULL DEFAULT 0");
-    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270107')");
+    // v280 身份统一：users(client_id 主键，昵称纯展示) + 公开 uid 列/索引；
+    // profile_stats/mutes/bot_strikes 切 client_id 新表（旧表保留兜底/回滚）；
+    // messages/reactions/polls/song_log 加 client_id 列。回填分批+进度标记（core/identity.js）。
+    this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS users (client_id TEXT PRIMARY KEY, uid TEXT, name TEXT, avatar_image_id INTEGER, sig TEXT, poke_txt TEXT, created INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL DEFAULT 0)");
+    this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_users_name ON users(name)");
+    this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_users_uid ON users(uid)");
+    this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS profile_stats_by_client (client_id TEXT PRIMARY KEY, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0)");
+    this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS mutes_by_client (client_id TEXT PRIMARY KEY, name TEXT, until INTEGER NOT NULL)");
+    this.db.execute("schema", "create", "CREATE TABLE IF NOT EXISTS bot_strikes_by_client (client_id TEXT PRIMARY KEY, cnt INTEGER NOT NULL, ts INTEGER NOT NULL)");
+    const msgCols = this.db.queryAll("schema", "pragma", "PRAGMA table_info(messages)").map((r) => r.name);
+    if (!msgCols.includes("client_id")) this.db.execute("schema", "alter", "ALTER TABLE messages ADD COLUMN client_id TEXT");
+    if (!msgCols.includes("reply_uid")) this.db.execute("schema", "alter", "ALTER TABLE messages ADD COLUMN reply_uid TEXT");
+    // 索引评估：profile 按 client_id 聚合走此索引；idx_messages_name 保留给历史 NULL 兜底聚合，
+    // 每条消息插入多 1 行写（行+2 索引），聊天量级可接受，换资料卡不全表扫。
+    this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_messages_client ON messages(client_id)");
+    const reactCols = this.db.queryAll("schema", "pragma", "PRAGMA table_info(reactions)").map((r) => r.name);
+    if (!reactCols.includes("client_id")) this.db.execute("schema", "alter", "ALTER TABLE reactions ADD COLUMN client_id TEXT");
+    this.db.execute("schema", "create", "CREATE UNIQUE INDEX IF NOT EXISTS idx_reactions_client ON reactions(msg_id, client_id, emoji)");
+    // 旧 reactions 行标 legacy:昵称（分批按 msg_id 推进，幂等：只补 client_id 为空的行）
+    for (;;) {
+      const todo = this.db.queryAll("schema", "identity_reactions_todo",
+        "SELECT msg_id FROM reactions WHERE client_id IS NULL ORDER BY msg_id LIMIT 200");
+      if (!todo.length) break;
+      const hi = todo[todo.length - 1].msg_id;
+      this.db.execute("schema", "identity_reactions_legacy",
+        "UPDATE reactions SET client_id = 'legacy:' || name WHERE client_id IS NULL AND msg_id <= ?", hi);
+    }
+    const pollCols = this.db.queryAll("schema", "pragma", "PRAGMA table_info(polls)").map((r) => r.name);
+    if (!pollCols.includes("creator_client_id")) this.db.execute("schema", "alter", "ALTER TABLE polls ADD COLUMN creator_client_id TEXT");
+    const songCols = this.db.queryAll("schema", "pragma", "PRAGMA table_info(song_log)").map((r) => r.name);
+    if (!songCols.includes("client_id")) this.db.execute("schema", "alter", "ALTER TABLE song_log ADD COLUMN client_id TEXT");
+    this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_song_log_client ON song_log(client_id, id DESC)");
+    runIdentityBackfill(this.db);
+    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270108')");
   }
 
+  // 当前昵称是否只归本人（旧表清理防误删同名他人的兜底资料）
+  nameUniqueTo(att) {
+    if (!att.clientId) return true;
+    const rows = this.db.queryAll("identity", "name_occupiers",
+      "SELECT client_id FROM users WHERE name = ? LIMIT 2", att.name);
+    return rows.every((r) => r.client_id === att.clientId);
+  }
   memberRow(clientId) {
     if (!clientId) return null;
     return this.db.queryOne("presence", "member_row",
@@ -305,6 +346,51 @@ export class ChatRoom {
   invalidatePresenceName(name) {
     if (name && this._presenceByName) this._presenceByName.delete(name);
   }
+  // v280 presence 缓存按 clientId 键（同名两人不串）；资料变更失效本人条目。
+  invalidatePresenceClient(clientId) {
+    if (clientId && this._presenceByClient) this._presenceByClient.delete(clientId);
+  }
+  userRow(clientId) {
+    if (!clientId) return null;
+    return this.db.queryOne("identity", "user_row",
+      "SELECT client_id, uid, name, avatar_image_id, sig, poke_txt, created, last_seen FROM users WHERE client_id = ?",
+      clientId);
+  }
+  userByUid(uid) {
+    if (!uid || !/^[0-9a-f]{16}$/.test(uid)) return null;
+    return this.db.queryOne("identity", "user_by_uid",
+      "SELECT client_id, uid, name, avatar_image_id, sig, poke_txt FROM users WHERE uid = ? LIMIT 1", uid);
+  }
+  // 目标解析：优先 targetUid（在线 attachment → users 表反查），回退昵称（旧客户端）。
+  // 返回 {clientId, uid, name, online} 或 null。名字仅展示，定位靠 uid/clientId。
+  resolveTarget(msg) {
+    const targetUid = typeof msg.targetUid === "string" ? msg.targetUid : "";
+    const targetName = clean(msg.target, MAX_NAME);
+    if (targetUid) {
+      for (const w of this.state.getWebSockets()) {
+        if (w.readyState !== 1) continue;
+        const a = w.deserializeAttachment();
+        if (a && a.uid === targetUid && a.name)
+          return { clientId: a.clientId || null, uid: targetUid, name: a.name, online: true };
+      }
+      const row = this.userByUid(targetUid);
+      if (row) return { clientId: row.client_id, uid: targetUid, name: row.name || targetName, online: false };
+      if (!targetName) return null;
+    }
+    if (!targetName) return null;
+    for (const w of this.state.getWebSockets()) {
+      if (w.readyState !== 1) continue;
+      const a = w.deserializeAttachment();
+      if (a && a.name === targetName)
+        return { clientId: a.clientId || null, uid: a.uid || uidOf(a.clientId), name: targetName, online: true };
+    }
+    const rows = this.db.queryAll("identity", "users_by_name",
+      "SELECT client_id, uid, name FROM users WHERE name = ? LIMIT 2", targetName);
+    if (rows.length === 1)
+      return { clientId: rows[0].client_id, uid: rows[0].uid || uidOf(rows[0].client_id), name: targetName, online: false };
+    // 重名存量且离线、又没带 uid：无法定位到人，只保留展示名（旧行为兜底）
+    return { clientId: null, uid: null, name: targetName, online: false, ambiguous: rows.length > 1 };
+  }
   invalidateMemberCache(clientId) {
     if (clientId && this._memberByClient) this._memberByClient.delete(clientId);
   }
@@ -316,6 +402,7 @@ export class ChatRoom {
     this._initDone = true;
     try { this.quota.load(); } catch (e) { console.log("[quota] " + (e && e.message || e)); }
     try { runAggBackfill(this.db, FISH_TIERS); } catch (e) { console.log("[backfill] " + (e && e.message || e)); }
+    try { runIdentityBackfill(this.db); } catch (e) { console.log("[identity-backfill] " + (e && e.message || e)); }
     try {
       const r = settlePending(this.db, FISH_TIERS, null);
       if (r.events) {
@@ -333,7 +420,7 @@ export class ChatRoom {
       settlePending: pending,
       boardCacheAgeMs: this._boardCache ? Date.now() - this._boardCache.snapshotTs : null,
       recentCatches: this._recentCatches ? this._recentCatches.length : 0,
-      presenceCachedNames: this._presenceByName ? this._presenceByName.size : 0,
+      presenceCachedNames: this._presenceByClient ? this._presenceByClient.size : 0,
       presenceCachedMembers: this._memberByClient ? this._memberByClient.size : 0,
       fishBatchClients: this._fishBatch ? this._fishBatch.size : 0,
       quota: this.quota.state(),
@@ -393,7 +480,7 @@ export class ChatRoom {
       this.metrics.cacheHit("poll", "ended_snapshot", false);
       const ph = need.map(() => "?").join(",");
       const rows = this.db.queryAll("poll", "snapshot_batch_polls",
-        "SELECT id, creator, question, options, created, ends FROM polls WHERE id IN (" + ph + ")", ...need);
+        "SELECT id, creator, creator_client_id, question, options, created, ends FROM polls WHERE id IN (" + ph + ")", ...need);
       const countsBy = new Map();
       for (const v of this.db.queryAll("poll", "snapshot_batch_votes",
         "SELECT poll_id, choice, COUNT(*) AS n FROM poll_votes WHERE poll_id IN (" + ph + ") GROUP BY poll_id, choice", ...need)) {
@@ -410,7 +497,7 @@ export class ChatRoom {
         const options = JSON.parse(r.options);
         const raw = countsBy.get(r.id) || {};
         const counts = options.map((_, i) => raw[i] || 0);
-        const snap = { id: r.id, creator: r.creator, question: r.question, options, counts,
+        const snap = { id: r.id, creator: r.creator, creatorUid: uidOf(r.creator_client_id), question: r.question, options, counts,
           total: counts.reduce((a, b) => a + b, 0), created: r.created, ends: r.ends,
           myChoice: mineBy.has(r.id) ? mineBy.get(r.id) : null };
         out.set(r.id, snap);
@@ -434,10 +521,10 @@ export class ChatRoom {
     for (const r of reacts) (byMsg[r.msg_id] ||= {})[r.emoji] = r.n;
     const polls = this.pollSnapshots(rows.map((r) => r.poll_id), null);
     return rows.map((r) => ({
-      id: r.id, name: r.name, text: r.text, ts: r.ts,
+      id: r.id, name: r.name, uid: uidOf(r.client_id), text: r.text, ts: r.ts,
       kind: r.deleted_by ? "deleted" : (r.recalled ? "recalled" : (r.kind || "text")),
       imageId: r.image_id || null,
-      reply: r.reply_name ? { name: r.reply_name, text: r.reply_text } : null,
+      reply: r.reply_name ? { name: r.reply_name, text: r.reply_text, uid: r.reply_uid || null } : null,
       reactions: byMsg[r.id] || {},
       member: r.member || 0,
       poll: r.poll_id ? (polls.get(r.poll_id) || null) : null,
@@ -446,10 +533,10 @@ export class ChatRoom {
   history(limit = 40, beforeId = 0) {
     const rows = (beforeId
       ? this.db.queryAll("chat", "history_page",
-          "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by, member, poll_id FROM messages WHERE id < ? ORDER BY id DESC LIMIT ?",
+          "SELECT id, name, client_id, text, ts, kind, image_id, reply_name, reply_text, reply_uid, recalled, deleted_by, member, poll_id FROM messages WHERE id < ? ORDER BY id DESC LIMIT ?",
           beforeId, limit)
       : this.db.queryAll("chat", "history_latest",
-          "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by, member, poll_id FROM messages ORDER BY id DESC LIMIT ?",
+          "SELECT id, name, client_id, text, ts, kind, image_id, reply_name, reply_text, reply_uid, recalled, deleted_by, member, poll_id FROM messages ORDER BY id DESC LIMIT ?",
           limit)).reverse();
     return this._historyRows(rows);
   }
@@ -469,7 +556,7 @@ export class ChatRoom {
         lastId: messages.length ? messages[messages.length - 1].id : 0 };
     }
     const rows = this.db.queryAll("chat", "history_after",
-      "SELECT id, name, text, ts, kind, image_id, reply_name, reply_text, recalled, deleted_by, member, poll_id FROM messages WHERE id > ? ORDER BY id ASC LIMIT ?",
+      "SELECT id, name, client_id, text, ts, kind, image_id, reply_name, reply_text, reply_uid, recalled, deleted_by, member, poll_id FROM messages WHERE id > ? ORDER BY id ASC LIMIT ?",
       lastId, cap + 1);
     const hasMore = rows.length > cap;
     const page = hasMore ? rows.slice(0, cap) : rows;
@@ -538,16 +625,17 @@ export class ChatRoom {
     if (!this._recentCatches) {
       this.metrics.cacheHit("fish", "recent_cache", false);
       this._recentCatches = this.db.queryAll("fish", "recent_cold_load",
-        "SELECT name, fish, rarity, weight, ts FROM fish_catches WHERE rarity >= 3 ORDER BY id DESC LIMIT 24");
+        "SELECT client_id, name, fish, rarity, weight, ts FROM fish_catches WHERE rarity >= 3 ORDER BY id DESC LIMIT 24");
     } else {
       this.metrics.cacheHit("fish", "recent_cache", true);
     }
     const recent = [];
     for (const r of this._recentCatches) {
       if (r.rarity < 3) continue;
-      const hit = recent.find((x) => x.name === r.name && x.fish === r.fish && Math.abs(x.ts - r.ts) < 300000);
+      const uid = r.uid || uidOf(r.client_id);
+      const hit = recent.find((x) => x.uid === uid && x.name === r.name && x.fish === r.fish && Math.abs(x.ts - r.ts) < 300000);
       if (hit) { hit.n++; hit.weight = Math.max(hit.weight, r.weight); }
-      else recent.push({ ...r, n: 1 });
+      else recent.push({ name: r.name, uid, fish: r.fish, rarity: r.rarity, weight: r.weight, ts: r.ts, n: 1 });
       if (recent.length >= 8) break;
     }
     return recent;
@@ -569,8 +657,8 @@ export class ChatRoom {
     // v275 计数一致：榜单合并未结算 batch 增量（此前 agg 只在 flush 后更新，
     // 挂机中榜单总条数比「我共钓」少最多 10 分钟的量）。batch 在内存，零新增 SQL。
     const batchDelta = new Map();
-    if (this._fishBatch) for (const b of this._fishBatch.values()) {
-      const d = batchDelta.get(b.name) || { total: 0, legend: 0, trait: 0, week_count: 0, score: 0, heavy: 0, heavy_fish: null };
+    if (this._fishBatch) for (const [cid, b] of this._fishBatch) {
+      const d = batchDelta.get(cid) || { name: b.name, total: 0, legend: 0, trait: 0, week_count: 0, score: 0, heavy: 0, heavy_fish: null };
       for (const e of (b.aggEntries ? b.aggEntries.values() : [])) {
         d.total += e.n; d.week_count += e.n;
         if (e.rarity >= 4) d.legend += e.n;
@@ -578,21 +666,21 @@ export class ChatRoom {
         d.score += ((FISH_TIERS.find((t) => t.rarity === e.rarity) || {}).pts || 0) * e.n;
         if (e.weight > d.heavy) { d.heavy = e.weight; d.heavy_fish = e.fish; }
       }
-      batchDelta.set(b.name, d);
+      batchDelta.set(cid, d);
     }
     const boardQ = (col, fmt, where = "", args = []) => {
       const rows = this.db.queryAll("fish", "board_public",
-        "SELECT name, total, best, " + col + " AS v, heavy_fish FROM fish_board_agg " + where +
+        "SELECT client_id, name, total, best, " + col + " AS v, heavy_fish FROM fish_board_agg " + where +
         " ORDER BY " + col + " DESC LIMIT 30", ...args);
-      const byName = new Map(rows.map((r) => [r.name, r]));
-      for (const [name, d] of batchDelta) {
-        if (!byName.has(name)) byName.set(name, { name, total: 0, best: 0, v: 0, heavy_fish: null });
-        const r = byName.get(name);
+      const byName = new Map(rows.map((r) => [r.client_id, r]));
+      for (const [cid, d] of batchDelta) {
+        if (!byName.has(cid)) byName.set(cid, { client_id: cid, name: d.name, total: 0, best: 0, v: 0, heavy_fish: null });
+        const r = byName.get(cid); r.name = d.name;
         if (col === "heavy") { if (d.heavy > r.v) { r.v = d.heavy; r.heavy_fish = d.heavy_fish; } }
         else r.v += d[col] || 0;
       }
       return [...byName.values()].filter((r) => r.v > 0)
-        .sort((x, y) => y.v - x.v).slice(0, 10).map((r) => ({ name: r.name, v: fmt(r), n: r.v, heavy_fish: r.heavy_fish || null })); // v277 数值字段供前端钓获增量同步六榜自有行
+        .sort((x, y) => y.v - x.v).slice(0, 10).map((r) => ({ name: r.name, uid: uidOf(r.client_id), v: fmt(r), n: r.v, heavy_fish: r.heavy_fish || null })); // v277 数值字段供前端钓获增量同步六榜自有行
     };
     const boards = {
       total: boardQ("total", (r) => r.v + " 条"),
@@ -602,7 +690,7 @@ export class ChatRoom {
       week: boardQ("week_count", (r) => "本周 " + r.v + " 条", "WHERE week_start = ?", [wkNow]),
       score: boardQ("score", (r) => "渔获价值 " + r.v + " 分"),
     };
-    const top = boards.total.map((r) => ({ name: r.name, total: parseInt(r.v) || 0 }));
+    const top = boards.total.map((r) => ({ name: r.name, uid: r.uid, total: parseInt(r.v) || 0 }));
     this._boardCache = { boards, top, snapshotTs: now };
     return this._boardCache;
   }
@@ -833,7 +921,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       order.client_id, order.name, order.channel, prev?.since || now, until, level);
     this.db.execute("member", "update_member_orders", "UPDATE member_orders SET claimed = 1 WHERE token = ?", token);
     this.invalidateMemberCache(order.client_id);
-    this.broadcast({ type: "member", version: VERSION, name: order.name, until, level }); // v272 token 不再全房广播
+    this.broadcast({ type: "member", version: VERSION, name: order.name, uid: uidOf(order.client_id), until, level }); // v272 token 不再全房广播
     this.broadcastPresence();
     this.sysMessage(order.name + " 开通了" + MEMBER_TIERS[level].name + "，徽章已点亮");
     const untilText = new Date(until).toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
@@ -858,46 +946,70 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
   broadcastPresence() {
     const sockets = this.state.getWebSockets().filter((ws) => ws.readyState === 1);
     const atts = sockets.map((ws) => ws.deserializeAttachment()).filter((a) => a && a.name);
-    const names = [...new Set(atts.map((a) => a.name))];
-    if (!names.includes("哆啦A梦")) names.unshift("哆啦A梦");
-    if (!this._presenceByName) this._presenceByName = new Map();
+    // v280 按 clientId 去重（多标签一人）；无 clientId 的旧连接按昵称去重。
+    // 同名存量两人各占一行，靠 uid 区分。机器人恒在列。
+    const byKey = new Map();
+    for (const a of atts) {
+      const key = a.clientId ? "c:" + a.clientId : "n:" + a.name;
+      const prev = byKey.get(key);
+      if (!prev) byKey.set(key, a);
+      else if (a.fishingUntil && (!prev.fishingUntil || a.fishingUntil > prev.fishingUntil))
+        byKey.set(key, { ...prev, fishingUntil: a.fishingUntil });
+    }
+    const people = [...byKey.values()];
+    if (!this._presenceByClient) this._presenceByClient = new Map();
     if (!this._memberByClient) this._memberByClient = new Map();
-    if (!this._presenceByName.has("哆啦A梦"))
-      this._presenceByName.set("哆啦A梦", { sig: "机器人 · @我聊天", avatarId: null, cosmetic: null, ts: Date.now() });
     const now = Date.now();
     const stale = (e) => !e || now - e.ts > 120000; // TTL cap 120s + write invalidation
-    const missingNames = names.filter((n) => stale(this._presenceByName.get(n)));
-    if (missingNames.length) {
+    const ids = [...new Set(people.map((a) => a.clientId).filter(Boolean))];
+    const missing = ids.filter((id) => stale(this._presenceByClient.get(id)));
+    if (missing.length) {
       this.metrics.cacheHit("presence", "profile_cache", false);
-      const sigs = {}, avatars = {}, cosmetics = {};
-      for (let i = 0; i < missingNames.length; i += 80) {
-        const chunk = missingNames.slice(i, i + 80);
+      const users = {}, cosmetics = {}, legacySig = {}, legacyAvatar = {};
+      const needLegacy = [];
+      for (let i = 0; i < missing.length; i += 80) {
+        const chunk = missing.slice(i, i + 80);
+        const ph = chunk.map(() => "?").join(",");
+        for (const r of this.db.queryAll("presence", "load_users",
+          "SELECT client_id, name, avatar_image_id, sig FROM users WHERE client_id IN (" + ph + ")", ...chunk))
+          users[r.client_id] = r;
+        for (const r of this.db.queryAll("presence", "load_cosmetics",
+          "SELECT client_id, color, frame FROM cosmetics WHERE client_id IN (" + ph + ") AND (color IS NOT NULL OR frame IS NOT NULL)",
+          ...chunk)) cosmetics[r.client_id] = { color: r.color, frame: r.frame };
+      }
+      // users 优先；sig/avatar 为 NULL（未迁移重名）才旧表按昵称兜底，批量 IN 一次。
+      for (const id of missing) {
+        const u = users[id];
+        if (!u || u.sig == null || u.avatar_image_id == null) {
+          const a = people.find((x) => x.clientId === id);
+          if (a) needLegacy.push(a.name);
+        }
+      }
+      const legacyNames = [...new Set(needLegacy)];
+      for (let i = 0; i < legacyNames.length; i += 80) {
+        const chunk = legacyNames.slice(i, i + 80);
         const ph = chunk.map(() => "?").join(",");
         for (const r of this.db.queryAll("presence", "load_signatures",
-          "SELECT name, sig FROM signatures WHERE name IN (" + ph + ")", ...chunk)) sigs[r.name] = r.sig;
+          "SELECT name, sig FROM signatures WHERE name IN (" + ph + ")", ...chunk)) legacySig[r.name] = r.sig;
         for (const r of this.db.queryAll("presence", "load_avatars",
-          "SELECT name, image_id FROM avatars WHERE name IN (" + ph + ")", ...chunk)) avatars[r.name] = r.image_id;
-        for (const r of this.db.queryAll("presence", "load_cosmetics",
-          "SELECT name, color, frame FROM cosmetics WHERE name IN (" + ph + ") AND (color IS NOT NULL OR frame IS NOT NULL)",
-          ...chunk)) cosmetics[r.name] = { color: r.color, frame: r.frame };
+          "SELECT name, image_id FROM avatars WHERE name IN (" + ph + ")", ...chunk)) legacyAvatar[r.name] = r.image_id;
       }
-      for (const n of missingNames) {
-        const prev = this._presenceByName.get(n);
-        this._presenceByName.set(n, {
-          sig: n === "哆啦A梦" ? "机器人 · @我聊天" : (sigs[n] || ""),
-          avatarId: avatars[n] || null,
-          cosmetic: cosmetics[n] || null,
+      for (const id of missing) {
+        const u = users[id] || {};
+        const a = people.find((x) => x.clientId === id);
+        const nm = a ? a.name : u.name;
+        this._presenceByClient.set(id, {
+          sig: u.sig != null ? u.sig : (legacySig[nm] || ""),
+          avatarId: u.avatar_image_id != null ? (u.avatar_image_id || null) : (legacyAvatar[nm] || null),
+          cosmetic: cosmetics[id] || null,
           ts: now,
         });
-        void prev;
       }
-      this._capMap(this._presenceByName, 500);
-    } else {
+      this._capMap(this._presenceByClient, 500);
+    } else if (ids.length) {
       this.metrics.cacheHit("presence", "profile_cache", true);
     }
-    const pairs = atts.filter((a) => a.clientId);
-    const missingIds = [...new Set(pairs.map((a) => a.clientId))]
-      .filter((id) => stale(this._memberByClient.get(id)));
+    const missingIds = ids.filter((id) => stale(this._memberByClient.get(id)));
     if (missingIds.length) {
       this.metrics.cacheHit("presence", "member_cache", false);
       const found = new Map();
@@ -915,26 +1027,32 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         });
       }
       this._capMap(this._memberByClient, 500);
-    } else if (pairs.length) {
+    } else if (ids.length) {
       this.metrics.cacheHit("presence", "member_cache", true);
     }
-    const sigs = {}, avatars = {}, cosmetics = {}, members = {};
-    for (const n of names) {
-      const e = this._presenceByName.get(n);
-      if (!e) continue;
-      if (e.sig) sigs[n] = e.sig;
-      if (e.avatarId) avatars[n] = e.avatarId;
-      if (e.cosmetic) cosmetics[n] = e.cosmetic;
+    const users = [{ uid: "bot", name: "哆啦A梦", sig: "机器人 · @我聊天", avatarId: null, member: 0, cosmetic: null, fishingUntil: 0 }];
+    for (const a of people) {
+      const e = a.clientId ? this._presenceByClient.get(a.clientId) : null;
+      const mem = a.clientId ? this._memberByClient.get(a.clientId) : null;
+      users.push({
+        uid: a.uid || uidOf(a.clientId), name: a.name,
+        sig: e ? e.sig || "" : "", avatarId: e ? e.avatarId || null : null,
+        member: mem && mem.level && mem.until > now ? mem.level : 0,
+        cosmetic: e ? e.cosmetic || null : null,
+        fishingUntil: a.fishingUntil && a.fishingUntil > now ? a.fishingUntil : 0,
+      });
     }
-    for (const a of pairs) {
-      const e = this._memberByClient.get(a.clientId);
-      if (e && e.level && e.until > now) members[a.name] = Math.max(members[a.name] || 0, e.level);
+    // 旧字段兼容旧客户端（按昵称键，同名会合并，仅旧版如此）；新前端用 users[]。
+    const names = users.map((u) => u.name);
+    const sigs = {}, avatars = {}, cosmetics = {}, members = {}, fishing = {};
+    for (const u of users) {
+      if (u.sig) sigs[u.name] = u.sig;
+      if (u.avatarId) avatars[u.name] = u.avatarId;
+      if (u.cosmetic) cosmetics[u.name] = u.cosmetic;
+      if (u.member) members[u.name] = Math.max(members[u.name] || 0, u.member);
+      if (u.fishingUntil) fishing[u.name] = u.fishingUntil;
     }
-    // v272 挂机垂钓标识：att.fishingUntil 内存态，90 秒无 auto 活动自动过期；
-    // 只搭 presence 广播下发 {name: until}，前端到期自摘，不新增广播/SQL。
-    const fishing = {};
-    for (const a of atts) if (a.fishingUntil && a.fishingUntil > now) fishing[a.name] = a.fishingUntil;
-    this.broadcast({ type: "presence", version: VERSION, count: names.length, names, sigs, avatars, members, cosmetics, fishing });
+    this.broadcast({ type: "presence", version: VERSION, count: users.length, users, names, sigs, avatars, members, cosmetics, fishing });
   }
 
   strike(ws, att, reason) {
@@ -1019,16 +1137,27 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         return;
       }
       let wanted = clean(msg.name, MAX_NAME);
+      let autoName = false;
+      const randomName = () => {
+        const adj = ["蓝色", "快乐", "勇敢", "安静", "闪亮", "温柔", "机智", "自由"];
+        const noun = ["猫咪", "星星", "云朵", "铃铛", "竹蜻蜓", "任意门", "铜锣烧", "时光机"];
+        return adj[Math.floor(Math.random() * adj.length)] + noun[Math.floor(Math.random() * noun.length)] +
+          Math.floor(10 + Math.random() * 90);
+      };
       const BAD_NAME_WORDS = ["涉黄", "色情", "裸聊", "约炮", "嫖娼", "卖淫", "赌博", "博彩", "毒品", "吸毒", "诈骗", "刷单", "兼职赚钱", "加微信", "加QQ", "代购", "发票"];
+      // v280 改名到违规/保留名直接拒绝（不改本地名）；首次进房仍随机生成兜底，保留字规则不放松。
+      if (wanted && att.joinedName && wanted !== att.joinedName &&
+          (isReservedName(wanted) || textBlocked(wanted) || BAD_NAME_WORDS.some((w) => wanted.includes(w)))) {
+        ws.send(JSON.stringify({ type: "error", code: "name_invalid", text: "这个昵称不能用，换一个吧" }));
+        return;
+      }
       if (wanted && (textBlocked(wanted) || BAD_NAME_WORDS.some((w) => wanted.includes(w)))) {
         ws.send(JSON.stringify({ type: "error", text: "昵称含违规词，已为你随机生成" }));
         wanted = "";
       }
-      if (!wanted || wanted === "访客") {
-        const adj = ["蓝色", "快乐", "勇敢", "安静", "闪亮", "温柔", "机智", "自由"];
-        const noun = ["猫咪", "星星", "云朵", "铃铛", "竹蜻蜓", "任意门", "铜锣烧", "时光机"];
-        wanted = adj[Math.floor(Math.random() * adj.length)] + noun[Math.floor(Math.random() * noun.length)] +
-          Math.floor(10 + Math.random() * 90);
+      if (!wanted || wanted === "访客" || isReservedName(wanted)) {
+        wanted = randomName();
+        autoName = true;
       }
       const myClient = clean(msg.clientId, 40);
       // v272 身份绑定校验：已绑定的 clientId 必须带对 identityKey；
@@ -1081,28 +1210,79 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           return;
         }
       }
-      att.clientId = myClient;
-      const taken = new Set();
-      if (isReservedName(wanted)) wanted = ""; // 保留名（含哆啦A梦/全角零宽变体）直接随机生成
-      if (!wanted) {
-        const adj = ["蓝色", "快乐", "勇敢", "安静", "闪亮", "温柔", "机智", "自由"];
-        const noun = ["猫咪", "星星", "云朵", "铃铛", "竹蜻蜓", "任意门", "铜锣烧", "时光机"];
-        wanted = adj[Math.floor(Math.random() * adj.length)] + noun[Math.floor(Math.random() * noun.length)] +
-          Math.floor(10 + Math.random() * 90);
-      }
-      for (const n of this.state.getWebSockets()
-          .filter((other) => other !== ws && other.readyState === 1)
-          .map((other) => other.deserializeAttachment())
-          .filter((a) => a && a.name && !(myClient && a.clientId === myClient))
-          .map((a) => a.name)) taken.add(n);
+      // v280 昵称唯一：被其他 clientId 占用则拒绝（存量重名 grandfather：
+      // 本人已是占用者之一则放行，同名两人可同时在线靠 uid 区分）。
+      const onlineTaken = new Set(this.state.getWebSockets()
+        .filter((other) => other !== ws && other.readyState === 1)
+        .map((other) => other.deserializeAttachment())
+        .filter((a) => a && a.name && !(myClient && a.clientId === myClient))
+        .map((a) => a.name));
       let name = wanted;
-      while (taken.has(name) || isReservedName(name)) {
-        name = wanted.slice(0, MAX_NAME - 3) + Math.floor(10 + Math.random() * 90);
+      const prevUser = myClient ? this.userRow(myClient) : null;
+      if (myClient) {
+        const occupiers = () => this.db.queryAll("identity", "name_occupiers",
+          "SELECT client_id FROM users WHERE name = ? LIMIT 5", name).map((r) => r.client_id);
+        if (autoName) {
+          for (let i = 0; i < 30; i++) {
+            const occ = occupiers();
+            if (!onlineTaken.has(name) && !isReservedName(name) &&
+                (!occ.length || occ.includes(myClient))) break;
+            name = randomName();
+          }
+        } else {
+          const occ = occupiers();
+          if (occ.length && !occ.includes(myClient)) {
+            ws.send(JSON.stringify({ type: "error", code: "name_taken",
+              text: "昵称「" + name + "」已被占用，换一个吧" }));
+            return;
+          }
+        }
+      } else {
+        while (onlineTaken.has(name) || isReservedName(name))
+          name = wanted.slice(0, MAX_NAME - 3) + Math.floor(10 + Math.random() * 90);
       }
-      const sameJoin = att.joinedName === name && att.clientId === myClient && !!myClient;
+      const nameChanged = !!(prevUser && prevUser.name && prevUser.name !== name);
+      att.clientId = myClient;
+      att.uid = uidOf(myClient);
+      const sameJoin = att.joinedName === name && !!myClient;
       att.name = name;
       att.joinedName = name;
       ws.serializeAttachment(att);
+      if (myClient) {
+        const nowJoin = Date.now();
+        // users 落行：改名/uid 变化/距上次活跃超 1 小时才真写，重连同名零行写。
+        this.db.execute("identity", "upsert_user",
+          "INSERT INTO users (client_id, uid, name, created, last_seen) VALUES (?, ?, ?, ?, ?) " +
+          "ON CONFLICT(client_id) DO UPDATE SET uid = excluded.uid, name = excluded.name, last_seen = excluded.last_seen " +
+          "WHERE users.name IS NOT excluded.name OR users.uid IS NOT excluded.uid OR users.last_seen < excluded.last_seen - 3600000",
+          myClient, att.uid, name, nowJoin, nowJoin);
+        if (!prevUser) {
+          // 回填未覆盖的存量用户（只在头像/签名/戳文案表里）：昵称唯一才迁入 users。
+          const occ2 = this.db.queryAll("identity", "name_occupiers",
+            "SELECT client_id FROM users WHERE name = ? LIMIT 2", name);
+          if (occ2.length === 1) {
+            const av = this.db.queryOne("identity", "legacy_avatar",
+              "SELECT image_id FROM avatars WHERE name = ?", name);
+            const sg = this.db.queryOne("identity", "legacy_sig",
+              "SELECT sig FROM signatures WHERE name = ?", name);
+            const pk = this.db.queryOne("identity", "legacy_poke",
+              "SELECT txt FROM poke_texts WHERE name = ?", name);
+            if (av || sg || pk) this.db.execute("identity", "legacy_import",
+              "UPDATE users SET avatar_image_id = ?, sig = ?, poke_txt = ? WHERE client_id = ?",
+              av ? av.image_id : null, sg ? sg.sig : null, pk ? pk.txt : null, myClient);
+          }
+        }
+        if (nameChanged) {
+          // 排行/资产展示名跟随 clientId 改名（仅改名时写，合并在 join 一次完成）
+          this.db.execute("identity", "rename_fishers", "UPDATE fishers SET name = ? WHERE client_id = ? AND name <> ?", name, myClient, name);
+          this.db.execute("identity", "rename_cosmetics", "UPDATE cosmetics SET name = ? WHERE client_id = ? AND name <> ?", name, myClient, name);
+          this.db.execute("identity", "rename_agg", "UPDATE fish_board_agg SET name = ? WHERE client_id = ? AND name <> ?", name, myClient, name);
+          this._boardCache = null;
+          this._pointsBoardCache = null;
+          if (this._profileCache) { this._profileCache.delete(prevUser.name); this._profileCache.delete(name); this._profileCache.delete(att.uid); }
+          if (this._fishBatch && this._fishBatch.has(myClient)) this._fishBatch.get(myClient).name = name;
+        }
+      }
       const mrow = this.memberRow(myClient);
       const until = mrow && mrow.until > Date.now() ? mrow.until : 0;
       const myLevel = until ? Math.min(3, Math.max(1, mrow.level || 1)) : 0;
@@ -1118,7 +1298,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const batchPts = myClient && this._fishBatch && this._fishBatch.get(myClient);
       if (issuedIdentityKey) ws.send(JSON.stringify({ type: "identity_key", key: issuedIdentityKey }));
       const musicTok = await musicToken(this.env, Date.now() + 2 * 3600e3);
-      ws.send(JSON.stringify({ type: "you", name, member: myLevel, memberUntil: until || null, musicToken: musicTok,
+      ws.send(JSON.stringify({ type: "you", name, myUid: att.uid, uid: att.uid, member: myLevel, memberUntil: until || null, musicToken: musicTok,
         points: (prow ? prow.points : 0) + (batchPts ? batchPts.pointsDelta : 0),
         streak: prow ? prow.streak : 0,
         checkedToday: !!prow && prow.last_day === this.beijingDay() }));
@@ -1365,7 +1545,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       this.scheduleFishFlush();
       this._boardCache = null;
       this.pushRecent(Array.from({ length: gain },
-        () => ({ name: att.name, fish, rarity: tier.rarity, weight, ts: now })));
+        () => ({ client_id: att.clientId, name: att.name, fish, rarity: tier.rarity, weight, ts: now })));
       if (treasure) this.invalidatePersonal(att.clientId);
       const questNow = { count: questCount, claimed: questClaimed };
       ws.send(JSON.stringify({ type: "fish_result", treasure, fish, rarity: tier.rarity, label: tier.label,
@@ -1457,7 +1637,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         });
       }
       this.pushRecent(catchRows.slice(-24).map((r) =>
-        ({ name: att.name, fish: r.fish, rarity: r.rarity, weight: r.weight, ts: r.ts })));
+        ({ client_id: att.clientId, name: att.name, fish: r.fish, rarity: r.rarity, weight: r.weight, ts: r.ts })));
       // v273 补钓含史诗+ 时推送最近上鱼（内存组装，不查库；冷缓存时 recentCatches 冷加载一次）
       if (catchRows.some((r) => r.rarity >= 3))
         this.broadcast({ type: "fish_recent", recent: this.recentCatches() });
@@ -1684,14 +1864,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           this.db.execute("points", "update_points", "UPDATE points SET points = ? WHERE client_id = ?", points, att.clientId);
         }
         if (item.kind === "color") row.color = item.value; else row.frame = item.value;
-        this.invalidatePresenceName(att.name); this.db.execute("presence", "update_cosmetics", "UPDATE cosmetics SET name = ?, color = ?, frame = ?, owned = ? WHERE client_id = ?",
+        this.invalidatePresenceClient(att.clientId); this.db.execute("presence", "update_cosmetics", "UPDATE cosmetics SET name = ?, color = ?, frame = ?, owned = ? WHERE client_id = ?",
           att.name, row.color, row.frame, JSON.stringify(owned), att.clientId);
         this.broadcastPresence();
       }
       if (msg.type === "shop_equip") {
         if (msg.kind === "color" && (msg.value === null || owned.some((id) => ITEMS[id] && ITEMS[id].kind === "color" && ITEMS[id].value === msg.value))) row.color = msg.value;
         if (msg.kind === "frame" && (msg.value === null || owned.some((id) => ITEMS[id] && ITEMS[id].kind === "frame" && ITEMS[id].value === msg.value))) row.frame = msg.value;
-        this.invalidatePresenceName(att.name); this.db.execute("presence", "update_cosmetics", "UPDATE cosmetics SET name = ?, color = ?, frame = ? WHERE client_id = ?",
+        this.invalidatePresenceClient(att.clientId); this.db.execute("presence", "update_cosmetics", "UPDATE cosmetics SET name = ?, color = ?, frame = ? WHERE client_id = ?",
           att.name, row.color, row.frame, att.clientId);
         this.broadcastPresence();
       }
@@ -1734,7 +1914,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       } else {
         this.metrics.cacheHit("points", "board_cache", false);
         rows = this.db.queryAll("points", "board",
-          "SELECT name, points, streak FROM points ORDER BY points DESC LIMIT 20");
+          "SELECT client_id, name, points, streak FROM points ORDER BY points DESC LIMIT 20")
+          .map((r) => ({ name: r.name, uid: uidOf(r.client_id), points: r.points, streak: r.streak }));
         this._pointsBoardCache = { ts: Date.now(), rows };
       }
       const me = this.pointsRow(att.clientId);
@@ -1759,15 +1940,15 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       ws.serializeAttachment(att);
       const now = Date.now();
       const hours = [1, 6, 24].includes(Number(msg.hours)) ? Number(msg.hours) : 24;
-      this.db.execute("poll", "insert_polls", "INSERT INTO polls (creator, question, options, created, ends) VALUES (?, ?, ?, ?, ?)",
-        att.name, question, JSON.stringify(options), now, now + hours * 3600e3);
+      this.db.execute("poll", "insert_polls", "INSERT INTO polls (creator, creator_client_id, question, options, created, ends) VALUES (?, ?, ?, ?, ?, ?)",
+        att.name, att.clientId || null, question, JSON.stringify(options), now, now + hours * 3600e3);
       const pollId = this.db.queryOne("db", "last_id", "SELECT last_insert_rowid() AS id").id;
       const level = this.memberLevel(att.clientId);
-      this.db.execute("chat", "insert_messages", "INSERT INTO messages (name, text, ts, kind, member, poll_id) VALUES (?, ?, ?, 'poll', ?, ?)",
-        att.name, question, now, level, pollId);
+      this.db.execute("chat", "insert_messages", "INSERT INTO messages (name, client_id, text, ts, kind, member, poll_id) VALUES (?, ?, ?, ?, 'poll', ?, ?)",
+        att.name, att.clientId || null, question, now, level, pollId);
       const id = this.db.queryOne("db", "last_id", "SELECT last_insert_rowid() AS id").id;
       this.prune();
-      this.broadcast({ type: "msg", version: VERSION, id, name: att.name, text: question, ts: now,
+      this.broadcast({ type: "msg", version: VERSION, id, name: att.name, uid: att.uid, text: question, ts: now,
         kind: "poll", imageId: null, reply: null, reactions: {}, member: level,
         poll: this.pollSnapshot(pollId, null) });
       return;
@@ -1836,19 +2017,30 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         ws.send(JSON.stringify({ type: "error", text: "没有管理员权限" }));
         return;
       }
-      const target = clean(msg.target, MAX_NAME);
       const now = Date.now();
+      // v280 管理员目标按 uid 定位（离线走 users.uid 反查），昵称仅展示/旧客户端兜底。
+      const tgt = ["mute", "unmute", "kick", "grant_member", "revoke_member", "release_name"].includes(msg.action)
+        ? this.resolveTarget(msg) : null;
+      const target = tgt ? tgt.name : clean(msg.target, MAX_NAME);
       if (msg.action === "mute" && target) {
         const mins = Math.min(Math.max(Number(msg.minutes) || 10, 1), 1440);
-        this.db.execute("admin", "insert_mutes", "INSERT OR REPLACE INTO mutes (name, until) VALUES (?, ?)", target, now + mins * 60000);
+        if (tgt && tgt.clientId)
+          this.db.execute("admin", "insert_mutes_by_client",
+            "INSERT OR REPLACE INTO mutes_by_client (client_id, name, until) VALUES (?, ?, ?)",
+            tgt.clientId, target, now + mins * 60000);
+        else
+          this.db.execute("admin", "insert_mutes", "INSERT OR REPLACE INTO mutes (name, until) VALUES (?, ?)", target, now + mins * 60000);
         this.sysMessage(target + " 被管理员禁言 " + mins + " 分钟");
       } else if (msg.action === "unmute" && target) {
+        if (tgt && tgt.clientId)
+          this.db.execute("admin", "delete_mutes_by_client", "DELETE FROM mutes_by_client WHERE client_id = ?", tgt.clientId);
         this.db.execute("admin", "delete_mutes", "DELETE FROM mutes WHERE name = ?", target);
         this.sysMessage(target + " 已被解除禁言");
       } else if (msg.action === "kick" && target) {
         for (const w of this.state.getWebSockets()) {
           const a = w.deserializeAttachment();
-          if (a && a.name === target && w !== ws) {
+          const hit = tgt && tgt.clientId ? a && a.clientId === tgt.clientId : a && a.name === target;
+          if (hit && w !== ws) {
             if (a.clientId) this.db.execute("admin", "insert_bans", "INSERT OR REPLACE INTO bans (client_id, name, until) VALUES (?, ?, ?)", a.clientId, target, now + 10 * 60000);
             w.send(JSON.stringify({ type: "kicked", text: "你被管理员移出聊天室，10 分钟后再来" }));
             try { w.close(4001, "admin kick"); } catch {}
@@ -1859,7 +2051,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       } else if (msg.action === "delete_msg") {
         const msgId = Number(msg.msgId);
         if (Number.isInteger(msgId)) {
-          this.db.execute("chat", "update_messages", "UPDATE messages SET recalled = 1, deleted_by = '管理员', text = '', recalled_image_id = image_id, image_id = NULL, reply_name = NULL, reply_text = NULL WHERE id = ?", msgId);
+          this.db.execute("chat", "update_messages", "UPDATE messages SET recalled = 1, deleted_by = '管理员', text = '', recalled_image_id = image_id, image_id = NULL, reply_name = NULL, reply_text = NULL, reply_uid = NULL WHERE id = ?", msgId);
           this.db.execute("chat", "delete_reactions", "DELETE FROM reactions WHERE msg_id = ?", msgId);
           this.broadcast({ type: "recalled", msgId, name: "管理员", deleted: true });
         }
@@ -1884,25 +2076,59 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         const idx = Number(msg.index);
         if (Number.isInteger(idx) && m.queue[idx]) { m.queue.splice(idx, 1); this.saveMusic(m); }
       } else if (msg.action === "grant_member" && target) {
-        const w = this.state.getWebSockets().find((x) => x.deserializeAttachment()?.name === target);
-        const cid = w?.deserializeAttachment()?.clientId;
+        const cid = tgt && tgt.clientId;
         if (cid) {
           const until = Math.max(now, this.memberUntil(cid)) + 30 * 86400000;
-          this.db.execute("presence", "insert_members", 
+          this.db.execute("presence", "insert_members",
             "INSERT INTO members (client_id, name, channel, since, until, level) VALUES (?, ?, 'admin', ?, ?, 3) ON CONFLICT(client_id) DO UPDATE SET name = excluded.name, until = excluded.until, level = 3",
             cid, target, now, until);
           this.invalidateMemberCache(cid);
-          this.broadcast({ type: "member", version: VERSION, name: target, until, level: 3 });
+          this.broadcast({ type: "member", version: VERSION, name: target, uid: uidOf(cid), until, level: 3 });
           this.broadcastPresence();
           this.sysMessage("管理员为 " + target + " 开通了会员");
         } else {
           ws.send(JSON.stringify({ type: "error", text: target + " 不在线，无法开通会员" }));
         }
       } else if (msg.action === "revoke_member" && target) {
-        this.db.execute("presence", "delete_members", "DELETE FROM members WHERE name = ?", target);
-        if (this._memberByClient) this._memberByClient.clear();
+        if (tgt && tgt.clientId) {
+          this.db.execute("presence", "delete_members", "DELETE FROM members WHERE client_id = ?", tgt.clientId);
+          this.invalidateMemberCache(tgt.clientId);
+        } else this.db.execute("presence", "delete_members", "DELETE FROM members WHERE name = ?", target);
         this.broadcastPresence();
         this.sysMessage(target + " 的会员已被管理员撤销");
+      } else if (msg.action === "release_name" && target) {
+        // 释放昵称占用：把该 client 改到新名（管理员指定或自动生成），原名立即可被他人占用；
+        // 在线则同步 attachment 并下发 you，前端本地名随之更新，不会重连抢回原名。
+        if (!tgt || !tgt.clientId) {
+          ws.send(JSON.stringify({ type: "error", text: "找不到这个用户，无法释放昵称" }));
+        } else {
+          let newName = clean(msg.newName, MAX_NAME);
+          if (newName && (isReservedName(newName) || textBlocked(newName))) newName = "";
+          if (newName) {
+            const occ = this.db.queryAll("identity", "name_occupiers",
+              "SELECT client_id FROM users WHERE name = ? LIMIT 2", newName);
+            if (occ.length && !occ.some((r) => r.client_id === tgt.clientId)) newName = "";
+          }
+          if (!newName) newName = "用户" + (tgt.uid || uidOf(tgt.clientId) || "").slice(0, 4);
+          this.db.execute("identity", "release_name",
+            "UPDATE users SET name = ? WHERE client_id = ?", newName, tgt.clientId);
+          this.db.execute("points", "rename", "UPDATE points SET name = ? WHERE client_id = ? AND name <> ?", newName, tgt.clientId, newName);
+          this.db.execute("presence", "member_rename", "UPDATE members SET name = ? WHERE client_id = ? AND name <> ?", newName, tgt.clientId, newName);
+          this.db.execute("identity", "rename_agg", "UPDATE fish_board_agg SET name = ? WHERE client_id = ? AND name <> ?", newName, tgt.clientId, newName);
+          this._boardCache = null; this._pointsBoardCache = null;
+          for (const w of this.state.getWebSockets()) {
+            const a = w.deserializeAttachment();
+            if (a && a.clientId === tgt.clientId) {
+              a.name = newName; a.joinedName = newName;
+              w.serializeAttachment(a);
+              w.send(JSON.stringify({ type: "you", name: newName, myUid: a.uid, uid: a.uid,
+                member: this.memberLevel(tgt.clientId), memberUntil: this.memberUntil(tgt.clientId) || null }));
+              w.send(JSON.stringify({ type: "error", text: "房主已释放你的昵称占用，你的新昵称是「" + newName + "」，可在资料里改名" }));
+            }
+          }
+          this.broadcastPresence();
+          ws.send(JSON.stringify({ type: "error", text: "已释放昵称「" + target + "」，对方新昵称「" + newName + "」" }));
+        }
       } else if (msg.action === "identity_reset" && clean(msg.clientId, 40)) {
         // 管理员重置身份绑定（用户清数据丢 key 时恢复资产入口）：删绑定后下次 join 重新 TOFU。
         this.db.execute("identity", "delete_identity_keys", "DELETE FROM identity_keys WHERE client_id = ?", clean(msg.clientId, 40));
@@ -1917,7 +2143,11 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (["msg", "image", "video", "voice", "music_add", "poke"].includes(msg.type) && !att.admin) {
-      const mute = this.db.queryOne("admin", "select_mutes", "SELECT until FROM mutes WHERE name = ?", att.name);
+      // 禁言按 clientId（改名不逃逸）；旧表按昵称仅作存量未迁移兜底。
+      const muteC = att.clientId ? this.db.queryOne("admin", "select_mutes_by_client",
+        "SELECT until FROM mutes_by_client WHERE client_id = ?", att.clientId) : null;
+      const mute = muteC && muteC.until > Date.now() ? muteC
+        : this.db.queryOne("admin", "select_mutes", "SELECT until FROM mutes WHERE name = ?", att.name);
       if (mute && mute.until > Date.now()) {
         ws.send(JSON.stringify({ type: "error", text: "你被禁言中，约 " + Math.ceil((mute.until - Date.now()) / 60000) + " 分钟后恢复" }));
         return;
@@ -1927,16 +2157,17 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (msg.type === "recall") {
       const msgId = Number(msg.msgId);
       if (!Number.isInteger(msgId)) return;
-      const rows = this.db.queryAll("chat", "select_messages", "SELECT name, ts, image_id, recalled FROM messages WHERE id = ?", msgId);
+      const rows = this.db.queryAll("chat", "select_messages", "SELECT name, client_id, ts, image_id, recalled FROM messages WHERE id = ?", msgId);
       if (!rows.length) return;
       const row = rows[0];
-      if (row.recalled || row.name !== att.name) {
+      const mineMsg = row.client_id ? row.client_id === att.clientId : row.name === att.name;
+      if (row.recalled || !mineMsg) {
         ws.send(JSON.stringify({ type: "error", text: "只能撤回自己发的消息" }));
         return;
       }
-      this.db.execute("chat", "update_messages", "UPDATE messages SET recalled = 1, text = '', recalled_image_id = image_id, image_id = NULL, reply_name = NULL, reply_text = NULL WHERE id = ?", msgId);
+      this.db.execute("chat", "update_messages", "UPDATE messages SET recalled = 1, text = '', recalled_image_id = image_id, image_id = NULL, reply_name = NULL, reply_text = NULL, reply_uid = NULL WHERE id = ?", msgId);
       this.db.execute("chat", "delete_reactions", "DELETE FROM reactions WHERE msg_id = ?", msgId);
-      this.broadcast({ type: "recalled", msgId, name: att.name });
+      this.broadcast({ type: "recalled", msgId, name: att.name, uid: att.uid });
       return;
     }
 
@@ -1950,7 +2181,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         album: clean(msg.song.album, 80),
         duration: Math.min(Math.max(Number(msg.song.duration) || 0, 0), 3600),
         coverArt: String(msg.song.coverArt || "").slice(0, 140),
-        by: att.name,
+        by: att.name, byUid: att.uid,
       };
       const m = this.music();
       const err = (t) => ws.send(JSON.stringify({ type: "error", text: t }));
@@ -1962,7 +2193,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         err("这首已经在播/在队列里了");
         return;
       }
-      if (m.queue.filter((x) => x.by === att.name).length >= 3) {
+      if (m.queue.filter((x) => x.byUid ? x.byUid === att.uid : x.by === att.name).length >= 3) {
         err("你队列里已经有 3 首了，播完再点");
         return;
       }
@@ -1976,7 +2207,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         return;
       }
       this.saveMusic(m);
-      this.db.execute("music", "insert_song_log", "INSERT INTO song_log (name, title, ts) VALUES (?, ?, ?)", att.name, song.title, Date.now());
+      this.db.execute("music", "insert_song_log", "INSERT INTO song_log (name, client_id, title, ts) VALUES (?, ?, ?, ?)", att.name, att.clientId || null, song.title, Date.now());
       this.sysMessage(att.name + " 点了《" + song.title + "》", "text", false);
       return;
     }
@@ -1985,7 +2216,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!this.rateOk(ws, att, "musicCtlAt", 20, 60000)) return;
       const m = this.music();
       if (!m.current) return;
-      if (m.current.by === att.name) { this.advanceMusic(); return; }
+      if (m.current.byUid ? m.current.byUid === att.uid : m.current.by === att.name) { this.advanceMusic(); return; }
       const voter = att.clientId || att.name;
       m.skipVotes = m.skipVotes || [];
       if (m.skipVotes.includes(voter)) {
@@ -2007,7 +2238,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (msg.type === "music_pause") {
       if (!this.rateOk(ws, att, "musicCtlAt", 20, 60000)) return;
       const m = this.music();
-      if (m.current && m.current.by !== att.name) {
+      if (m.current && (m.current.byUid ? m.current.byUid !== att.uid : m.current.by !== att.name)) {
         ws.send(JSON.stringify({ type: "error", text: "只有点歌人能暂停，你可以先静音" }));
         return;
       }
@@ -2018,7 +2249,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (msg.type === "music_resume") {
       if (!this.rateOk(ws, att, "musicCtlAt", 20, 60000)) return;
       const m = this.music();
-      if (m.current && m.current.by !== att.name && !m.autoPaused) {
+      if (m.current && (m.current.byUid ? m.current.byUid !== att.uid : m.current.by !== att.name) && !m.autoPaused) {
         ws.send(JSON.stringify({ type: "error", text: "只有点歌人能继续播放" }));
         return;
       }
@@ -2043,15 +2274,15 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (msg.type === "battle_invite") {
       if (!this.rateOk(ws, att, "battleInviteAt", 6, 60000)) { ws.send(JSON.stringify({ type: "error", text: "邀战太频繁了，歇一会儿" })); return; }
       if (this.quotaGate(ws, att, 4, "擂台邀战")) return;
-      const target = clean(msg.target, MAX_NAME);
+      const tgt = this.resolveTarget(msg);
+      const target = tgt ? tgt.name : clean(msg.target, MAX_NAME);
       const err = (t) => ws.send(JSON.stringify({ type: "error", text: t }));
-      if (!target || target === att.name) return;
+      if (!target || (tgt && tgt.clientId && tgt.clientId === att.clientId) || (!tgt && target === att.name)) return;
       const cur = this.battle();
       if (cur && cur.phase === "fighting" && Date.now() < cur.endsAt) { err("擂台正打着，等这场结束再邀"); return; }
       if (cur && cur.phase === "invited" && cur.expires > Date.now()) { err("已经有一场邀战在等回应了"); return; }
-      const online = this.state.getWebSockets().some((w) => w.readyState === 1 && w.deserializeAttachment()?.name === target);
-      if (!online) { err(target + " 不在线"); return; }
-      const b = { phase: "invited", from: att.name, to: target, expires: Date.now() + 60000, talk: [] };
+      if (!tgt || !tgt.online) { err(target + " 不在线"); return; }
+      const b = { phase: "invited", from: att.name, fromUid: att.uid, to: target, toUid: tgt.uid, expires: Date.now() + 60000, talk: [] };
       this.saveBattle(b);
       this.sysMessage(att.name + " 向 " + target + " 发起邀战！", "text", false);
       return;
@@ -2060,7 +2291,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!this.rateOk(ws, att, "battleCtlAt", 10, 60000)) return;
       if (msg.accept && this.quotaGate(ws, att, 4, "擂台开打")) return;
       const cur = this.battle();
-      if (!cur || cur.phase !== "invited" || cur.to !== att.name || cur.expires < Date.now()) return;
+      if (!cur || cur.phase !== "invited" || (cur.toUid ? cur.toUid !== att.uid : cur.to !== att.name) || cur.expires < Date.now()) return;
       if (!msg.accept) {
         this.saveBattle(null);
         this.sysMessage(att.name + " 拒绝了 " + cur.from + " 的邀战", "text", false);
@@ -2069,18 +2300,34 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const sim = this.simulateBattle(cur.from, cur.to);
       const startedAt = Date.now() + 1500;
       const stepMs = 1100;
-      const b = { phase: "fighting", from: cur.from, to: cur.to, a: sim.a, b: sim.b,
-        events: sim.events, winner: sim.winner, startedAt, stepMs,
+      const winnerUid = sim.winner === cur.from ? cur.fromUid : cur.toUid;
+      const b = { phase: "fighting", from: cur.from, fromUid: cur.fromUid, to: cur.to, toUid: cur.toUid, a: sim.a, b: sim.b,
+        events: sim.events, winner: sim.winner, winnerUid, startedAt, stepMs,
         endsAt: startedAt + sim.events.length * stepMs + 30000, talk: [] };
       this._battleTalk = [];
       this.saveBattle(b);
       this.db.execute("battle", "insert_battles", "INSERT INTO battles (data, ts) VALUES (?, ?)", JSON.stringify(b), Date.now());
       { const loser = cur.from === sim.winner ? cur.to : cur.from;
+        const loserUid = cur.from === sim.winner ? cur.toUid : cur.fromUid;
         this.db.execute("profile", "insert_profile_stats", "INSERT INTO profile_stats (name, wins, losses) VALUES (?, 1, 0) ON CONFLICT(name) DO UPDATE SET wins = wins + 1", sim.winner);
-        if (loser && loser !== sim.winner) this.db.execute("profile", "insert_profile_stats", "INSERT INTO profile_stats (name, wins, losses) VALUES (?, 0, 1) ON CONFLICT(name) DO UPDATE SET losses = losses + 1", loser); }
-      if (this._profileCache) { this._profileCache.delete(sim.winner); this._profileCache.delete(cur.from === sim.winner ? cur.to : cur.from); }
+        if (loser && loser !== sim.winner) this.db.execute("profile", "insert_profile_stats", "INSERT INTO profile_stats (name, wins, losses) VALUES (?, 0, 1) ON CONFLICT(name) DO UPDATE SET losses = losses + 1", loser);
+        // 战绩切 client_id：uid 反查 users（在线 attachment 优先），查不到只记旧表
+        const cidOf = (uid, name) => {
+          const w = this.state.getWebSockets().find((x) => x.readyState === 1 &&
+            (uid ? x.deserializeAttachment()?.uid === uid : x.deserializeAttachment()?.name === name));
+          if (w) return w.deserializeAttachment().clientId || null;
+          const row = uid ? this.userByUid(uid) : null;
+          return row ? row.client_id : null;
+        };
+        const winCid = cidOf(winnerUid, sim.winner), loseCid = cidOf(loserUid, loser);
+        if (winCid) this.db.execute("profile", "insert_profile_stats_by_client",
+          "INSERT INTO profile_stats_by_client (client_id, wins, losses) VALUES (?, 1, 0) ON CONFLICT(client_id) DO UPDATE SET wins = wins + 1", winCid);
+        if (loseCid && loseCid !== winCid) this.db.execute("profile", "insert_profile_stats_by_client",
+          "INSERT INTO profile_stats_by_client (client_id, wins, losses) VALUES (?, 0, 1) ON CONFLICT(client_id) DO UPDATE SET losses = losses + 1", loseCid);
+      }
+      if (this._profileCache) { this._profileCache.delete(sim.winner); this._profileCache.delete(cur.from === sim.winner ? cur.to : cur.from); this._profileCache.delete(cur.fromUid); this._profileCache.delete(cur.toUid); }
       const battleId = this.db.queryOne("db", "last_id", "SELECT last_insert_rowid() AS id").id;
-      const cardText = JSON.stringify({ battleId, a: cur.from, b: cur.to, winner: sim.winner,
+      const cardText = JSON.stringify({ battleId, a: cur.from, aUid: cur.fromUid, b: cur.to, bUid: cur.toUid, winner: sim.winner, winnerUid,
         aSkills: sim.a.skills, bSkills: sim.b.skills, rounds: sim.events.length });
       this.db.execute("chat", "insert_messages", "INSERT INTO messages (name, text, ts, kind) VALUES ('系统', ?, ?, 'battle')", cardText, Date.now());
       const cardMsgId = this.db.queryOne("db", "last_id", "SELECT last_insert_rowid() AS id").id;
@@ -2103,7 +2350,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (msg.type === "battle_talk") {
       const cur = this.battle();
       if (!cur || cur.phase !== "fighting") return;
-      if (att.name !== cur.from && att.name !== cur.to) return;
+      if ((cur.fromUid || cur.toUid) ? (att.uid !== cur.fromUid && att.uid !== cur.toUid) : (att.name !== cur.from && att.name !== cur.to)) return;
       const text = clean(msg.text, 200);
       if (!text) return;
       if (textBlocked(text)) {
@@ -2112,7 +2359,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       }
       if (!this.rateOk(ws, att, "btalkAt", 6, 10000)) { ws.serializeAttachment(att); return; }
       ws.serializeAttachment(att);
-      this._battleTalk = [...(this._battleTalk || []), { name: att.name, text, ts: Date.now() }].slice(-50);
+      this._battleTalk = [...(this._battleTalk || []), { name: att.name, uid: att.uid, text, ts: Date.now() }].slice(-50);
       this.broadcast({ type: "battle", version: VERSION, battle: { ...cur, talk: this._battleTalk } }); // 只广播，停整行JSON写
       return;
     }
@@ -2120,7 +2367,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!this.rateOk(ws, att, "battleCtlAt", 20, 60000)) return;
       const cur = this.battle();
       if (!cur) return;
-      if (att.admin || att.name === cur.from || att.name === cur.to) {
+      if (att.admin || ((cur.fromUid || cur.toUid) ? (att.uid === cur.fromUid || att.uid === cur.toUid) : (att.name === cur.from || att.name === cur.to))) {
         if (cur.phase === "fighting" && Date.now() < cur.startedAt + cur.events.length * cur.stepMs && !att.admin) return;
         this.saveBattle(null);
       }
@@ -2145,14 +2392,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!["👍", "🔥", "🎉", "👏", "💪"].includes(emoji)) return;
       if (!this.rateOk(ws, att, "cheerAt", 6, 10000)) { ws.serializeAttachment(att); return; }
       ws.serializeAttachment(att);
-      this.broadcast({ type: "battle_cheer", version: VERSION, emoji, name: att.name });
+      this.broadcast({ type: "battle_cheer", version: VERSION, emoji, name: att.name, uid: att.uid });
       return;
     }
     if (msg.type === "music_remove") {
       if (!this.rateOk(ws, att, "musicCtlAt", 20, 60000)) return;
       const m = this.music();
       const idx = Number(msg.index);
-      if (Number.isInteger(idx) && m.queue[idx] && (m.queue[idx].by === att.name || att.admin)) {
+      if (Number.isInteger(idx) && m.queue[idx] && ((m.queue[idx].byUid ? m.queue[idx].byUid === att.uid : m.queue[idx].by === att.name) || att.admin)) {
         m.queue.splice(idx, 1);
         this.saveMusic(m);
       }
@@ -2160,19 +2407,21 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
     if (msg.type === "gift") {
       if (this.quotaGate(ws, att, 4, "送礼物")) return;
-      const target = clean(msg.target, MAX_NAME);
+      const tgt = this.resolveTarget(msg);
+      const target = tgt ? tgt.name : clean(msg.target, MAX_NAME);
       const gifts = { heart: "小心心", rose: "玫瑰", balloon: "热气球", car: "跑车", rocket: "火箭", carnival: "嘉年华" };
       const gift = gifts[msg.gift] ? msg.gift : null;
-      if (!target || target === att.name || !gift) return;
+      if (!target || !gift || (tgt && tgt.clientId && tgt.clientId === att.clientId)) return;
       if (!this.rateOk(ws, att, "giftAt", 3, 10000)) { ws.send(JSON.stringify({ type: "error", text: "送太快了，歇几秒" })); ws.serializeAttachment(att); return; }
       ws.serializeAttachment(att);
-      this.broadcast({ type: "gift", version: VERSION, from: att.name, to: target, gift });
+      this.broadcast({ type: "gift", version: VERSION, from: att.name, fromUid: att.uid, to: target, toUid: tgt ? tgt.uid : null, gift });
       this.sysMessage(att.name + " 送给 " + target + " 一个" + gifts[gift], "poke");
       return;
     }
     if (msg.type === "poke") {
-      const target = clean(msg.target, MAX_NAME);
-      if (!target || target === att.name) return;
+      const tgt = this.resolveTarget(msg);
+      const target = tgt ? tgt.name : clean(msg.target, MAX_NAME);
+      if (!target || (tgt && tgt.clientId && tgt.clientId === att.clientId)) return;
       if (isReservedName(target)) {
         ws.send(JSON.stringify({ type: "error", text: "系统不能被戳" }));
         return;
@@ -2183,24 +2432,33 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         return;
       }
       ws.serializeAttachment(att);
-      this.broadcast({ type: "poke", version: VERSION, from: att.name, to: target });
-      const suffix = this.db.queryOne("admin", "select_poke_texts", "SELECT txt FROM poke_texts WHERE name = ?", target)?.txt;
+      this.broadcast({ type: "poke", version: VERSION, from: att.name, fromUid: att.uid, to: target, toUid: tgt ? tgt.uid : null });
+      // 戳文案读 users 优先，NULL（未迁移重名）旧表按昵称兜底
+      let suffix = null;
+      if (tgt && tgt.clientId) {
+        const u = this.userRow(tgt.clientId);
+        suffix = u ? u.poke_txt : null;
+      }
+      if (suffix == null)
+        suffix = this.db.queryOne("admin", "select_poke_texts", "SELECT txt FROM poke_texts WHERE name = ?", target)?.txt;
       this.sysMessage(suffix ? att.name + " 戳了戳 " + target + suffix : att.name + " 戳了 " + target + " 一下", "poke");
       return;
     }
 
     if (msg.type === "profile") {
       if (!this.rateOk(ws, att, "profileAt", 30, 60000)) return;
-      const target = clean(msg.target, MAX_NAME);
-      if (!target) return;
+      // v280 资料目标按 uid 定位 clientId，昵称仅展示；旧客户端按昵称兜底。
+      const tgt = this.resolveTarget(msg);
+      if (!tgt || !tgt.name) return;
+      const target = tgt.name;
       const nowP = Date.now();
       if (!this._profileCache) this._profileCache = new Map();
       if (!this._profileRate) this._profileRate = new Map();
-      const rateKey = (att.clientId || att.name) + "|" + target;
+      const cacheKey = tgt.uid || ("name:" + target);
+      const rateKey = (att.clientId || att.name) + "|" + cacheKey;
       const lastAsk = this._profileRate.get(rateKey) || 0;
-      const cachedP = this._profileCache.get(target);
-      const online = this.state.getWebSockets()
-        .some((w) => w.readyState === 1 && w.deserializeAttachment()?.name === target);
+      const cachedP = this._profileCache.get(cacheKey);
+      const online = tgt.online;
       const profileMs = this.quotaLevel() >= 2 ? 30000 : 10000; // L2 expensive-query limit
       if (cachedP && nowP - cachedP.ts < profileMs) {
         this.metrics.cacheHit("profile", "profile_cache", true);
@@ -2216,39 +2474,68 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       this.metrics.cacheHit("profile", "profile_cache", false);
       this._profileRate.set(rateKey, nowP);
       this._capMap(this._profileRate, 500);
-      const agg = this.db.queryOne("profile", "msg_agg",
-        "SELECT COUNT(*) AS n, SUM(kind = 'image') AS imgs, MIN(ts) AS first_ts, MAX(ts) AS last_ts FROM messages WHERE name = ?",
-        target) || {};
+      // 消息统计：client_id 为准 + 历史 NULL 行按昵称兜底合并（idx_messages_client/name 双索引）
+      let agg = { n: 0, imgs: 0, first_ts: null, last_ts: null };
+      const mergeAgg = (r) => {
+        if (!r) return;
+        agg.n += r.n || 0; agg.imgs += r.imgs || 0;
+        if (r.first_ts && (!agg.first_ts || r.first_ts < agg.first_ts)) agg.first_ts = r.first_ts;
+        if (r.last_ts && (!agg.last_ts || r.last_ts > agg.last_ts)) agg.last_ts = r.last_ts;
+      };
+      if (tgt.clientId) mergeAgg(this.db.queryOne("profile", "msg_agg_client",
+        "SELECT COUNT(*) AS n, SUM(kind = 'image') AS imgs, MIN(ts) AS first_ts, MAX(ts) AS last_ts FROM messages WHERE client_id = ?",
+        tgt.clientId));
+      mergeAgg(this.db.queryOne("profile", "msg_agg_legacy",
+        "SELECT COUNT(*) AS n, SUM(kind = 'image') AS imgs, MIN(ts) AS first_ts, MAX(ts) AS last_ts FROM messages WHERE name = ? AND client_id IS NULL",
+        target));
       if (!this._songCache) this._songCache = new Map();
-      const sc = this._songCache.get(target);
+      const sc = this._songCache.get(cacheKey);
       const songTtl = this.quotaLevel() >= 1 ? 120000 : 60000;
-      const songs = sc && nowP - sc.ts < songTtl ? sc.songs
-        : this.db.queryAll("profile", "songs",
-            "SELECT title FROM song_log WHERE name = ? ORDER BY id DESC LIMIT 5", target).map((r) => r.title);
-      if (!sc || nowP - sc.ts >= songTtl) this._songCache.set(target, { ts: nowP, songs });
-      const ps = this.db.queryOne("profile", "battle_stats",
-        "SELECT wins, losses FROM profile_stats WHERE name = ?", target);
-      // sig/avatar from presence cache when warm, else one query each
-      const pres = this._presenceByName && this._presenceByName.get(target);
-      const sig = pres ? (pres.sig || "")
-        : (this.db.queryOne("profile", "sig", "SELECT sig FROM signatures WHERE name = ?", target) || {}).sig || "";
-      const avatarId = pres ? (pres.avatarId || null)
-        : (this.db.queryOne("profile", "avatar", "SELECT image_id FROM avatars WHERE name = ?", target) || {}).image_id || null;
-      const mem = this.db.queryOne("profile", "member",
-        "SELECT MAX(until) AS u, MAX(CASE WHEN until > ? THEN level END) AS l FROM members WHERE name = ?",
-        nowP, target) || {};
-      const pts = this.db.queryOne("profile", "points",
-        "SELECT MAX(points) AS p, MAX(streak) AS s FROM points WHERE name = ?", target) || {};
+      let songs;
+      if (sc && nowP - sc.ts < songTtl) songs = sc.songs;
+      else {
+        songs = tgt.clientId ? this.db.queryAll("profile", "songs_client",
+          "SELECT title FROM song_log WHERE client_id = ? ORDER BY id DESC LIMIT 5", tgt.clientId).map((r) => r.title) : [];
+        if (songs.length < 5) {
+          const legacy = this.db.queryAll("profile", "songs_legacy",
+            "SELECT title FROM song_log WHERE name = ? AND client_id IS NULL ORDER BY id DESC LIMIT 5", target).map((r) => r.title);
+          songs = [...songs, ...legacy].slice(0, 5);
+        }
+        this._songCache.set(cacheKey, { ts: nowP, songs });
+      }
+      const ps = tgt.clientId ? this.db.queryOne("profile", "battle_stats_client",
+        "SELECT wins, losses FROM profile_stats_by_client WHERE client_id = ?", tgt.clientId) : null;
+      const psLegacy = !ps ? this.db.queryOne("profile", "battle_stats",
+        "SELECT wins, losses FROM profile_stats WHERE name = ?", target) : null;
+      // sig/avatar：users 优先，NULL（未迁移重名）旧表兜底；presence 缓存热时零查询
+      const pres = tgt.clientId && this._presenceByClient ? this._presenceByClient.get(tgt.clientId) : null;
+      const urow = tgt.clientId && !pres ? this.userRow(tgt.clientId) : null;
+      let sig = pres ? (pres.sig || "") : (urow && urow.sig != null ? urow.sig : null);
+      if (sig == null) sig = (this.db.queryOne("profile", "sig", "SELECT sig FROM signatures WHERE name = ?", target) || {}).sig || "";
+      let avatarId = pres ? (pres.avatarId || null)
+        : (urow && urow.avatar_image_id != null ? (urow.avatar_image_id || null) : undefined);
+      if (avatarId === undefined)
+        avatarId = (this.db.queryOne("profile", "avatar", "SELECT image_id FROM avatars WHERE name = ?", target) || {}).image_id || null;
+      const memRow = tgt.clientId ? this.memberRow(tgt.clientId) : null;
+      const mem = memRow ? { u: memRow.until, l: memRow.until > nowP ? memRow.level : 0 }
+        : (this.db.queryOne("profile", "member",
+          "SELECT MAX(until) AS u, MAX(CASE WHEN until > ? THEN level END) AS l FROM members WHERE name = ?",
+          nowP, target) || {});
+      const ptsRow = tgt.clientId ? this.pointsRow(tgt.clientId) : null;
+      const pts = ptsRow ? { p: ptsRow.points, s: ptsRow.streak }
+        : (this.db.queryOne("profile", "points",
+          "SELECT MAX(points) AS p, MAX(streak) AS s FROM points WHERE name = ?", target) || {});
       const payload = {
-        type: "profile", name: target,
+        type: "profile", name: target, uid: tgt.uid,
         msgCount: agg.n || 0, imageCount: agg.imgs || 0,
         firstSeen: agg.first_ts || null, lastSeen: agg.last_ts || null,
         online, songs, sig, avatarId,
-        wins: ps ? ps.wins : 0, losses: ps ? ps.losses : 0,
+        wins: (ps || psLegacy) ? (ps || psLegacy).wins : 0,
+        losses: (ps || psLegacy) ? (ps || psLegacy).losses : 0,
         memberUntil: mem.u || null, memberLevel: mem.l || 0,
         points: pts.p || 0, streak: pts.s || 0,
       };
-      this._profileCache.set(target, { ts: nowP, payload });
+      this._profileCache.set(cacheKey, { ts: nowP, payload });
       this._capMap(this._profileCache, 200);
       ws.send(JSON.stringify(payload));
       return;
@@ -2259,8 +2546,13 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (this.quotaGate(ws, att, 4, "戳一戳文案设置")) return;
       const txt = clean(msg.txt, 20);
       if (textBlocked(txt)) { ws.send(JSON.stringify({ type: "error", text: "这类内容不能发，换一句吧" })); return; }
+      // v280 写 users（空串=已清空哨兵，区别于 NULL 未迁移）；旧表同步给旧客户端
+      if (att.clientId) this.db.execute("identity", "set_poke_txt",
+        "INSERT INTO users (client_id, uid, name, poke_txt, created, last_seen) VALUES (?, ?, ?, ?, ?, ?) " +
+        "ON CONFLICT(client_id) DO UPDATE SET poke_txt = excluded.poke_txt",
+        att.clientId, att.uid, att.name, txt, Date.now(), Date.now());
       if (txt) this.db.execute("admin", "insert_poke_texts", "INSERT OR REPLACE INTO poke_texts (name, txt, ts) VALUES (?, ?, ?)", att.name, txt, Date.now());
-      else this.db.execute("admin", "delete_poke_texts", "DELETE FROM poke_texts WHERE name = ?", att.name);
+      else if (this.nameUniqueTo(att)) this.db.execute("admin", "delete_poke_texts", "DELETE FROM poke_texts WHERE name = ?", att.name);
       ws.send(JSON.stringify({ type: "poke_text_ok", txt }));
       return;
     }
@@ -2272,9 +2564,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         ws.send(JSON.stringify({ type: "error", text: "这类内容不能发，换一句吧" }));
         return;
       }
-      this.invalidatePresenceName(att.name);
+      this.invalidatePresenceClient(att.clientId);
+      if (this._profileCache) { this._profileCache.delete(att.uid); this._profileCache.delete(att.name); }
+      if (att.clientId) this.db.execute("identity", "set_sig",
+        "INSERT INTO users (client_id, uid, name, sig, created, last_seen) VALUES (?, ?, ?, ?, ?, ?) " +
+        "ON CONFLICT(client_id) DO UPDATE SET sig = excluded.sig",
+        att.clientId, att.uid, att.name, sig, Date.now(), Date.now());
       if (sig) this.db.execute("presence", "insert_signatures", "INSERT OR REPLACE INTO signatures (name, sig, ts) VALUES (?, ?, ?)", att.name, sig, Date.now());
-      else this.db.execute("presence", "delete_signatures", "DELETE FROM signatures WHERE name = ?", att.name);
+      else if (this.nameUniqueTo(att)) this.db.execute("presence", "delete_signatures", "DELETE FROM signatures WHERE name = ?", att.name);
       this.broadcastPresence();
       ws.send(JSON.stringify({ type: "sig_ok", sig }));
       return;
@@ -2283,8 +2580,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!this.rateOk(ws, att, "avatarAt", 5, 300000)) { ws.send(JSON.stringify({ type: "error", text: "头像换太频繁了，歇一会儿" })); return; }
       if (this.quotaGate(ws, att, 4, "头像设置")) return;
       if (msg.remove) {
-        this.invalidatePresenceName(att.name);
-        this.db.execute("presence", "delete_avatars", "DELETE FROM avatars WHERE name = ?", att.name);
+        this.invalidatePresenceClient(att.clientId);
+        if (this._profileCache) { this._profileCache.delete(att.uid); this._profileCache.delete(att.name); }
+        // avatar_image_id=0 已移除哨兵，区别于 NULL 未迁移兜底
+        if (att.clientId) this.db.execute("identity", "clear_avatar",
+          "INSERT INTO users (client_id, uid, name, avatar_image_id, created, last_seen) VALUES (?, ?, ?, 0, ?, ?) " +
+          "ON CONFLICT(client_id) DO UPDATE SET avatar_image_id = 0",
+          att.clientId, att.uid, att.name, Date.now(), Date.now());
+        if (this.nameUniqueTo(att)) this.db.execute("presence", "delete_avatars", "DELETE FROM avatars WHERE name = ?", att.name);
       } else {
         const mime = String(msg.mime || ""), data = String(msg.data || "");
         if (!IMAGE_MIMES.has(mime) || !data || data.length > 90000) {
@@ -2300,7 +2603,13 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         }
         this.db.execute("chat", "insert_images", "INSERT INTO images (mime, data, ts) VALUES (?, ?, ?)", mime, bytes, Date.now());
         const imageId = this.db.queryOne("db", "last_id", "SELECT last_insert_rowid() AS id").id;
-        this.invalidatePresenceName(att.name); this.db.execute("presence", "insert_avatars", "INSERT OR REPLACE INTO avatars (name, image_id, ts) VALUES (?, ?, ?)", att.name, imageId, Date.now());
+        this.invalidatePresenceClient(att.clientId);
+        if (this._profileCache) { this._profileCache.delete(att.uid); this._profileCache.delete(att.name); }
+        if (att.clientId) this.db.execute("identity", "set_avatar",
+          "INSERT INTO users (client_id, uid, name, avatar_image_id, created, last_seen) VALUES (?, ?, ?, ?, ?, ?) " +
+          "ON CONFLICT(client_id) DO UPDATE SET avatar_image_id = excluded.avatar_image_id",
+          att.clientId, att.uid, att.name, imageId, Date.now(), Date.now());
+        this.db.execute("presence", "insert_avatars", "INSERT OR REPLACE INTO avatars (name, image_id, ts) VALUES (?, ?, ?)", att.name, imageId, Date.now());
       }
       this.broadcastPresence();
       ws.send(JSON.stringify({ type: "avatar_ok" }));
@@ -2309,12 +2618,29 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (msg.type === "rename_migrate") {
       if (!this.rateOk(ws, att, "profileSetAt", 10, 60000)) return;
       if (this.quotaGate(ws, att, 4, "资料迁移")) return;
+      // v280 头像/签名跟随 clientId，不再按昵称迁移；仅当 users 字段为 NULL 且旧名
+      // 不被他人占用时，从旧表补一次（存量未迁移资料的最后兜底）。
       const from = clean(msg.from, MAX_NAME);
-      if (from && from !== att.name) {
-        this.db.execute("presence", "insert_signatures", "INSERT OR IGNORE INTO signatures (name, sig, ts) SELECT ?, sig, ts FROM signatures WHERE name = ?", att.name, from);
-        this.db.execute("presence", "insert_avatars", "INSERT OR IGNORE INTO avatars (name, image_id, ts) SELECT ?, image_id, ts FROM avatars WHERE name = ?", att.name, from);
-        this.invalidatePresenceName(att.name);
-        this.broadcastPresence();
+      if (from && from !== att.name && att.clientId) {
+        const occ = this.db.queryAll("identity", "name_occupiers",
+          "SELECT client_id FROM users WHERE name = ? LIMIT 2", from);
+        if (!occ.some((r) => r.client_id !== att.clientId)) {
+          const u = this.userRow(att.clientId);
+          let changed = false;
+          if (u && u.sig == null) {
+            const sg = this.db.queryOne("identity", "legacy_sig",
+              "SELECT sig FROM signatures WHERE name = ?", from);
+            if (sg) { this.db.execute("identity", "set_sig",
+              "UPDATE users SET sig = ? WHERE client_id = ?", sg.sig, att.clientId); changed = true; }
+          }
+          if (u && u.avatar_image_id == null) {
+            const av = this.db.queryOne("identity", "legacy_avatar",
+              "SELECT image_id FROM avatars WHERE name = ?", from);
+            if (av) { this.db.execute("identity", "set_avatar",
+              "UPDATE users SET avatar_image_id = ? WHERE client_id = ?", av.image_id, att.clientId); changed = true; }
+          }
+          if (changed) { this.invalidatePresenceClient(att.clientId); this.broadcastPresence(); }
+        }
       }
       return;
     }
@@ -2360,14 +2686,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const offset = Math.min(300, Math.max(0, Math.floor(Number(msg.offset) || 0)));
       const rows = this.db.queryAll("battle", "select_battles", "SELECT id, data, ts FROM battles ORDER BY id DESC LIMIT 15 OFFSET ?", offset)
         .map((r) => { try { const b = JSON.parse(r.data);
-          return { id: r.id, a: b.a?.name || "?", b: b.b?.name || "?", winner: b.winner || "?", ts: r.ts };
+          return { id: r.id, a: b.a?.name || "?", aUid: b.fromUid || null, b: b.b?.name || "?", bUid: b.toUid || null, winner: b.winner || "?", winnerUid: b.winnerUid || null, ts: r.ts };
         } catch { return null; } }).filter(Boolean);
       ws.send(JSON.stringify({ type: "battle_list", rows, offset, done: rows.length < 15 }));
       return;
     }
     if (msg.type === "typing") {
       if (!this.rateOk(ws, att, "typingAt", 1, 2000)) return; // 服务端节流，静默丢弃
-      this.broadcast({ type: "typing", name: att.name }, ws);
+      this.broadcast({ type: "typing", name: att.name, uid: att.uid }, ws);
       return;
     }
 
@@ -2377,13 +2703,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const emoji = String(msg.emoji || "");
       const msgId = Number(msg.msgId);
       if (!REACTIONS.has(emoji) || !Number.isInteger(msgId)) return;
+      const reactClient = att.clientId || ("legacy:" + att.name);
       const exists = this.db.queryAll("chat", "react_exists",
-        "SELECT 1 AS x FROM reactions WHERE msg_id = ? AND name = ? AND emoji = ?",
-        msgId, att.name, emoji).length;
+        "SELECT 1 AS x FROM reactions WHERE msg_id = ? AND client_id = ? AND emoji = ?",
+        msgId, reactClient, emoji).length;
       if (exists) {
-        this.db.execute("chat", "delete_reactions", "DELETE FROM reactions WHERE msg_id = ? AND name = ? AND emoji = ?", msgId, att.name, emoji);
+        this.db.execute("chat", "delete_reactions", "DELETE FROM reactions WHERE msg_id = ? AND client_id = ? AND emoji = ?", msgId, reactClient, emoji);
       } else {
-        this.db.execute("chat", "insert_reactions", "INSERT OR IGNORE INTO reactions (msg_id, name, emoji) VALUES (?, ?, ?)", msgId, att.name, emoji);
+        this.db.execute("chat", "insert_reactions", "INSERT OR IGNORE INTO reactions (msg_id, name, client_id, emoji) VALUES (?, ?, ?, ?)", msgId, att.name, reactClient, emoji);
       }
       const rows = this.db.queryAll("chat", "react_counts",
         "SELECT emoji, COUNT(*) AS n FROM reactions WHERE msg_id = ? GROUP BY emoji", msgId);
@@ -2425,16 +2752,17 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const imageId = this.db.queryOne("db", "last_id", "SELECT last_insert_rowid() AS id").id;
       const replyName = msg.reply ? clean(msg.reply.name, MAX_NAME) : null;
       const replyText = msg.reply ? clean(msg.reply.text, 80) : null;
+      const replyUid = msg.reply && /^[0-9a-f]{16}$/.test(msg.reply.uid || "") ? msg.reply.uid : null;
       const member = this.memberLevel(att.clientId);
-      this.db.execute("chat", "insert_messages", 
-        "INSERT INTO messages (name, text, ts, kind, image_id, reply_name, reply_text, member) VALUES (?, '', ?, ?, ?, ?, ?, ?)",
-        att.name, now, isVoice ? "voice" : isVideo ? "video" : "image", imageId, replyName, replyText, member
+      this.db.execute("chat", "insert_messages",
+        "INSERT INTO messages (name, client_id, text, ts, kind, image_id, reply_name, reply_text, reply_uid, member) VALUES (?, ?, '', ?, ?, ?, ?, ?, ?, ?)",
+        att.name, att.clientId || null, now, isVoice ? "voice" : isVideo ? "video" : "image", imageId, replyName, replyText, replyUid, member
       );
       const id = this.db.queryOne("db", "last_id", "SELECT last_insert_rowid() AS id").id;
       this.prune();
       this.broadcast({
-        type: "msg", version: VERSION, id, name: att.name, text: "", ts: now, kind: isVoice ? "voice" : isVideo ? "video" : "image", imageId,
-        reply: replyName ? { name: replyName, text: replyText } : null, reactions: {}, member,
+        type: "msg", version: VERSION, id, name: att.name, uid: att.uid, text: "", ts: now, kind: isVoice ? "voice" : isVideo ? "video" : "image", imageId,
+        reply: replyName ? { name: replyName, text: replyText, uid: replyUid } : null, reactions: {}, member,
       });
       return;
     }
@@ -2461,16 +2789,17 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     const now = Date.now();
     const replyName = msg.reply ? clean(msg.reply.name, MAX_NAME) : null;
     const replyText = msg.reply ? clean(msg.reply.text, 80) : null;
+    const replyUid = msg.reply && /^[0-9a-f]{16}$/.test(msg.reply.uid || "") ? msg.reply.uid : null;
     const member = this.memberLevel(att.clientId);
-    this.db.execute("chat", "insert_messages", 
-      "INSERT INTO messages (name, text, ts, kind, reply_name, reply_text, member) VALUES (?, ?, ?, 'text', ?, ?, ?)",
-      att.name, text, now, replyName, replyText, member
+    this.db.execute("chat", "insert_messages",
+      "INSERT INTO messages (name, client_id, text, ts, kind, reply_name, reply_text, reply_uid, member) VALUES (?, ?, ?, ?, 'text', ?, ?, ?, ?)",
+      att.name, att.clientId || null, text, now, replyName, replyText, replyUid, member
     );
     const id = this.db.queryOne("db", "last_id", "SELECT last_insert_rowid() AS id").id;
     this.prune();
     this.broadcast({
-      type: "msg", version: VERSION, id, name: att.name, text, ts: now, kind: "text", imageId: null,
-      reply: replyName ? { name: replyName, text: replyText } : null, reactions: {}, member,
+      type: "msg", version: VERSION, id, name: att.name, uid: att.uid, text, ts: now, kind: "text", imageId: null,
+      reply: replyName ? { name: replyName, text: replyText, uid: replyUid } : null, reactions: {}, member,
     });
     if ((text.includes("@哆啦A梦") || replyName === "哆啦A梦") && att.name !== "哆啦A梦") {
       this.state.waitUntil(this.botReply(ws, att, text));
@@ -2482,13 +2811,19 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     const bad = botViolation(q.normalize("NFKC").replace(/[\u200b-\u200f\ufeff]/g, ""));
     if (bad && !att.admin) {
       const now = Date.now();
-      const row = this.db.queryOne("bot", "select_bot_strikes", "SELECT cnt, ts FROM bot_strikes WHERE name = ?", att.name);
+      const rowC = att.clientId ? this.db.queryOne("bot", "select_bot_strikes_by_client",
+        "SELECT cnt, ts FROM bot_strikes_by_client WHERE client_id = ?", att.clientId) : null;
+      const row = rowC || this.db.queryOne("bot", "select_bot_strikes", "SELECT cnt, ts FROM bot_strikes WHERE name = ?", att.name);
       const cnt = row && now - row.ts < 86400000 ? row.cnt + 1 : 1;
+      if (att.clientId) this.db.execute("bot", "insert_bot_strikes_by_client",
+        "INSERT OR REPLACE INTO bot_strikes_by_client (client_id, cnt, ts) VALUES (?, ?, ?)", att.clientId, cnt, now);
       this.db.execute("bot", "insert_bot_strikes", "INSERT OR REPLACE INTO bot_strikes (name, cnt, ts) VALUES (?, ?, ?)", att.name, cnt, now);
       if (cnt === 1) {
         this.botSay("@" + att.name + " 警告：" + bad + "。这类问题我不回答，再犯将禁言 10 分钟。");
       } else if (cnt === 2) {
-        this.db.execute("admin", "insert_mutes", "INSERT OR REPLACE INTO mutes (name, until) VALUES (?, ?)", att.name, now + 10 * 60000);
+        if (att.clientId) this.db.execute("admin", "insert_mutes_by_client",
+          "INSERT OR REPLACE INTO mutes_by_client (client_id, name, until) VALUES (?, ?, ?)", att.clientId, att.name, now + 10 * 60000);
+        else this.db.execute("admin", "insert_mutes", "INSERT OR REPLACE INTO mutes (name, until) VALUES (?, ?)", att.name, now + 10 * 60000);
         this.botSay("@" + att.name + " 第二次违规（" + bad + "），禁言 10 分钟。再犯将移出聊天室。");
       } else {
         if (att.clientId) this.db.execute("admin", "insert_bans", "INSERT OR REPLACE INTO bans (client_id, name, until) VALUES (?, ?, ?)", att.clientId, att.name, now + 10 * 60000);

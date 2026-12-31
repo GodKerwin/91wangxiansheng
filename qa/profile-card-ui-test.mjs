@@ -14,16 +14,16 @@ const admin = aStart >= 0 ? html.slice(aStart, html.indexOf("</div>\n</div>", aS
 ok("管理员区存在", !!admin);
 ok("管理员区用 pc-admin-actions 网格", admin.includes('class="p-actions pc-admin-actions"'));
 const ids = [...admin.matchAll(/<button[^>]* id="(pc-[a-z-]+)"/g)].map((m) => m[1]);
-ok("五钮 id/顺序不变", JSON.stringify(ids) ===
-  JSON.stringify(["pc-mute", "pc-unmute", "pc-kick", "pc-grant-member", "pc-revoke-member"]));
+ok("六钮 id/顺序（v280 加释放昵称）", JSON.stringify(ids) ===
+  JSON.stringify(["pc-mute", "pc-unmute", "pc-kick", "pc-grant-member", "pc-revoke-member", "pc-release-name"]));
 ok("踢出 danger 类且无内联样式", /id="pc-kick"/.test(html) &&
   /<button type="button" class="danger" id="pc-kick">踢出<\/button>/.test(html));
 
 // CSS：网格 6 列、前三 span2、后二 span3、nowrap、正常高度、hover/active 反馈、踢出红
 ok("6 列网格", html.includes("grid-template-columns: repeat(6, minmax(0, 1fr))"));
-ok("前三钮 span2 / 后二钮 span3",
+ok("六钮两行各三 span2（v280）",
   html.includes("#profile-card .pc-admin-actions button { grid-column: span 2; }") &&
-  html.includes("#profile-card .pc-admin-actions button:nth-child(n+4) { grid-column: span 3; }"));
+  !html.includes("button:nth-child(n+4) { grid-column: span 3; }"));
 ok("资料卡按钮 nowrap + min-height 40",
   /#profile-card \.p-actions button \{[^}]*white-space: nowrap;/.test(html) &&
   /#profile-card \.p-actions button \{[^}]*min-height: 40px;/.test(html));
@@ -51,11 +51,11 @@ ok("gift-picker/me-actions/admin-bar/o-admin nowrap",
 for (const [label, inner] of [["桌面1280", 260], ["手机390", 326.6]]) {
   const col = (inner - 5 * 8) / 6;
   const row1 = 2 * col + 8;          // 禁言/解禁/踢出（2 字）
-  const row2 = 3 * col + 2 * 8;      // 开通会员/撤销会员（4 字）
+  const row2 = 2 * col + 8;          // 开通会员/撤销会员/释放昵称（4 字）
   ok(`${label} 管理员行1钮宽 ${row1.toFixed(1)}px 文字区 ${(row1 - 12).toFixed(1)} ≥ 2字28`,
     row1 - 12 >= 28 && 3 * row1 + 2 * 8 <= inner + 0.01);
   ok(`${label} 管理员行2钮宽 ${row2.toFixed(1)}px 文字区 ${(row2 - 12).toFixed(1)} ≥ 4字56`,
-    row2 - 12 >= 56 && 2 * row2 + 8 <= inner + 0.01);
+    row2 - 12 >= 56 && 3 * row2 + 2 * 8 <= inner + 0.01);
   // 主操作行 4 钮（戳一戳/@ 他/送礼物/改签名，最长 3 字）
   const main4 = (inner - 3 * 8) / 4;
   ok(`${label} 主操作4钮每钮 ${main4.toFixed(1)}px 文字区 ${(main4 - 12).toFixed(1)} ≥ 3字42`,

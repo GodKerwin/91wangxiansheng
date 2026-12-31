@@ -294,7 +294,7 @@
     display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 0;
   }
   #profile-card .pc-admin-actions button { grid-column: span 2; }
-  #profile-card .pc-admin-actions button:nth-child(n+4) { grid-column: span 3; }
+  #profile-card .pc-admin-actions button:nth-child(n+4) { grid-column: span 2; }
   #profile-card .pc-admin-actions button.danger { background: #d33; color: #fff; }
   #profile-card .pc-admin-actions button.danger:hover { background: #b91c1c; filter: none; }
   #profile-mask { position: fixed; inset: 0; z-index: 59; background: rgba(8, 40, 70, .25); display: none; }
@@ -2608,6 +2608,16 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   #fish-modal .pond[data-phase="biting"] .bite-mark, #fish-modal #fish-cast.reel { animation:none !important; } }
 
 /* ===== v278 图鉴卡牌详情页（预览定版：品质卡框/椭圆立绘窗/名称条/稀有度宝石）===== */
+/* v280 图鉴详情居中弹窗：遮罩+可滚动卡盒，桌面/390 不溢出，关闭保留图鉴滚动与筛选 */
+#fish-detail-modal { position:fixed; inset:0; z-index:96; display:none; align-items:center; justify-content:center; padding:14px; box-sizing:border-box; }
+#fish-detail-modal.open { display:flex; }
+#fish-detail-modal .fd-mask { position:absolute; inset:0; background:rgba(8,32,54,.55); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); }
+.fd-modal-box { position:relative; width:min(420px,94vw); max-height:92dvh; overflow-y:auto; overscroll-behavior:contain;
+  border-radius:26px; scrollbar-width:thin; }
+.fd-modal-box .fd-close { position:sticky; top:10px; float:right; z-index:5; width:34px; height:34px; margin:10px 10px -44px 0;
+  border:0; border-radius:50%; background:rgba(255,252,244,.92); color:#7a5a30; font-size:17px; line-height:1; cursor:pointer;
+  box-shadow:0 2px 8px rgba(101,72,32,.3); display:grid; place-items:center; }
+.fd-modal-box .fd-close:hover { background:#fff; }
 #fish-detail { max-width:392px; margin:0 auto; }
 .fd-card { --frame1:#a8b6bd; --frame2:#6e838d; --gem:#dfe7ea; border-radius:26px; padding:10px;
   position:relative; background:linear-gradient(160deg,var(--frame1),var(--frame2) 55%,var(--frame1));
@@ -2623,7 +2633,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
 .fd-inner { border-radius:19px; padding:14px 14px 12px; color:#3d2c14;
   background:linear-gradient(180deg,#fdf6e3,#f6ead0 70%,#efdfba);
   box-shadow:inset 0 0 0 1px rgba(146,106,52,.35),inset 0 2px 10px rgba(146,106,52,.18); }
-.fd-top { display:flex; align-items:center; padding:0 2px 10px; }
+.fd-top { display:flex; align-items:center; padding:0 46px 10px 2px; } /* v280 右侧留关闭钮位 */
 .fd-top button, .fd-nav button { font:inherit; font-size:13px; font-weight:600; background:rgba(255,252,244,.85);
   color:#7a5a30; border:0; border-radius:99px; padding:6px 14px; cursor:pointer;
   box-shadow:0 1px 4px rgba(101,72,32,.15); transition:background .18s,transform .12s; }
@@ -2632,12 +2642,16 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
 .fd-nav button:disabled { opacity:.4; cursor:default; }
 .fd-no { margin-left:auto; font-size:12px; font-weight:600; letter-spacing:.1em;
   font-variant-numeric:tabular-nums; color:#a98d5f; }
-.fd-stage { position:relative; height:232px; border-radius:50% 50% 46% 46%/58% 58% 42% 42%; overflow:hidden;
+.fd-stage { position:relative; height:232px; border-radius:50% 50% 46% 46%/58% 58% 42% 42%; overflow:visible;
   background:radial-gradient(ellipse at 50% 22%,#dff3f2,#8fc6cf 45%,#3f7d94 88%);
   box-shadow:inset 0 0 0 3px rgba(255,250,235,.75),inset 0 0 0 5px rgba(90,60,25,.35),inset 0 -26px 38px rgba(10,50,70,.35),0 6px 16px rgba(60,42,16,.18); }
 .fd-card.r5 .fd-stage { background:radial-gradient(ellipse at 50% 22%,#f2e4ff,#9a7fc0 45%,#46336e 90%); }
 .fd-card.locked .fd-stage { background:radial-gradient(ellipse at 50% 22%,#e8e2ef,#a79bb8 50%,#5d5170 92%); }
-.fd-stage::before { content:""; position:absolute; inset:0;
+/* v280 角标裁切根因：编号水晶/价值金币在椭圆立绘窗 overflow:hidden 内，椭圆上沿弧线
+   切掉角标外上角（左上蓝半圆/右上橙角）。修法：立绘+气泡进独立 clip 层裁椭圆，
+   角标留在 stage 层完整展示（贴纸式压边），四角不再被裁。 */
+.fd-stage-clip { position:absolute; inset:0; border-radius:inherit; overflow:hidden; }
+.fd-stage-clip::before { content:""; position:absolute; inset:0;
   background:repeating-linear-gradient(115deg,transparent 0 34px,rgba(255,255,255,.10) 34px 52px,transparent 52px 96px); }
 .fd-stage .fd-art { position:absolute; left:50%; top:50%; width:262px; max-width:80%;
   transform:translate(-50%,-50%); animation:fdFloat 4.5s ease-in-out infinite; }
@@ -2650,12 +2664,12 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   background:radial-gradient(circle at 32% 32%,rgba(255,255,255,.95),rgba(255,255,255,.12) 62%);
   animation:fdRise 5s linear infinite; }
 @keyframes fdRise { to { transform:translateY(-260px); } }
-.fd-badge { position:absolute; top:16px; z-index:3; min-width:46px; text-align:center; font-weight:800;
+.fd-badge { position:absolute; top:16px; z-index:3; min-width:46px; text-align:center; font-weight:800; line-height:1.25; box-sizing:border-box;
   font-variant-numeric:tabular-nums; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.45); }
 .fd-badge.no2 { left:22px; padding:9px 8px; border-radius:14px 14px 18px 18px; font-size:15px;
   background:linear-gradient(180deg,#6fc3e8,#2b6ea8);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 4px 10px rgba(20,60,90,.35); }
-.fd-badge.coin { right:22px; padding:9px 10px; border-radius:99px; font-size:14px;
+.fd-badge.fd-coin { /* v280 改名避开全局 .coin 17px 圆图标冲突（曾压扁成小橙角） */ right:22px; padding:9px 10px; border-radius:99px; font-size:14px;
   background:radial-gradient(circle at 35% 30%,#ffe9a8,#e8a93d 65%,#b97a1e);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 4px 10px rgba(120,80,10,.35); }
 .fd-banner { position:relative; z-index:2; margin:-34px 6px 0; text-align:center; padding:11px 16px 20px;
@@ -2702,7 +2716,8 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
 @keyframes fdSweep { from { background-position:120% 0; } to { background-position:-40% 0; } }
 .fd-nav { display:flex; justify-content:space-between; padding:14px 4px 2px; }
 .fd-nav button { font-size:14px; padding:9px 18px; }
-@media (max-width:520px) { .fd-stage { height:204px; } .fd-banner b { font-size:21px; } }
+@media (max-width:520px) { .fd-stage { height:204px; } .fd-banner b { font-size:21px; }
+  #fish-detail-modal { padding:10px; } .fd-modal-box { width:min(420px,96vw); max-height:94dvh; } }
 @media (prefers-reduced-motion:reduce) {
   .fd-card, .fd-stage .fd-art, .fd-bubble, .fd-card.r5:hover .fd-shine { animation:none !important; } }
 /* v278 昵称优先完整显示：徽章换行第二行、邀战不挤压；资料卡/排行同类防截断 */
@@ -2977,8 +2992,15 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       <div class="fish-auto-row"><span>挂机垂钓</span><button type="button" id="fish-auto" class="switch" role="switch" aria-checked="false" aria-label="挂机垂钓开关"><span class="switch-knob"></span></button><span id="fish-auto-state">关</span></div>
       <div id="fish-gear"></div>
     </div>
-    <div id="fish-pane-dex" hidden><div id="fish-ach"></div><div id="dex-tabs"></div><div class="dex-grid" id="dex-grid"></div><div id="fish-detail" hidden></div></div>
+    <div id="fish-pane-dex" hidden><div id="fish-ach"></div><div id="dex-tabs"></div><div class="dex-grid" id="dex-grid"></div></div>
     <div id="fish-pane-rank" hidden><div class="fish-recent" id="fish-recent"></div></div>
+  </div>
+</div>
+<div id="fish-detail-modal" role="dialog" aria-modal="true" aria-label="鱼种详情">
+  <div class="fd-mask" id="fd-mask"></div>
+  <div class="fd-modal-box" id="fd-modal-box">
+    <button type="button" class="fd-close" id="fd-close" aria-label="关闭详情">✕</button>
+    <div id="fish-detail"></div>
   </div>
 </div>
 <div id="shop-mask"></div>
@@ -3051,6 +3073,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       <button type="button" class="danger" id="pc-kick">踢出</button>
       <button type="button" class="ghost" id="pc-grant-member">开通会员</button>
       <button type="button" class="ghost" id="pc-revoke-member">撤销会员</button>
+      <button type="button" class="ghost" id="pc-release-name">释放昵称</button>
     </div>
   </div>
 </div>
@@ -3166,10 +3189,20 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   let lastRendered = null, lastDateLabel = "";
 
   const myName = () => nameInput.value.trim() || "访客";
+  // v280 身份统一：myUid 是公开身份（服务端 join 回包），昵称纯展示；
+  // isMine 优先比 uid，历史消息无 uid 回退比昵称。
+  let myUid = null;
+  let onlineUsers = [];
+  let pendingRename = null; // {oldName, newName} 服务端确认（you）后才落本地名
+  let pendingProfileSave = null; // 改名等待期间暂存的签名/头像/戳文案
+  const isMineUid = (uid, name) => uid ? uid === myUid : name === myName();
+  const isMineMsg = (m) => isMineUid(m && m.uid, m && m.name);
   let avatarMap = {};
-  function paintAvatar(el, name) {
+  let avatarMapByUid = {};
+  function paintAvatar(el, name, uid) {
     el.dataset.name = name;
-    const id = avatarMap[name];
+    if (uid) el.dataset.uid = uid; else delete el.dataset.uid;
+    const id = (uid && avatarMapByUid[uid]) || avatarMap[name];
     if (id) {
       el.classList.add("has-img");
       el.style.backgroundImage = "url(" + imgBase + id + ")";
@@ -3186,7 +3219,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   function syncMeChip() {
     $("me-name").textContent = myName();
     $("me-sig").textContent = localStorage.getItem("chat-sig") || "点这里设置头像和签名";
-    paintAvatar($("me-avatar"), myName());
+    paintAvatar($("me-avatar"), myName(), myUid);
   }
   const EMOJIS = "😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😴 😭 😡 👍 👎 👏 🙏 💪 🔥 🎉 ❤️ 💙 ⭐ 🌈 🍰 🍜 🍺 ☕ 🐱 🐶 🐼 🚀 💡 ✅ ❌ ❓ 💯 👀 🤝 🫡 🥳 😴 🤯 🫠".split(" ");
   const REACTS = ["👍", "❤️", "😂", "🎉", "😮", "🙏"];
@@ -3263,14 +3296,15 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   let selfMemberLevel = 0;
   let onlineMembers = new Map();
   let cosmeticsMap = {};
-  function applyNameStyle(el, name) {
-    const c = cosmeticsMap[name];
+  let cosmeticsMapByUid = {};
+  function applyNameStyle(el, name, uid) {
+    const c = (uid && cosmeticsMapByUid[uid]) || cosmeticsMap[name];
     if (!c || !c.color) return;
     if (c.color === "rainbow") el.classList.add("name-rainbow");
     else { el.style.color = c.color; el.style.fontWeight = "800"; }
   }
-  function applyFrame(el, name) {
-    const c = cosmeticsMap[name];
+  function applyFrame(el, name, uid) {
+    const c = (uid && cosmeticsMapByUid[uid]) || cosmeticsMap[name];
     if (c && c.frame) el.classList.add("frame-" + c.frame);
   }
   const ICON_RECALL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
@@ -3362,7 +3396,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       const el = document.createElement("div");
       el.className = "sys";
       el.textContent = m.kind === "deleted" ? "管理员删除了一条消息"
-        : (m.name === myName() ? "你" : m.name) + " 撤回了一条消息";
+        : (isMineMsg(m) ? "你" : m.name) + " 撤回了一条消息";
       log.append(el);
       if (m.id) rowsById.set(m.id, { row: el, m });
       if (scroll) log.scrollTop = log.scrollHeight;
@@ -3378,31 +3412,32 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       log.append(sep);
       lastRendered = null;
     }
-    const grouped = m.name !== "系统" && lastRendered && lastRendered.name === m.name && m.ts - lastRendered.ts < 3 * 60 * 1000;
-    lastRendered = { name: m.name, ts: m.ts };
+    const groupKey = m.uid || ("name:" + m.name);
+    const grouped = m.name !== "系统" && lastRendered && lastRendered.key === groupKey && m.ts - lastRendered.ts < 3 * 60 * 1000;
+    lastRendered = { name: m.name, key: groupKey, ts: m.ts };
     const row = document.createElement("div");
     const isSys = m.name === "系统";
-    row.className = "row" + (m.name === myName() ? " mine" : "") + (grouped ? " grouped" : "") + (isSys ? " sys-msg" : "") + (m.member ? " lv" + m.member : "");
+    row.className = "row" + (isMineMsg(m) ? " mine" : "") + (grouped ? " grouped" : "") + (isSys ? " sys-msg" : "") + (m.member ? " lv" + m.member : "");
     const avatar = document.createElement("div");
     avatar.className = "avatar";
     avatar.style.background = avatarColor(m.name);
-    if (!isSys) paintAvatar(avatar, m.name);
+    if (!isSys) paintAvatar(avatar, m.name, m.uid);
     if (isSys) {
       avatar.classList.add("sys-avatar");
       avatar.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
     } else {
       avatar.textContent = [...m.name][0] || "?";
     }
-    if (!isSys) applyFrame(avatar, m.name);
+    if (!isSys) applyFrame(avatar, m.name, m.uid);
     avatar.title = "查看资料卡，双击戳一戳";
     let avatarClickTimer = null;
     avatar.onclick = () => {
       clearTimeout(avatarClickTimer);
-      avatarClickTimer = setTimeout(() => openProfile(m.name), 240);
+      avatarClickTimer = setTimeout(() => openProfile(m.name, m.uid), 240);
     };
     avatar.ondblclick = () => {
       clearTimeout(avatarClickTimer);
-      if (m.name !== myName()) send({ type: "poke", target: m.name });
+      if (!isMineMsg(m)) send({ type: "poke", target: m.name, targetUid: m.uid || undefined });
     };
     const body = document.createElement("div");
     body.className = "body";
@@ -3414,13 +3449,13 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       const nm = document.createElement("span");
       nm.className = "m-name-text";
       nm.textContent = m.name;
-      if (!m.member || m.member < 2) applyNameStyle(nm, m.name);
+      if (!m.member || m.member < 2) applyNameStyle(nm, m.name, m.uid);
       meta.append(nm);
       meta.insertAdjacentHTML("beforeend", memberBadge(m.member));
     } else {
       const nm = document.createElement("span");
       nm.textContent = m.name;
-      applyNameStyle(nm, m.name);
+      applyNameStyle(nm, m.name, m.uid);
       meta.append(nm);
     }
     const bubble = document.createElement("div");
@@ -3479,7 +3514,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     const replyBtn = document.createElement("button");
     replyBtn.type = "button"; replyBtn.title = "回复"; replyBtn.innerHTML = ICON_REPLY;
     replyBtn.onclick = () => {
-      replyTo = { name: m.name, text: m.kind === "image" ? "[图片]" : m.kind === "video" ? "[视频]" : m.kind === "voice" ? "[语音]" : m.text.slice(0, 80) };
+      replyTo = { name: m.name, uid: m.uid || null, text: m.kind === "image" ? "[图片]" : m.kind === "video" ? "[视频]" : m.kind === "voice" ? "[语音]" : m.text.slice(0, 80) };
       replyBar.style.display = "block";
       replyBar.textContent = "回复 " + replyTo.name + "：" + replyTo.text;
       const x = document.createElement("button");
@@ -3496,7 +3531,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       delBtn.onclick = async () => { if (await uiConfirm("删除这条消息？", "删除")) adminAction("delete_msg", { msgId: m.id }); };
       toolbar.append(delBtn);
     }
-    if (m.name === myName()) {
+    if (isMineMsg(m)) {
       const recallBtn = document.createElement("button");
       recallBtn.type = "button"; recallBtn.title = "撤回"; recallBtn.innerHTML = ICON_RECALL;
       recallBtn.onclick = () => send({ type: "recall", msgId: m.id });
@@ -3508,7 +3543,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       toolbar.style.setProperty("position", "fixed", "important");
       toolbar.style.right = "auto";
       const tw = 248;
-      let left = m.name === myName() ? r.right - tw : r.left;
+      let left = isMineMsg(m) ? r.right - tw : r.left;
       left = Math.max(logR.left + 6, Math.min(left, logR.right - tw - 6));
       toolbar.style.setProperty("left", left + "px", "important");
       // 固定在气泡上方；上方空间不够（贴近顶部）时翻到气泡下方
@@ -3530,14 +3565,15 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     renderReactions(row, m);
     if (scroll) {
       const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 220;
-      if (nearBottom || m.name === myName()) log.scrollTop = log.scrollHeight;
+      if (nearBottom || isMineMsg(m)) log.scrollTop = log.scrollHeight;
       else $("to-bottom").classList.add("open");
     }
-    if (m.name !== myName() && m.text && m.text.includes("@" + myName())) {
+    if (!isMineMsg(m) && ((m.reply && m.reply.uid && m.reply.uid === myUid) ||
+        (m.text && m.text.includes("@" + myName())))) {
       bubble.style.boxShadow = "0 0 0 2px #f7c948, 0 1px 5px rgba(20,49,74,.09)";
       if (document.hidden) document.title = "有人@你 · 聊天室";
     }
-    if (document.hidden && m.name !== myName()) {
+    if (document.hidden && !isMineMsg(m)) {
       unread += 1;
       document.title = "(" + unread + ") 聊天室 · 91wangjian";
     }
@@ -3658,10 +3694,11 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       row.innerHTML = '<div class="s-info"><div class="s-title"></div><div class="s-artist"></div></div>';
       row.querySelector(".s-title").textContent = (i + 1) + ". " + song.title;
       row.querySelector(".s-artist").textContent = song.artist + (song.by ? " · " + song.by + " 点的" : "");
-      if (adminMode || song.by === myName()) {
+      const songMine = isMineUid(song.byUid, song.by);
+      if (adminMode || songMine) {
         const rm = document.createElement("button");
         rm.type = "button"; rm.textContent = "移除";
-        rm.onclick = () => adminMode && song.by !== myName()
+        rm.onclick = () => adminMode && !songMine
           ? adminAction("remove_queue", { index: i })
           : send({ type: "music_remove", index: i });
         row.append(rm);
@@ -3776,9 +3813,11 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
 
   // ---- 戳一戳 + 资料卡 ----
   let profileTarget = null;
-  function openProfile(name) {
+  let profileTargetUid = null;
+  function openProfile(name, uid) {
     profileTarget = name;
-    paintAvatar($("pc-avatar"), name);
+    profileTargetUid = uid || null;
+    paintAvatar($("pc-avatar"), name, uid);
     $("pc-name").textContent = name;
     $("pc-status").textContent = "加载中…";
     $("pc-msgs").textContent = "-"; $("pc-imgs").textContent = "-"; $("pc-songs-n").textContent = "-";
@@ -3801,11 +3840,11 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       };
       document.querySelector("#profile-card .p-actions").append(sigBtn);
     }
-    sigBtn.style.display = name === myName() ? "" : "none";
-    $("pc-admin").style.display = (typeof isAdmin !== "undefined" && isAdmin && name !== myName()) ? "block" : "none";
+    sigBtn.style.display = isMineUid(uid, name) ? "" : "none";
+    $("pc-admin").style.display = (typeof isAdmin !== "undefined" && isAdmin && !isMineUid(uid, name)) ? "block" : "none";
     $("profile-card").classList.add("open");
     $("profile-mask").classList.add("open");
-    send({ type: "profile", target: name });
+    send({ type: "profile", target: name, targetUid: uid || undefined });
   }
   function closeProfile() {
     $("profile-card").classList.remove("open");
@@ -3823,26 +3862,32 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
 
   $("pc-gift").onclick = () => { const gp = $("gift-picker"); gp.style.display = gp.style.display === "none" ? "flex" : "none"; };
   document.querySelectorAll("#gift-picker button").forEach((b) => b.onclick = () => {
-    if (profileTarget && profileTarget !== myName()) send({ type: "gift", target: profileTarget, gift: b.dataset.gift });
+    if (profileTarget && !isMineUid(profileTargetUid, profileTarget)) send({ type: "gift", target: profileTarget, targetUid: profileTargetUid || undefined, gift: b.dataset.gift });
     closeProfile();
   });
   $("pc-poke").onclick = () => {
-    if (profileTarget && profileTarget !== myName()) send({ type: "poke", target: profileTarget });
+    if (profileTarget && !isMineUid(profileTargetUid, profileTarget)) send({ type: "poke", target: profileTarget, targetUid: profileTargetUid || undefined });
     closeProfile();
   };
   $("pc-mute").onclick = async () => {
     if (!profileTarget) return;
     const mins = await uiPrompt("禁言 " + profileTarget + " 多少分钟？", "10", "number");
-    if (mins) adminAction("mute", { target: profileTarget, minutes: Number(mins) });
+    if (mins) adminAction("mute", { target: profileTarget, targetUid: profileTargetUid || undefined, minutes: Number(mins) });
     closeProfile();
   };
-  $("pc-unmute").onclick = () => { if (profileTarget) adminAction("unmute", { target: profileTarget }); closeProfile(); };
+  $("pc-unmute").onclick = () => { if (profileTarget) adminAction("unmute", { target: profileTarget, targetUid: profileTargetUid || undefined }); closeProfile(); };
   $("pc-kick").onclick = async () => {
-    if (profileTarget && await uiConfirm("把 " + profileTarget + " 移出聊天室？", "移出")) adminAction("kick", { target: profileTarget });
+    if (profileTarget && await uiConfirm("把 " + profileTarget + " 移出聊天室？", "移出")) adminAction("kick", { target: profileTarget, targetUid: profileTargetUid || undefined });
     closeProfile();
   };
-  $("pc-grant-member").onclick = () => { if (profileTarget) adminAction("grant_member", { target: profileTarget }); closeProfile(); };
-  $("pc-revoke-member").onclick = async () => { if (profileTarget && await uiConfirm("撤销 " + profileTarget + " 的会员？", "撤销")) adminAction("revoke_member", { target: profileTarget }); closeProfile(); };
+  $("pc-grant-member").onclick = () => { if (profileTarget) adminAction("grant_member", { target: profileTarget, targetUid: profileTargetUid || undefined }); closeProfile(); };
+  $("pc-revoke-member").onclick = async () => { if (profileTarget && await uiConfirm("撤销 " + profileTarget + " 的会员？", "撤销")) adminAction("revoke_member", { target: profileTarget, targetUid: profileTargetUid || undefined }); closeProfile(); };
+  $("pc-release-name").onclick = async () => {
+    if (!profileTarget) return;
+    if (await uiConfirm("释放昵称「" + profileTarget + "」的占用？对方会被改成自动昵称，原昵称可被他人使用", "释放"))
+      adminAction("release_name", { target: profileTarget, targetUid: profileTargetUid || undefined });
+    closeProfile();
+  };
   $("pc-at").onclick = () => {
     if (profileTarget) {
       const tx = $("text"); tx.value = "@" + profileTarget + " " + tx.value; tx.focus();
@@ -3862,7 +3907,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (!b) { arena.classList.remove("open"); modal.classList.remove("open"); clearInterval(battleTimer); return; }
     if (b.phase === "invited") {
       arena.classList.remove("open");
-      if (b.to === myName() && b.expires > Date.now()) {
+      if (isMineUid(b.toUid, b.to) && b.expires > Date.now()) {
         const left = Math.max(0, Math.ceil((b.expires - Date.now()) / 1000));
         $("invite-text").textContent = b.from + " 向你发起文字对战邀战，接受吗？（" + left + " 秒内有效）";
         modal.classList.add("open");
@@ -3874,9 +3919,9 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     arena.classList.add("open"); arena.classList.remove("mini");
     $("fa-name").textContent = b.a.name;
     $("fb-name").textContent = b.b.name;
-    const me = myName();
-    $("arena-sub").textContent = b.replay ? "回放中" : ((me === b.from || me === b.to) ? "你正在对战" : "观战中");
-    $("arena-talk-row").style.display = (!b.replay && (me === b.from || me === b.to)) ? "flex" : "none";
+    const inBattle = isMineUid(b.fromUid, b.from) || isMineUid(b.toUid, b.to);
+    $("arena-sub").textContent = b.replay ? "回放中" : (inBattle ? "你正在对战" : "观战中");
+    $("arena-talk-row").style.display = (!b.replay && inBattle) ? "flex" : "none";
     const talk = $("arena-talk"); talk.innerHTML = "";
     for (const t of b.talk || []) {
       const d = document.createElement("div");
@@ -3906,7 +3951,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       if (idx >= b.events.length) { clearInterval(battleTimer); $("arena").classList.add("mini"); $("arena-sub").textContent = "已结束 · " + b.winner + " 获胜（点擂台展开战报）";
         if (!b.replay && !b.announced) send({ type: "battle_finish" });
         const rb = $("arena-rematch");
-        if (rb) rb.style.display = (!b.replay && (myName() === b.from || myName() === b.to)) ? "" : "none"; }
+        if (rb) rb.style.display = (!b.replay && inBattle) ? "" : "none"; }
     };
     battleShown = 0; tick();
     clearInterval(battleTimer);
@@ -3917,8 +3962,10 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   rematchBtn.style.display = "none"; rematchBtn.style.fontSize = "13px"; rematchBtn.style.color = "#ffd34d";
   rematchBtn.onclick = () => {
     if (!battleState) return;
-    const opp = myName() === battleState.from ? battleState.to : battleState.from;
-    send({ type: "battle_invite", target: opp });
+    const iAmFrom = isMineUid(battleState.fromUid, battleState.from);
+    const opp = iAmFrom ? battleState.to : battleState.from;
+    const oppUid = iAmFrom ? battleState.toUid : battleState.fromUid;
+    send({ type: "battle_invite", target: opp, targetUid: oppUid || undefined });
     toast("已向 " + opp + " 发起再战邀约，等对方同意…");
   };
   $("arena-cheer").append(rematchBtn);
@@ -3939,7 +3986,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   $("invite-decline").onclick = () => { send({ type: "battle_respond", accept: false }); $("invite-modal").classList.remove("open"); };
   $("arena-close").onclick = () => {
     if (battleState && !battleState.replay &&
-        (myName() === battleState.from || myName() === battleState.to || isAdmin)) {
+        (isMineUid(battleState.fromUid, battleState.from) || isMineUid(battleState.toUid, battleState.to) || isAdmin)) {
       send({ type: "battle_close" });
     } else if (battleState) arenaHiddenFor = battleState.startedAt;
     $("arena").classList.remove("open"); clearInterval(battleTimer);
@@ -4010,12 +4057,18 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     <h4>互动</h4>
     <ul>
       <li>点在线用户或头像看资料卡（签名、擂台胜负、发言数、点过的歌）</li>
+      <li>昵称全房唯一：改名时若已被占用会提示换一个；头像、签名、积分、渔获都跟着你的身份走，改名不丢失。换浏览器用「我的资料」里的身份找回码迁移</li>
+      <li>图鉴点任意鱼卡弹出详情卡（产地、我的记录、词条收集），可上一条/下一条翻看，点遮罩或 ✕ 关闭</li>
       <li>双击头像或资料卡按钮「戳一戳」；资料里可自定义戳一戳文案</li>
       <li>资料卡里可送礼物（小心心/玫瑰/热气球/跑车/火箭/嘉年华），全房间有特效和播报</li>
       <li>顶部公告栏是房主通知，可点 ✕ 关闭当条</li>
       <li>遇到 bug 或想要新功能，点顶部「反馈」告诉房主</li>
     </ul>`;
   const HELP_LOG = `
+    <h4>2026-12-31 · 身份统一与图鉴详情弹窗</h4>
+    <ul><li>身份以浏览器身份为准、昵称纯展示且全房唯一：改名被占用会明确提示；同名存量用户消息、在线列表、戳一戳/送礼/邀战不再串人；禁言后改名仍禁言</li>
+    <li>头像、签名、戳一戳文案、擂台战绩跟随身份，改名后排行与资料自动跟随；找回码换浏览器可恢复资产与资料</li>
+    <li>图鉴详情改居中弹窗：可滚动看全、上一条/下一条、Esc/遮罩/✕ 关闭，关闭后图鉴滚动与筛选不丢；修复详情卡左上编号角标被椭圆窗裁成半圆</li></ul>
     <h4>2026-12-30 · 钓鱼扩展包</h4>
     <ul><li>鱼种 30→50：新增白条鱼、柳根鱼、青鱼、虹鳟、长江刀鱼、松江鲈、胭脂鱼、鲥鱼等 15 条真实鱼种，另有鲲、龙鲤、九尾锦鲤、玄武龟、麒麟鱼 5 条神话鱼（神话档独立判定，每竿约 0.03%–0.05%，无保底）</li>
     <li>新钓点冰川湖（600 条解锁）、火山温泉（1000 条解锁）；新鱼竿石墨烯竿、陨铁竿；新鱼饵玉米粒、路亚假饵；漂流瓶宝物扩到 20 种</li></ul>
@@ -4282,25 +4335,36 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     $("crop-wrap").style.display = "none";
     toast("头像已选好，点保存生效");
   };
-  $("me-save").onclick = () => {
-    const newName = $("me-edit-name").value.trim().slice(0, 20);
-    const sig = $("me-edit-sig").value.trim().slice(0, 40);
-    if (newName && newName !== myName()) {
-      const oldName = myName();
-      nameInput.value = newName;
-      localStorage.setItem("chat-name", newName);
-      send({ type: "join" });
-      send({ type: "rename_migrate", from: oldName });
+  function applyProfileSave(save) {
+    if (!save) return;
+    if (save.sig !== (localStorage.getItem("chat-sig") || "")) {
+      localStorage.setItem("chat-sig", save.sig);
+      send({ type: "set_sig", sig: save.sig });
     }
-    if (sig !== (localStorage.getItem("chat-sig") || "")) {
-      localStorage.setItem("chat-sig", sig);
-      send({ type: "set_sig", sig });
+    if (save.poke !== (localStorage.getItem("chat-poke-text") || "")) {
+      localStorage.setItem("chat-poke-text", save.poke);
+      send({ type: "set_poke_text", txt: save.poke });
     }
-    if (pendingAvatarData !== undefined) {
-      send(pendingAvatarData === null ? { type: "set_avatar", remove: true }
-        : { type: "set_avatar", mime: "image/jpeg", data: pendingAvatarData });
+    if (save.avatarData !== undefined) {
+      send(save.avatarData === null ? { type: "set_avatar", remove: true }
+        : { type: "set_avatar", mime: "image/jpeg", data: save.avatarData });
     }
     syncMeChip();
+  }
+  $("me-save").onclick = () => {
+    const newName = $("me-edit-name").value.trim().slice(0, 20);
+    const save = { sig: $("me-edit-sig").value.trim().slice(0, 40),
+      poke: $("me-edit-poke").value.trim().slice(0, 20), avatarData: pendingAvatarData };
+    pendingAvatarData = undefined;
+    if (newName && newName !== myName()) {
+      // v280 改名先问服务端（昵称唯一）：确认前不改本地名，被占用明确提示换一个。
+      pendingRename = { oldName: myName(), newName };
+      pendingProfileSave = { ...save, oldName: myName() };
+      send({ type: "join", name: newName });
+      closeMeEditor();
+      return;
+    }
+    applyProfileSave(save);
     closeMeEditor();
     toast("资料已保存", "ok");
   };
@@ -4521,8 +4585,8 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   }
   function onMemberGranted(m) {
     clearInterval(memberCountdown);
-    if (m.name === myName()) { selfMemberUntil = m.until || selfMemberUntil; selfMemberLevel = m.level || selfMemberLevel; }
-    const mine = m.name === myName(); // v272 会员 token 不再广播，只按昵称判本人
+    const mine = isMineUid(m.uid, m.name);
+    if (mine) { selfMemberUntil = m.until || selfMemberUntil; selfMemberLevel = m.level || selfMemberLevel; }
     if (mine && $("member-modal").classList.contains("open")) {
       $("member-main").style.display = "none";
       $("member-success").style.display = "block";
@@ -4899,7 +4963,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       } else if (m.type === "gift") {
         playGift(m);
       } else if (m.type === "poke") {
-        if (m.to === myName()) {
+        if (isMineUid(m.toUid, m.to)) {
           document.body.classList.remove("shaking");
           void document.body.offsetWidth;
           document.body.classList.add("shaking");
@@ -4912,7 +4976,10 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
         toast("额度报表：SQL " + (t.sqlCount || 0) + " 次，行读 " + (t.rowsRead || 0) +
           "，行写 " + (t.rowsWritten || 0) + "（明细见控制台）", "ok");
       } else if (m.type === "profile") {
-        if (m.name === profileTarget) {
+        if ((m.uid && profileTargetUid && m.uid === profileTargetUid) ||
+            (!m.uid && m.name === profileTarget)) {
+          if (m.avatarId) { avatarMapByUid[m.uid || profileTargetUid] = m.avatarId; paintAvatar($("pc-avatar"), m.name, m.uid); }
+          if (m.sig) $("pc-sig").textContent = m.sig;
           $("pc-status").innerHTML = m.online
             ? '<span class="on">● 在线</span>'
             : "离线" + (m.lastSeen ? " · 上次发言 " + new Date(m.lastSeen).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -5000,7 +5067,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       } else if (m.type === "fish_recent") {
         // v273 史诗+ 实时推送：播报条/列表即时更新，不等下次开面板
         renderTicker(m.recent || []);
-    if (detailName && !$("fish-detail").hidden) renderFishDetail();
+    if (detailName && $("fish-detail-modal").classList.contains("open")) renderFishDetail();
         if (window.__fishListPending) { const f = window.__fishListPending; window.__fishListPending = null; f(); }
       } else if (m.type === "fish_board") {
         applyFishBoard(m);
@@ -5037,15 +5104,25 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
         if (m.key) { identityKey = m.key; localStorage.setItem("chat-identity-key", m.key); }
       } else if (m.type === "you") {
         if (m.musicToken) musicToken = m.musicToken;
+        if (m.myUid) myUid = m.myUid;
         selfMemberUntil = m.memberUntil || 0;
         $("rail-checkin").classList.toggle("todo", !m.checkedToday);
         selfMemberLevel = m.member || 0;
+        const renamed = pendingRename && m.name === pendingRename.newName;
         if (m.name !== nameInput.value.trim()) {
           nameInput.value = m.name;
           localStorage.setItem("chat-name", m.name);
           log.innerHTML = ""; rowsById.clear(); lastRendered = null; lastDateLabel = "";
           historyCache.forEach((x) => addMsg(x, false));
           log.scrollTop = log.scrollHeight;
+        }
+        syncMeChip();
+        if (pendingRename) {
+          const save = pendingProfileSave;
+          pendingRename = null; pendingProfileSave = null;
+          if (renamed) send({ type: "rename_migrate", from: save && save.oldName || "" });
+          applyProfileSave(save);
+          toast(renamed ? "资料已保存，新昵称「" + m.name + "」" : "资料已保存", "ok");
         }
       } else if (m.type === "history") {
         // v273 断线重连标脏：面板开着单次刷新，关着下次打开加载一次（不重复拉）
@@ -5088,7 +5165,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
           const el = document.createElement("div");
           el.className = "sys";
           el.textContent = m.deleted ? "管理员删除了一条消息"
-            : (m.name === myName() ? "你" : m.name) + " 撤回了一条消息";
+            : (isMineMsg(m) ? "你" : m.name) + " 撤回了一条消息";
           rec.row.replaceWith(el);
           rowsById.set(m.msgId, { row: el, m: { ...rec.m, kind: m.deleted ? "deleted" : "recalled" } });
         }
@@ -5096,74 +5173,84 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
         const rec = rowsById.get(m.msgId);
         if (rec) { rec.m.reactions = m.reactions; renderReactions(rec.row, rec.m); }
       } else if (m.type === "presence") {
-        if (m.avatars) {
-          avatarMap = m.avatars;
-          document.querySelectorAll(".avatar[data-name], .o-avatar[data-name]").forEach((el) => {
-            if (el.dataset.name !== "系统") paintAvatar(el, el.dataset.name);
-          });
-          syncMeChip();
-        }
+        // v280 users[] 按 uid 一人一行（多标签去重、同名存量两人两行）；旧字段仅兜底
+        onlineUsers = Array.isArray(m.users) && m.users.length ? m.users
+          : (m.names || []).map((n) => ({ uid: null, name: n, sig: (m.sigs || {})[n] || "",
+              avatarId: (m.avatars || {})[n] || null, member: (m.members || {})[n] || 0,
+              cosmetic: (m.cosmetics || {})[n] || null, fishingUntil: (m.fishing || {})[n] || 0 }));
+        avatarMap = m.avatars || {};
         cosmeticsMap = m.cosmetics || {};
-        onlineNames = m.names;
-        window.__fishingUntil = m.fishing || {};
+        avatarMapByUid = {};
+        cosmeticsMapByUid = {};
+        for (const u of onlineUsers) {
+          if (u.uid && u.avatarId) avatarMapByUid[u.uid] = u.avatarId;
+          if (u.uid && u.cosmetic) cosmeticsMapByUid[u.uid] = u.cosmetic;
+        }
+        document.querySelectorAll(".avatar[data-name], .o-avatar[data-name]").forEach((el) => {
+          if (el.dataset.name !== "系统") paintAvatar(el, el.dataset.name, el.dataset.uid || null);
+        });
+        syncMeChip();
+        onlineNames = onlineUsers.map((u) => u.name);
+        window.__fishingUntil = {};
+        for (const u of onlineUsers) if (u.fishingUntil) window.__fishingUntil[u.uid || u.name] = u.fishingUntil;
         clearTimeout(window.__fishingTimer);
         const nextExpiry = Math.min(...Object.values(window.__fishingUntil).filter((t) => t > Date.now()), Infinity);
         if (nextExpiry !== Infinity) window.__fishingTimer = setTimeout(() => {
           document.querySelectorAll(".o-fishing").forEach((el) => {
-            if ((window.__fishingUntil[el.dataset.name] || 0) <= Date.now()) el.remove();
+            if ((window.__fishingUntil[el.dataset.uid || el.dataset.name] || 0) <= Date.now()) el.remove();
           });
         }, nextExpiry - Date.now() + 500);
-        onlineMembers = Array.isArray(m.members)
-          ? new Map(m.members.map((n) => [n, 1]))
-          : new Map(Object.entries(m.members || {}));
-        const stack = m.names.slice(0, 6).map((n) =>
-          '<i style="background:' + avatarColor(n) + '">' + ([...n][0] || "?").replace(/</g, "&lt;") + "</i>").join("");
+        onlineMembers = new Map(onlineUsers.filter((u) => u.member).map((u) => [u.uid || u.name, u.member]));
+        const stack = onlineUsers.slice(0, 6).map((u) =>
+          '<i style="background:' + avatarColor(u.name) + '">' + ([...u.name][0] || "?").replace(/</g, "&lt;") + "</i>").join("");
         presence.innerHTML = '<span class="stack">' + stack + "</span><b>" + m.count + "</b> 人在线";
         $("side-count").textContent = m.count + " 人在线 · 点击看资料卡";
         const list = $("online-list");
         list.innerHTML = "";
-        const sortedNames = [...m.names].sort((a, b) =>
-          (onlineMembers.get(b) || 0) - (onlineMembers.get(a) || 0));
-        for (const n of sortedNames) {
-          const lv = onlineMembers.get(n) || 0;
+        const sortedUsers = [...onlineUsers].sort((a, b) => (b.member || 0) - (a.member || 0));
+        for (const u of sortedUsers) {
+          const n = u.name, lv = u.member || 0;
+          const mine = isMineUid(u.uid, n);
           const row = document.createElement("div");
           row.className = "online-row" + (lv ? " lv" + lv : "");
+          if (u.uid) row.dataset.uid = u.uid;
           const av = document.createElement("div");
           av.className = "o-avatar";
-          paintAvatar(av, n);
-          applyFrame(av, n);
+          paintAvatar(av, n, u.uid);
+          applyFrame(av, n, u.uid);
           const nm = document.createElement("div");
           nm.className = "o-name" + (lv ? " lv" + lv : "");
           const nameText = document.createElement("span");
           nameText.className = "o-name-text";
           nameText.textContent = n;
-          if (!lv || lv < 2) applyNameStyle(nameText, n);
+          if (!lv || lv < 2) applyNameStyle(nameText, n, u.uid);
           nm.append(nameText);
-          if ((window.__fishingUntil || {})[n] > Date.now()) {
+          if (u.fishingUntil > Date.now()) {
             const fs = document.createElement("span");
-            fs.className = "o-fishing"; fs.dataset.name = n; fs.title = "钓鱼中"; fs.textContent = "🎣 钓鱼中";
+            fs.className = "o-fishing"; fs.dataset.name = n; if (u.uid) fs.dataset.uid = u.uid;
+            fs.title = "钓鱼中"; fs.textContent = "🎣 钓鱼中";
             nm.append(fs);
           }
           if (lv) nm.insertAdjacentHTML("beforeend", memberBadge(lv));
-          if (m.sigs && m.sigs[n]) {
+          if (u.sig) {
             const sg = document.createElement("span");
-            sg.className = "o-sig"; sg.textContent = m.sigs[n];
+            sg.className = "o-sig"; sg.textContent = u.sig;
             nm.append(sg);
           }
           row.append(av, nm);
-          if (n === myName()) {
+          if (mine) {
             const me = document.createElement("span");
             me.className = "o-me"; me.textContent = "我";
             row.append(me);
           }
-          if (n !== myName()) {
+          if (!mine && u.uid !== "bot") {
             const duel = document.createElement("button");
             duel.type = "button"; duel.className = "o-duel"; duel.textContent = "邀战";
-            duel.onclick = (ev) => { ev.stopPropagation(); send({ type: "battle_invite", target: n }); toast("已向 " + n + " 发起邀战，等对方同意…"); };
+            duel.onclick = (ev) => { ev.stopPropagation(); send({ type: "battle_invite", target: n, targetUid: u.uid || undefined }); toast("已向 " + n + " 发起邀战，等对方同意…"); };
             row.append(duel);
           }
-          row.onclick = () => { openProfile(n); $("sidebar").classList.remove("open"); };
-          row.ondblclick = () => { if (n !== myName()) send({ type: "poke", target: n }); };
+          row.onclick = () => { openProfile(n, u.uid); $("sidebar").classList.remove("open"); };
+          row.ondblclick = () => { if (!mine) send({ type: "poke", target: n, targetUid: u.uid || undefined }); };
           list.append(row);
         }
       } else if (m.type === "typing") {
@@ -5175,6 +5262,18 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
         clearTimeout(typingTimer);
         typingTimer = setTimeout(() => (typingEl.textContent = ""), 2500);
       } else if (m.type === "error") {
+        if (m.code === "name_taken" || m.code === "name_invalid") {
+          // 改名被拒：本地名不动，签名/头像等其他项照常保存，打开编辑器让用户换名
+          toast(m.text, "err");
+          const save = pendingProfileSave;
+          const triedName = pendingRename ? pendingRename.newName : myName();
+          pendingRename = null; pendingProfileSave = null;
+          if (save) applyProfileSave(save);
+          openMeEditor();
+          $("me-edit-name").value = triedName;
+          $("me-edit-name").select();
+          return;
+        }
         if (m.text === "管理员口令不对" && !adminRetried) {
           adminRetried = true;
           sessionStorage.removeItem("chat-admin-token");
@@ -5209,7 +5308,8 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     const at = textInput.value.match(/@([^\s@]*)$/);
     const box = $("mention-box");
     if (at) {
-      const cand = onlineNames.filter((n) => n !== myName() && n.includes(at[1]));
+      const cand = [...new Set(onlineUsers.filter((u) => !isMineUid(u.uid, u.name)).map((u) => u.name))]
+        .filter((n) => n.includes(at[1]));
       box.innerHTML = "";
       for (const n of cand) {
         const b = document.createElement("button");
@@ -5235,8 +5335,12 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     }
   });
   nameInput.addEventListener("change", () => {
-    localStorage.setItem("chat-name", nameInput.value.trim());
-    send({ type: "join" });
+    const newName = nameInput.value.trim();
+    if (newName && newName !== (localStorage.getItem("chat-name") || "")) {
+      pendingRename = { oldName: localStorage.getItem("chat-name") || "", newName };
+      nameInput.value = pendingRename.oldName;
+      send({ type: "join", name: newName });
+    }
   });
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -5339,7 +5443,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (!m.rows.length) list.innerHTML = '<p style="color:var(--muted);font-size:13px">还没有人签到，来做第一个吧</p>';
     m.rows.forEach((r, i) => {
       const row = document.createElement("div");
-      row.className = "board-row" + (i < 3 ? " top" + (i + 1) : "");
+      row.className = "board-row" + (i < 3 ? " top" + (i + 1) : "") + (isMineUid(r.uid, r.name) ? " mine" : "");
       const rank = document.createElement("span"); rank.className = "board-rank"; rank.textContent = i + 1;
       const name = document.createElement("span"); name.className = "board-name"; name.textContent = r.name;
       const streak = document.createElement("span"); streak.className = "board-streak";
@@ -5391,7 +5495,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   let SPOTS = [], SPOT_UP = [], SPOT_UNLOCK = [], BAITS = [], BAIT_PRICES = [];
   let SEASON_NAMES = [], SEASON_UP = [], ROD_COST = [], ROD_NAMES = [], ROD_MAX = 0; // ROD_MAX 由 fish-content.json 驱动
   let ROD_TRAITS = [], ROD_TRAIT_COSTS = [0, 200, 400], TREASURE_ALL = [], QUEST_TIERS = [], ACHIEVEMENTS = [];
-  const fishContentReady = fetch("/chat/fish-content.json?v=279").then((r) => r.json()).then((cfg) => {
+  const fishContentReady = fetch("/chat/fish-content.json?v=280").then((r) => r.json()).then((cfg) => {
     FISH_CONTENT = cfg;
     RARITY_LABELS = cfg.rarities.map((r) => r.label);
     RARITY_COLORS = cfg.rarities.map((r) => r.color);
@@ -5520,9 +5624,9 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
             heavy: (n, r) => ((r && r.heavy_fish) || "") + " " + n + " 斤" };
           for (const key of Object.keys(deltas)) {
             const rows = fishBoardCache.boards[key] || (fishBoardCache.boards[key] = []);
-            let row = rows.find((r) => r.name === myName());
+            let row = rows.find((r) => isMineUid(r.uid, r.name));
             if (!row && (key === "total" || deltas[key] > 0 || (key === "heavy" && m.weight > 0))) {
-              row = { name: myName(), v: "", n: 0, heavy_fish: null }; rows.push(row);
+              row = { name: myName(), uid: myUid, v: "", n: 0, heavy_fish: null }; rows.push(row);
             }
             if (!row) continue;
             if (row.n == null) row.n = parseFloat(row.v) || 0; // 旧缓存无数值字段时从文案解析
@@ -5534,8 +5638,8 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
             fishBoardCache.boards[key] = rows.slice(0, 10);
           }
           if (fishBoardCache.top) {
-            const t = fishBoardCache.top.find((r) => r.name === myName());
-            if (t) t.total = m.total; else fishBoardCache.top.push({ name: myName(), total: m.total });
+            const t = fishBoardCache.top.find((r) => isMineUid(r.uid, r.name));
+            if (t) t.total = m.total; else fishBoardCache.top.push({ name: myName(), uid: myUid, total: m.total });
             fishBoardCache.top.sort((x, y) => y.total - x.total);
             fishBoardCache.top = fishBoardCache.top.slice(0, 10);
           }
@@ -5562,7 +5666,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   // 补钓/重连标脏下次打开单次刷新，另有手动「↻ 刷新」。缓存只作首绘与重复打开渲染，
   // 每会话首次打开仍拉一次校准，已购态不会被旧缓存钉死。
   let fishBoardLoaded = false, fishBoardLoadingAt = 0, fishBoardCache = null;
-  const fishCacheKey = () => "chat-fish-panel-v279-" + CLIENT_ID;
+  const fishCacheKey = () => "chat-fish-panel-v280-" + CLIENT_ID;
   const beijingDayStr = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   function saveFishCache() {
     try {
@@ -5833,19 +5937,21 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   function openFishDetail(name) {
     detailName = name;
     const body = document.querySelector("#fish-modal .fs-body");
-    if ($("fish-detail").hidden && body) dexScrollTop = body.scrollTop;
+    if (!$("fish-detail-modal").classList.contains("open") && body) dexScrollTop = body.scrollTop;
     renderFishDetail();
-    $("fish-ach").hidden = true; $("dex-tabs").hidden = true; $("dex-grid").hidden = true;
-    $("fish-detail").hidden = false;
-    if (body) body.scrollTop = 0;
+    $("fish-detail-modal").classList.add("open");
+    $("fd-modal-box").scrollTop = 0;
+    $("fd-close").focus();
   }
   function closeFishDetail() {
     detailName = null;
-    $("fish-detail").hidden = true;
-    $("fish-ach").hidden = false; $("dex-tabs").hidden = false; $("dex-grid").hidden = false;
+    $("fish-detail-modal").classList.remove("open");
+    // 图鉴列表未被隐藏/重排，滚动与筛选原样保留；保险起见恢复记录的滚动位
     const body = document.querySelector("#fish-modal .fs-body");
-    if (body) body.scrollTop = dexScrollTop;
+    if (body && Math.abs(body.scrollTop - dexScrollTop) > 2) body.scrollTop = dexScrollTop;
   }
+  $("fd-close").onclick = closeFishDetail;
+  $("fd-mask").onclick = closeFishDetail;
   function renderFishDetail() {
     if (!detailName || !FISH_CONTENT) return;
     const order = dexOrder();
@@ -5870,9 +5976,10 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       '<article class="fd-card r' + rarity + (locked ? " locked" : "") + '"><div class="fd-inner">'
       + '<div class="fd-top"><button type="button" id="fd-back">‹ 图鉴</button>'
       + '<span class="fd-no">No.' + String(idx + 1).padStart(2, "0") + ' / ' + order.length + '</span></div>'
-      + '<div class="fd-stage"><span class="fd-badge no2">' + String(idx + 1).padStart(2, "0") + '</span>'
-      + '<span class="fd-badge coin">' + (locked ? "？" : (RARITY_PTS[rarity] || 0)) + '</span>'
-      + bubbles + '<div class="fd-art">' + fishArt(name, rarity) + '</div></div>'
+      + '<div class="fd-stage"><div class="fd-stage-clip">' + bubbles
+      + '<div class="fd-art">' + fishArt(name, rarity) + '</div></div>'
+      + '<span class="fd-badge no2">' + String(idx + 1).padStart(2, "0") + '</span>'
+      + '<span class="fd-badge fd-coin">' + (locked ? "？" : (RARITY_PTS[rarity] || 0)) + '</span></div>'
       + '<div class="fd-banner"><b>' + (locked ? "？？？" : name) + '</b>'
       + '<span class="fd-rar">' + RARITY_LABELS[rarity] + '</span><i class="fd-gem"></i></div>'
       + '<p class="fd-desc">' + (locked ? "尚未钓获。去它出没的水域试试运气吧。" : (FISH_DESC[name] || "")) + '</p>'
@@ -5894,14 +6001,15 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       + '</div><div class="fd-shine"></div></article>';
     $("fd-back").onclick = closeFishDetail;
     const pv = $("fd-prev"), nx = $("fd-next");
-    if (pv) pv.onclick = () => { if (idx > 0) { detailName = order[idx - 1][0]; renderFishDetail(); } };
-    if (nx) nx.onclick = () => { if (idx < order.length - 1) { detailName = order[idx + 1][0]; renderFishDetail(); } };
+    const goDetail = (i) => { detailName = order[i][0]; renderFishDetail(); $("fd-modal-box").scrollTop = 0; };
+    if (pv) pv.onclick = () => { if (idx > 0) goDetail(idx - 1); };
+    if (nx) nx.onclick = () => { if (idx < order.length - 1) goDetail(idx + 1); };
   }
   document.addEventListener("keydown", (e) => {
-    if (!detailName || $("fish-detail").hidden) return;
+    if (!detailName || !$("fish-detail-modal").classList.contains("open")) return;
     const order = dexOrder(); const idx = order.findIndex(([n]) => n === detailName);
-    if (e.key === "ArrowLeft" && idx > 0) { detailName = order[idx - 1][0]; renderFishDetail(); }
-    if (e.key === "ArrowRight" && idx < order.length - 1) { detailName = order[idx + 1][0]; renderFishDetail(); }
+    if (e.key === "ArrowLeft" && idx > 0) { detailName = order[idx - 1][0]; renderFishDetail(); $("fd-modal-box").scrollTop = 0; }
+    if (e.key === "ArrowRight" && idx < order.length - 1) { detailName = order[idx + 1][0]; renderFishDetail(); $("fd-modal-box").scrollTop = 0; }
     if (e.key === "Escape") closeFishDetail();
   });
   function renderTicker(items) {
@@ -6198,7 +6306,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (fishUiLoaded) return;
     fishUiLoaded = true;
     const sc = document.createElement("script");
-    sc.src = "/chat/fish-ui-assets.js?v=279";
+    sc.src = "/chat/fish-ui-assets.js?v=280";
     document.head.append(sc);
   }
   // 美术素材懒加载（插画 data URI 独立文件，打开玩法时才载）
@@ -6211,12 +6319,12 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
     const loadExpansionArt = () => {
       const scx = document.createElement("script");
-      scx.src = "/chat/art-expansion.js?v=279";
+      scx.src = "/chat/art-expansion.js?v=280";
       scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
       document.head.append(scx);
     };
     const sc = document.createElement("script");
-    sc.src = "/chat/art-data.js?v=279";
+    sc.src = "/chat/art-data.js?v=280";
     sc.onerror = loadExpansionArt;
     sc.onload = () => {
       loadExpansionArt();
@@ -6258,7 +6366,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=279").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=280").then((r) => r.update()).catch(() => {});
 </script>
 
 
