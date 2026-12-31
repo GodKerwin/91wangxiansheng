@@ -1,5 +1,5 @@
 // v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
-const VERSION = "2026-12-31.280";
+const VERSION = "2026-12-31.281";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
@@ -7,6 +7,7 @@ import { weekStartBeijing, addPoints as settleAddPoints, recordCatchAgg as settl
   insertSettleEvent, settlePending, pendingSettleCount, applySettlePayloads } from "./core/settle.js";
 import { runAggBackfill } from "./core/backfill.js";
 import { uidOf, runIdentityBackfill } from "./core/identity.js";
+import { mergeRecent, aggregateBroadcast, baseFish } from "./core/fish-broadcast.js";
 import { QuotaGovernor } from "./core/quota.js";
 import { fairQueue, advanceQueue } from "./modules/music.js";
 import { simulateBattle } from "./modules/battle.js";
@@ -619,26 +620,24 @@ export class ChatRoom {
     // 两处调用点都在 fish_catches 落库之后，冷加载 SELECT 能读到这些行，不新增行读。
     if (!this._recentCatches) return;
     for (const e of entries) if (e.rarity >= 3) this._recentCatches.unshift(e);
-    if (this._recentCatches.length > 24) this._recentCatches.length = 24;
+    // v281 原始池 24→64：24 条同人同鱼合并成 1 行时更早异人异鱼被截断看似遗漏；
+    // 补钓 ts 是模拟过去时刻，入池后按 ts 排序避免旧渔获插到 ticker 最前。
+    this._recentCatches.sort((a, b) => b.ts - a.ts);
+    if (this._recentCatches.length > 64) this._recentCatches.length = 64;
   }
   recentCatches() {
     if (!this._recentCatches) {
       this.metrics.cacheHit("fish", "recent_cache", false);
       this._recentCatches = this.db.queryAll("fish", "recent_cold_load",
-        "SELECT client_id, name, fish, rarity, weight, ts FROM fish_catches WHERE rarity >= 3 ORDER BY id DESC LIMIT 24");
+        "SELECT client_id, name, fish, rarity, weight, ts FROM fish_catches WHERE rarity >= 3 ORDER BY id DESC LIMIT 64");
     } else {
       this.metrics.cacheHit("fish", "recent_cache", true);
     }
-    const recent = [];
-    for (const r of this._recentCatches) {
-      if (r.rarity < 3) continue;
-      const uid = r.uid || uidOf(r.client_id);
-      const hit = recent.find((x) => x.uid === uid && x.name === r.name && x.fish === r.fish && Math.abs(x.ts - r.ts) < 300000);
-      if (hit) { hit.n++; hit.weight = Math.max(hit.weight, r.weight); }
-      else recent.push({ name: r.name, uid, fish: r.fish, rarity: r.rarity, weight: r.weight, ts: r.ts, n: 1 });
-      if (recent.length >= 8) break;
-    }
-    return recent;
+    // v281 合并口径与全房汇总统一（core/fish-broadcast）：uid+基础鱼种、
+    // 链式 5 分钟窗口、全量合并后截 8 行（旧逻辑词条不合并/锚点拆行/8行后丢计数）。
+    return mergeRecent(this._recentCatches.map((r) => ({
+      name: r.name, uid: r.uid || uidOf(r.client_id), fish: r.fish,
+      rarity: r.rarity, weight: r.weight, ts: r.ts })));
   }
   // Public boards: one shared 60s snapshot for the whole room, however
   // many users open the panel. Personal data is assembled separately.
@@ -704,6 +703,9 @@ export class ChatRoom {
     let at = this._fishFlushDue || 0;
     const end = musicEnd || (this._musicEndAt || 0);
     if (end && (!at || end < at)) at = end;
+    // v281 播报汇总到期也走统一 alarm（此前 alarm 不刷队列，安静时汇总无限
+    // 延迟、DO 回收即丢——注释写了 or by alarm 但实现没有）。
+    if (this._fishBcDue && (!at || this._fishBcDue < at)) at = this._fishBcDue;
     if (at > Date.now() && Math.abs((this._alarmAt || 0) - at) > 1000) {
       this._alarmAt = at;
       this.state.storage.setAlarm(at);
@@ -739,24 +741,53 @@ export class ChatRoom {
   // Fish broadcast throttle: first epic+ goes out immediately, further
   // catches within 60s aggregate into one summary (flushed on next catch
   // after the window or by alarm). Cuts room-wide sys messages + downlink.
-  fishBroadcast(name, label, fish, weight, pts) {
+  // v281 播报队列落 DO storage：DO 休眠后内存清零，alarm 唤醒的是新实例，
+  // 纯内存队列必丢（本地实测 alarm 到点 queue=0）。入队/刷出时写一份，
+  // alarm 与消息入口恢复。史诗才写，量级有界。
+  _fishBcPersist() {
+    try {
+      this.state.storage.put("fishBc", JSON.stringify(
+        { at: this._fishBcAt || 0, queue: this._fishBcQueue || [] }));
+    } catch {}
+  }
+  async _fishBcRestore() {
+    if (this._fishBcLoaded) return;
+    this._fishBcLoaded = true;
+    try {
+      const raw = await this.state.storage.get("fishBc");
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!this._fishBcAt && saved.at) this._fishBcAt = saved.at;
+      if ((!this._fishBcQueue || !this._fishBcQueue.length) && saved.queue && saved.queue.length) {
+        this._fishBcQueue = saved.queue;
+        this._fishBcDue = (saved.at || Date.now()) + 60000;
+      }
+    } catch {}
+  }
+  fishBroadcast(name, label, fish, weight, pts, opts = {}) {
     const now = Date.now();
+    const n = opts.n || 1;
     if (!this._fishBcAt || now - this._fishBcAt >= 60000) {
       if (this._fishBcQueue && this._fishBcQueue.length) this.flushFishBroadcast();
       this._fishBcAt = now;
-      this.sysMessage(name + " 钓到了【" + label + "】" + fish + "（" + weight + " 斤），+" + pts + " 积分", "poke");
+      this._fishBcPersist();
+      this.sysMessage(name + " 钓到了【" + label + "】" + fish + (n > 1 ? "×" + n : "") +
+        "（" + weight + " 斤），+" + pts + " 积分", "poke");
     } else {
-      (this._fishBcQueue = this._fishBcQueue || []).push({ name, label, fish });
+      (this._fishBcQueue = this._fishBcQueue || []).push(
+        { name, uid: opts.uid || null, label, rarity: opts.rarity || 3, fish, n });
+      // 窗口到期由 alarm 主动刷汇总，不等下一条史诗（安静时不遗漏）
+      this._fishBcPersist();
+      if (!this._fishBcDue) { this._fishBcDue = this._fishBcAt + 60000; this.scheduleAlarm(); }
     }
   }
   flushFishBroadcast() {
     const q = this._fishBcQueue || [];
     this._fishBcQueue = [];
+    this._fishBcDue = 0;
+    this._fishBcPersist();
     if (!q.length) return;
-    const by = new Map();
-    for (const e of q) { const k = e.name + "|" + e.fish; const v = by.get(k) || { ...e, n: 0 }; v.n++; by.set(k, v); }
-    const parts = [...by.values()].slice(0, 5).map((e) => e.name + "【" + e.label + "】" + e.fish + (e.n > 1 ? "×" + e.n : ""));
-    this.sysMessage("钓鱼播报：" + parts.join("、") + (by.size > 5 ? " 等" + by.size + "项" : ""), "poke", false);
+    this.sysMessage(aggregateBroadcast(q).text, "poke", false);
   }
   sysMessage(text, kind = "text", persist = true) {
     const now = Date.now();
@@ -779,9 +810,12 @@ export class ChatRoom {
 
   async alarm() {
     this.ensureInit();
+    await this._fishBcRestore();
     this.quotaTick();
     this.quota.maybeFlush(Date.now(), true);
     console.log(this.metrics.summaryLine());
+    if (this._fishBcQueue && this._fishBcQueue.length &&
+        this._fishBcDue && Date.now() >= this._fishBcDue - 500) this.flushFishBroadcast();
     if (this._fishFlushDue && Date.now() >= this._fishFlushDue - 500) {
       this._fishFlushDue = 0;
       this.flushFishBatch();
@@ -791,6 +825,7 @@ export class ChatRoom {
       this.advanceMusic();
     }
     if (this._fishBatch && this._fishBatch.size) this.scheduleFishFlush();
+    if (this._fishBcDue && this._fishBcDue > Date.now()) this.scheduleAlarm();
   }
 
   // 管理员 HTTP 端点内存限频：同 IP 失败 5 次锁 10 分钟（单 DO 实例内存态，
@@ -1120,6 +1155,9 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (!msg || typeof msg.type !== "string") return;
     this.ensureInit();
     this.quotaTick();
+    await this._fishBcRestore();
+    if (this._fishBcQueue && this._fishBcQueue.length && this._fishBcDue &&
+        Date.now() >= this._fishBcDue) this.flushFishBroadcast();
     this.metrics.request(msg.type);
     const att = ws.deserializeAttachment() || { name: "" };
     // v272 未 join 门禁：只接受 join/admin_login，其余一律拒绝。
@@ -1551,7 +1589,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       ws.send(JSON.stringify({ type: "fish_result", treasure, fish, rarity: tier.rarity, label: tier.label,
         weight, pts, points, total, gain, scoreGain: tier.pts * gain, quest: questNow, cooldown: luck === "blessing" ? 0 : 30, luck, quality, reaction: Math.max(0, reaction), trait, combo, weather: wx }));
       if (tier.rarity >= 3) {
-        this.fishBroadcast(att.name, tier.rarity === MYTHIC_CFG.rarity ? "✦神话降临✦" : tier.label, fish, weight, pts);
+        this.fishBroadcast(att.name, tier.rarity === MYTHIC_CFG.rarity ? "✦神话降临✦" : tier.label, fish, weight, pts,
+          { uid: att.uid, rarity: tier.rarity, n: gain }); // 分裂钩 ×3 与 ticker 计数一致
         // v273 史诗+ 实时推送最近上鱼列表（内存组装不查库），客户端播报条/列表即时更新，
         // 不再等下次开面板拉 fish_board。播报规则不变（仍只有史诗+）。
         this.broadcast({ type: "fish_recent", recent: this.recentCatches() });
@@ -1564,11 +1603,13 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!att.clientId) return;
       const now = Date.now();
       const gear = this.db.queryOne("fish", "select_fishers", "SELECT rod, bait, spot, rod_trait, last_cast, last_catchup, total, quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId);
-      if (!gear) return;
+      // v281 无渔夫/竿数不足也回空结果：客户端据此刷新离开计时，不反复重试；
+      // 前端 casts<2 不弹窗（离开≤90秒不弹的规则不变）。
+      if (!gear) { ws.send(JSON.stringify({ type: "fish_catchup_result", casts: 0, pts: 0, summary: null })); return; }
       // 服务端记账防伪：since 不得早于上次补钓结算/上次抛竿，防伪造古代时间刷补钓
       const since = Math.max(Math.min(Number(msg.since) || now, now), gear.last_catchup || 0, gear.last_cast || 0);
       const casts = Math.min(480, Math.floor((now - since) / 30000));
-      if (casts < 2) return;
+      if (casts < 2) { ws.send(JSON.stringify({ type: "fish_catchup_result", casts: 0, pts: 0, summary: null })); return; }
       const FISH = FISH_TIERS;
       const wx = fishWeather();
       const B = FISH_CONTENT.boost;
@@ -1636,11 +1677,30 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           applySettlePayloads(this.db, FISH_TIERS, att.clientId, att.name, [payload]);
         });
       }
-      this.pushRecent(catchRows.slice(-24).map((r) =>
+      // v281 补钓史诗全量入池（此前 slice(-24) 只取最后 24 竿，靠前史诗进不了
+      // 热缓存 ticker，直到重启冷加载才出现）+ 走全房系统播报（此前补钓完全
+      // 不播，与手动钓口径不一致）：同鱼聚合后逐组进首条立即/60秒汇总通道。
+      const epicRows = catchRows.filter((r) => r.rarity >= 3);
+      this.pushRecent(epicRows.map((r) =>
         ({ client_id: att.clientId, name: att.name, fish: r.fish, rarity: r.rarity, weight: r.weight, ts: r.ts })));
-      // v273 补钓含史诗+ 时推送最近上鱼（内存组装，不查库；冷缓存时 recentCatches 冷加载一次）
-      if (catchRows.some((r) => r.rarity >= 3))
+      if (epicRows.length) {
+        const groups = new Map();
+        for (const r of epicRows) {
+          const k = baseFish(r.fish);
+          const g = groups.get(k) || { fish: r.fish, rarity: r.rarity, weight: 0, pts: 0, n: 0 };
+          g.n++; g.pts += r.pts;
+          if (r.weight > g.weight) { g.weight = r.weight; g.fish = r.fish; }
+          g.rarity = Math.max(g.rarity, r.rarity);
+          groups.set(k, g);
+        }
+        for (const g of [...groups.values()].sort((a, b) => b.rarity - a.rarity)) {
+          const tier = FISH_TIERS.find((t) => t.rarity === g.rarity) || {};
+          this.fishBroadcast(att.name,
+            g.rarity === MYTHIC_CFG.rarity ? "✦神话降临✦" : tier.label,
+            g.fish, g.weight, g.pts, { uid: att.uid, rarity: g.rarity, n: g.n });
+        }
         this.broadcast({ type: "fish_recent", recent: this.recentCatches() });
+      }
       this.invalidatePersonal(att.clientId);
       this._boardCache = null;
       // v272 外出收获汇总卡数据：结算时顺手统计（aggEntries/treasureItems 已有），

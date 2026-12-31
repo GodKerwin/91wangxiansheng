@@ -4065,6 +4065,11 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       <li>遇到 bug 或想要新功能，点顶部「反馈」告诉房主</li>
     </ul>`;
   const HELP_LOG = `
+    <h4>2026-12-31 · 钓鱼播报合并与遗漏修复</h4>
+    <ul><li>同人同鱼合并口径统一：带词条与不带词条算同鱼合并（×N 取最大重量），相邻渔获都在 5 分钟内不再拆成两行；同名不同人不再误合并</li>
+    <li>挂机补钓的史诗以上渔获现在也进全房播报与播报条，不再遗漏；60 秒聚合汇总到点自动发出，不再等下一条史诗</li>
+    <li>播报规则不变：只有史诗及以上播报，稀有哪怕发光/棱彩也不播</li>
+    <li>挂机补钓修复：关页面重开、断线重连回来也会结算并弹出外出收获（此前只有切后台回来才触发，后台计时还会把离开时长刷没）</li></ul>
     <h4>2026-12-31 · 身份统一与图鉴详情弹窗</h4>
     <ul><li>身份以浏览器身份为准、昵称纯展示且全房唯一：改名被占用会明确提示；同名存量用户消息、在线列表、戳一戳/送礼/邀战不再串人；禁言后改名仍禁言</li>
     <li>头像、签名、戳一戳文案、擂台战绩跟随身份，改名后排行与资料自动跟随；找回码换浏览器可恢复资产与资料</li>
@@ -4920,6 +4925,9 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       sendBtn.disabled = false;
       send({ type: "join", lastId: lastMsgId });
       adminLogin();
+      // v281 重开页面/断线重连也结算挂机补钓（此前只有切后台回来一条路径，
+      // 关页面再回来永不结算、弹窗不出现）
+      setTimeout(() => { if (window.__maybeCatchup) window.__maybeCatchup(); }, 400);
       clearTimeout(stableTimer);
       stableTimer = setTimeout(() => { retry = 0; }, 30000); // stable 30s clears backoff
     };
@@ -5005,8 +5013,9 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
           if (fishBoardCache && fishBoardCache.me) fishBoardCache.me.total = m.total; }
         if (m.quest) fishQuest = m.quest;
         syncPoints(m.points); renderGear(); saveFishCache();
+        try { localStorage.setItem("fish-auto-ts", String(Date.now())); } catch (e) {}
         // v272 外出收获汇总卡（方案A+本段最佳高光）；无 summary 时回退旧 toast
-        if (m.summary && window.Swal) {
+        if (m.casts >= 2 && m.summary && window.Swal) {
           const esc = (x) => String(x).replace(/[<>&"]/g, (c) => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
           const s = m.summary;
           const mins = Math.round((s.awayMs || 0) / 60000);
@@ -5041,7 +5050,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
               + (rows ? '<div class="catchup-rows">' + rows + "</div>" : ""),
             confirmButtonText: "收下收获",
           });
-        } else {
+        } else if (m.casts >= 2) {
           toast("后台垂钓收获：" + m.casts + " 条鱼，+" + m.pts + " 积分" + (m.best ? "，最佳【" + RARITY_LABELS[m.best.rarity] + "】" + m.best.fish : ""));
         }
         markFishDirty(); // 补钓是真变化：开着单次刷新，关着下次打开加载一次
@@ -5262,6 +5271,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
         clearTimeout(typingTimer);
         typingTimer = setTimeout(() => (typingEl.textContent = ""), 2500);
       } else if (m.type === "error") {
+        if (m.quotaLevel >= 3 && window.__catchupRetry) window.__catchupRetry(); // 补钓被额度暂停：保留 ts 稍后重试
         if (m.code === "name_taken" || m.code === "name_invalid") {
           // 改名被拒：本地名不动，签名/头像等其他项照常保存，打开编辑器让用户换名
           toast(m.text, "err");
@@ -5495,7 +5505,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   let SPOTS = [], SPOT_UP = [], SPOT_UNLOCK = [], BAITS = [], BAIT_PRICES = [];
   let SEASON_NAMES = [], SEASON_UP = [], ROD_COST = [], ROD_NAMES = [], ROD_MAX = 0; // ROD_MAX 由 fish-content.json 驱动
   let ROD_TRAITS = [], ROD_TRAIT_COSTS = [0, 200, 400], TREASURE_ALL = [], QUEST_TIERS = [], ACHIEVEMENTS = [];
-  const fishContentReady = fetch("/chat/fish-content.json?v=280").then((r) => r.json()).then((cfg) => {
+  const fishContentReady = fetch("/chat/fish-content.json?v=281").then((r) => r.json()).then((cfg) => {
     FISH_CONTENT = cfg;
     RARITY_LABELS = cfg.rarities.map((r) => r.label);
     RARITY_COLORS = cfg.rarities.map((r) => r.color);
@@ -5666,7 +5676,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   // 补钓/重连标脏下次打开单次刷新，另有手动「↻ 刷新」。缓存只作首绘与重复打开渲染，
   // 每会话首次打开仍拉一次校准，已购态不会被旧缓存钉死。
   let fishBoardLoaded = false, fishBoardLoadingAt = 0, fishBoardCache = null;
-  const fishCacheKey = () => "chat-fish-panel-v280-" + CLIENT_ID;
+  const fishCacheKey = () => "chat-fish-panel-v281-" + CLIENT_ID;
   const beijingDayStr = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   function saveFishCache() {
     try {
@@ -6184,11 +6194,21 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   let fishPhaseSince = Date.now();
   function fishAutoLoop() {
     if (!fishAuto) return;
-    try { localStorage.setItem("fish-auto-ts", String(Date.now())); } catch (e) {}
+    // v281 ts 只在前台且无待结算离开时长时刷新：后台 timer 被节流仍会跑，
+    // 此前每跑一次就把 fish-auto-ts 刷成现在，回前台离开时长永远 <90 秒；
+    // 重开页面时 loop 首跑也会先刷 ts，必须先查离开时长再刷新。
+    const ts0 = Number(localStorage.getItem("fish-auto-ts") || 0);
+    const awayPending = ts0 && Date.now() - ts0 > 90000;
+    if (document.visibilityState === "visible" && !awayPending) {
+      try { localStorage.setItem("fish-auto-ts", String(Date.now())); } catch (e) {}
+    }
     if (fishPhase !== "idle" && Date.now() - fishPhaseSince > 15000) {
       fishPhase = "idle"; setPondPhase("idle"); clearTimeout(fishBiteTimer);
       const b = $("fish-cast"); b.disabled = false; b.classList.remove("reel", "waiting"); }
-    if (fishPhase === "idle" && Date.now() >= fishCooldownUntil) { const b = $("fish-cast"); b.disabled = false; fishPhaseSince = Date.now(); b.click(); }
+    // 离开时长待结算时先发补钓再抛竿，避免新竿 last_cast 钳掉离线时长
+    const awayTs = Number(localStorage.getItem("fish-auto-ts") || 0);
+    if (awayTs && Date.now() - awayTs > 90000 && catchupSentFor !== awayTs) maybeCatchup();
+    else if (fishPhase === "idle" && Date.now() >= fishCooldownUntil) { const b = $("fish-cast"); b.disabled = false; fishPhaseSince = Date.now(); b.click(); }
     fishAutoTimer = setTimeout(fishAutoLoop, 1200);
   }
   function setFishAuto(on) {
@@ -6201,11 +6221,23 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (fishAuto) fishAutoLoop();
   }
   $("fish-auto").onclick = () => setFishAuto(!fishAuto);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible" || !fishAuto) return;
+  // v281 补钓触发统一入口：切后台回来/重开页面/断线重连都走这里。
+  // ts 只在收到结算结果后刷新（见 fish_catchup_result）；ws 未连上时保留 ts
+  // 等 onopen 重试（此前无条件刷 ts，断线回来直接把离线时长清零）。
+  let catchupSentFor = 0;
+  function maybeCatchup() {
+    if (!fishAuto) return;
     const ts = Number(localStorage.getItem("fish-auto-ts") || 0);
-    if (ts && Date.now() - ts > 90000 && ws && ws.readyState === 1) { loadFishUi(); ws.send(JSON.stringify({ type: "fish_catchup", since: ts })); }
-    try { localStorage.setItem("fish-auto-ts", String(Date.now())); } catch (e) {}
+    if (!ts || Date.now() - ts <= 90000 || catchupSentFor === ts) return;
+    if (!ws || ws.readyState !== 1) return;
+    catchupSentFor = ts;
+    loadFishUi();
+    ws.send(JSON.stringify({ type: "fish_catchup", since: ts }));
+  }
+  window.__maybeCatchup = maybeCatchup;
+  window.__catchupRetry = () => { catchupSentFor = 0; };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") maybeCatchup();
   });
   try { if (localStorage.getItem("fish-auto") === "1") setFishAuto(true); } catch (e) {}
   const SHOP_ITEMS = [
@@ -6306,7 +6338,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (fishUiLoaded) return;
     fishUiLoaded = true;
     const sc = document.createElement("script");
-    sc.src = "/chat/fish-ui-assets.js?v=280";
+    sc.src = "/chat/fish-ui-assets.js?v=281";
     document.head.append(sc);
   }
   // 美术素材懒加载（插画 data URI 独立文件，打开玩法时才载）
@@ -6319,12 +6351,12 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
     const loadExpansionArt = () => {
       const scx = document.createElement("script");
-      scx.src = "/chat/art-expansion.js?v=280";
+      scx.src = "/chat/art-expansion.js?v=281";
       scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
       document.head.append(scx);
     };
     const sc = document.createElement("script");
-    sc.src = "/chat/art-data.js?v=280";
+    sc.src = "/chat/art-data.js?v=281";
     sc.onerror = loadExpansionArt;
     sc.onload = () => {
       loadExpansionArt();
@@ -6366,7 +6398,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=280").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=281").then((r) => r.update()).catch(() => {});
 </script>
 
 

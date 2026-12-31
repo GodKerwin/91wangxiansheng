@@ -259,7 +259,9 @@ const victimId = "qa-sec-victim-" + RUN;
   mark = c.inbox.length;
   c.send({ type: "fish_catchup", since: Date.now() - 60000 });
   await sleep(600);
-  ok("短离开不补钓不弹窗", !c.inbox.slice(mark).some((m) => m.type === "fish_catchup_result"));
+  // v281 短离开回空结果（casts=0，前端不弹窗），不再沉默导致客户端反复重试
+  const empty = c.inbox.slice(mark).find((m) => m.type === "fish_catchup_result");
+  ok("短离开不补钓不弹窗", !!empty && empty.casts === 0 && !empty.summary);
   c.ws.close();
 }
 
