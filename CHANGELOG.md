@@ -16,8 +16,17 @@
 
 ---
 
+## v282 — 2026-12-31（神话鱼单独播报专项）
+- commit: 未推送（VERSION `2026-12-31.282`，SW cache v118，无 schema 变更）
+- 背景: 用户问神话鱼是否播报。规则：播（rarity5>=3，标签✦神话降临✦，ticker+全房系统播报），且神话应单独具名、不被合并计数掩盖。
+- 审计结论（缺陷）: 三路径（手动 reel/补钓 catchup/分裂钩 gain）此前都进 ticker 与全房播报，但 60 秒窗口内神话会被延迟并合并进「钓鱼播报：」汇总行（虽具名、非单独播报）；ticker 只显示【神话】而非【✦神话降临✦】；mergeRecent 截 8 行时稍早神话会被 8 组更新史诗挤出。合并键 uid+基础鱼种下同人同神话鱼合并 ×N、异人不误合（保留）；降级阶梯只暂停新钓鱼操作（挂机/补钓 L3、手动抛竿 L4），已钓神话播报本身无 quota 门。
+- 做了什么: ①fishBroadcast 神话（rarity>=MYTHIC_CFG.rarity）绕过 60 秒聚合即时单独 sysMessage 具名播报，不入队、不与史诗合并、不重置史诗窗口；分裂钩/补钓同鱼多条以 ×N 具名。②flushFishBroadcast 存量队列（v281 持久化）含神话时单独刷出，其余才聚合。③ticker 轮播与最近上鱼列表 rarity5 显示【✦神话降临✦】。④mergeRecent 神话组不被 8 行截断吞（顶掉末位非神话组）。⑤站内更新日志同步；VERSION/?v=/SW cache/面板缓存 key 同步 v282。
+- 测试实测: qa/broadcast-test 新增神话断言（ticker 防截断/同人同神话 ×3/异人不误合/聚合具名排首/绕过聚合接线/存量队列单独刷/三路径标签与 n/ticker 标签/降级不吞）ALL PASS。本地 wrangler 真实结算集成（临时内容神话率 100%、测后还原，fresh persist）：补钓 240 竿神话逐组单独全房【✦神话降临✦】+fish_recent rarity5；紧随其后手动 reel 神话即时单独播（不被聚合吞）+ticker；分裂钩临时 luck split=100% 时手动神话 ×3 具名单独播。回归：broadcast/fish-detail(22)/fish-dynamic/fish-habitat/fish-panel-cache/fish-ui/profile-card-ui/fish-expansion-sim/theme/sync --check ALL PASS；正常内容集成 fish-test/fish-count-sync/recent-cache seed ALL PASS。
+- 未验证: 生产真实神话渔获（约 0.03%–0.05%/竿）待自然发生观察；浏览器截图未做（ticker 仅标签文案变更，静态断言覆盖）。
+- 回滚: 回 v281 后神话恢复 60 秒聚合汇总行为，数据无变更。
+
 ## v281 — 2026-12-31（钓鱼播报合并与遗漏修复）
-- commit: 未推送（VERSION `2026-12-31.281`，SW cache v117，无 schema 变更）
+- commit: `5ea95f0`（VERSION `2026-12-31.281`，SW cache v117，无 schema 变更；生产已上线）
 - 背景: 用户 16:41 反馈播报有的合并、有的不合并、还有遗漏（v280 已上线，故本修复独立成版）。规则不变：只有史诗及以上播报，稀有含发光/棱彩不播、无例外；ticker 同人同鱼 5 分钟合并 ×N 取最大重量；全房首条立即+60 秒聚合汇总不落库。
 - 根因（逐项本地复现）: ①真遗漏-汇总永不主动刷：fishBroadcast 注释写 flushed or by alarm，但 alarm() 根本不刷队列，安静时 60 秒汇总无限延迟、DO 回收即丢。②真遗漏-补钓不播：fish_catchup 完全不走 fishBroadcast，挂机补钓史诗只进 ticker 不进全房播报。③真遗漏-补钓入池截断：pushRecent 只取 catchRows.slice(-24) 最后 24 竿，靠前史诗进不了热缓存 ticker，重启冷加载才出现。④合并不一致：ticker 与汇总合并键都含词条全名，鲸鲨/棱彩鲸鲨不合并；汇总键 name|fish 同名两人误合并。⑤合并拆行/丢计数：ticker 窗口以最新条 ts 为锚（t/t-4分/t-8分拆 ×2+×1），且凑满 8 行即 break，后续可合并条被丢弃。⑥计数不一致：分裂钩 ×3 ticker 计 3、系统播报计 1。⑦看似遗漏：汇总只具名 5 项其余「等N项」；原始池 cap/LIMIT 24，同人同鱼刷屏时更早异人异鱼被截断。
 - 做了什么: ①补钓弹窗没出现（用户 16:46 续报）：触发只有 visibilitychange 一条路径——关页面重开/断线重连永不结算；后台节流 timer 每跑一次刷 fish-auto-ts，回前台离开时长永远 <90 秒；ws 断线回来时无条件刷 ts 把离线时长清零；重开时 auto loop 首跑先刷 ts。修：maybeCatchup 统一入口（切后台回来/ws onopen 重开重连/loop 待结算检查），ts 只在前台且无待结算时刷新、结算结果回来才刷新，额度 L3 暂停保留 ts 可重试，服务端无渔夫/竿数不足回空结果前端不弹窗。②播报队列落 DO storage：本地实测 alarm 到点时 DO 已休眠、唤醒新实例 queue=0，纯内存队列必丢；入队/刷出持久化、alarm 与消息入口恢复。③抽 src/core/fish-broadcast.js 纯逻辑，ticker 与汇总共用口径：合并键 uid+基础鱼种（剥词条前缀，展示最重全名）、链式 5 分钟窗口、全量合并后截 8 行；汇总按稀有度具名最多 8 项。播报队列到期走统一 alarm 主动刷（_fishBcDue 并入 scheduleAlarm）。补钓史诗全量入池+同鱼聚合逐组进首条/60秒通道；分裂钩播报带 ×gain。原始池 cap 与冷加载 LIMIT 24→64，入池按 ts 排序防补钓旧 ts 插队。站内更新日志同步。

@@ -103,5 +103,105 @@ ok("额度暂停可重试补钓", html.includes("__catchupRetry"));
 ok("服务端空补钓回结果不弹窗", src.includes('casts: 0, pts: 0, summary: null') && html.includes("m.casts >= 2 && m.summary"));
 ok("播报队列落 storage 防休眠丢失", src.includes('_fishBcPersist') && src.includes('storage.put("fishBc"') && src.includes("_fishBcRestore"));
 
+
+// ---- v282 神话鱼单独播报回归 ----
+// 规则：神话 rarity5 播，标签✦神话降临✦，ticker+全房；单独具名即时播，
+// 不进 60 秒聚合、不与史诗合并成汇总行、不被 ticker 8 行截断吞。
+{
+  const t = 200000000;
+  // ticker：8 组更新史诗也挤不掉稍早神话
+  const rows = [{ uid: "a", name: "甲", fish: "鲲", rarity: 5, weight: 9, ts: t - 9000 }];
+  for (let i = 0; i < 8; i++) rows.push({ uid: "u" + i, name: "人" + i, fish: "鱼" + i, rarity: 3, weight: 1, ts: t - i * 1000 });
+  let r = mergeRecent(rows);
+  ok("神话不被ticker 8行截断吞", r.length === 8 && r.some((x) => x.rarity === 5 && x.fish === "鲲"));
+  // 同人同神话鱼多次：uid+基础鱼种合并 ×N、rarity5 保留、展示最重全名
+  r = mergeRecent([
+    { uid: "a", name: "甲", fish: "棱彩鲲", rarity: 5, weight: 12, ts: t },
+    { uid: "a", name: "甲", fish: "鲲", rarity: 5, weight: 9, ts: t - 60000 },
+    { uid: "a", name: "甲", fish: "鲲", rarity: 5, weight: 8, ts: t - 120000 }]);
+  ok("同人同神话鱼合并×3具名", r.length === 1 && r[0].n === 3 && r[0].rarity === 5 && r[0].fish === "棱彩鲲");
+  // 异人同神话鱼不合并
+  r = mergeRecent([
+    { uid: "a", name: "甲", fish: "鲲", rarity: 5, weight: 9, ts: t },
+    { uid: "b", name: "乙", fish: "鲲", rarity: 5, weight: 8, ts: t - 1000 }]);
+  ok("异人神话不误合并", r.length === 2 && r.every((x) => x.rarity === 5));
+  // 存量聚合队列含神话时 aggregate 仍具名排首（flush 另单独刷，见下静态核）
+  const agg = aggregateBroadcast([
+    { name: "乙", uid: "b", label: "史诗", rarity: 3, fish: "鲥鱼", n: 1 },
+    { name: "甲", uid: "a", label: "✦神话降临✦", rarity: 5, fish: "鲲", n: 3 }]);
+  ok("聚合神话具名排首×3", agg.parts[0].includes("【✦神话降临✦】鲲×3"));
+  // 接线：神话绕过聚合队列即时单独播，且在入队逻辑之前 return
+  const fb = src.slice(src.indexOf("fishBroadcast(name"), src.indexOf("\n  flushFishBroadcast()"));
+  ok("神话绕过60秒聚合即时单独播",
+    fb.includes(">= MYTHIC_CFG.rarity") && fb.indexOf(">= MYTHIC_CFG.rarity") < fb.indexOf("_fishBcQueue = this._fishBcQueue || []")
+    && /MYTHIC_CFG\.rarity\) \{[\s\S]{0,300}?sysMessage[\s\S]{0,200}?return;/.test(fb));
+  ok("存量队列神话单独刷不并汇总", /flushFishBroadcast\(\) \{[\s\S]{0,900}?mythic[\s\S]{0,400}?aggregateBroadcast\(rest\)/.test(src));
+  // 三路径都带神话标签+rarity 进 fishBroadcast：手动/分裂钩（gain）/补钓
+  ok("手动+分裂钩神话标签与n=gain", src.includes('tier.rarity === MYTHIC_CFG.rarity ? "✦神话降临✦"') && src.includes("rarity: tier.rarity, n: gain"));
+  ok("补钓神话标签与分组n", src.includes('g.rarity === MYTHIC_CFG.rarity ? "✦神话降临✦"') && src.includes("rarity: g.rarity, n: g.n"));
+  // ticker 前端神话标签（轮播+列表两处）
+  ok("ticker神话标签✦神话降临✦", (html.match(/r\.rarity >= 5 \? "✦神话降临✦"/g) || []).length >= 2);
+  // 降级阶梯不吞已钓神话：fishBroadcast 本体无 quotaGate
+  ok("降级阶梯不吞神话播报", !fb.includes("quotaGate") && !fb.includes("quotaLevel"));
+}
+
+// ---- v282 神话集成（可选）：MYTHIC_WS=ws://127.0.0.1:8799/chat/ws 时跑 ----
+// 前置：本地 wrangler 临时内容神话率 100%（basePercent/capPercent=100，测后还原）；
+// MYTHIC_SPLIT=1 时另需 luck split below=100（手动分裂钩 ×3）。真实结算路径：
+// 手动 reel / 补钓 catchup 两用户先后钓神话，断言全房即时单独✦神话降临✦
+// （不合并成「钓鱼播报：」汇总行）+ fish_recent ticker 含 rarity5。
+if (process.env.MYTHIC_WS) {
+  const RUN = Date.now().toString(36);
+  const mk = (name, cid) => new Promise((res) => {
+    const ws = new WebSocket(process.env.MYTHIC_WS);
+    const inbox = [], waiters = [];
+    ws.onmessage = (e) => { const m = JSON.parse(e.data); inbox.push(m);
+      for (let i = waiters.length - 1; i >= 0; i--) if (waiters[i].pred(m)) { waiters[i].res(m); waiters.splice(i, 1); } };
+    ws.onopen = () => { ws.send(JSON.stringify({ type: "join", name, clientId: cid, identityKey: "" }));
+      res({ ws, inbox, send: (o) => ws.send(JSON.stringify(o)),
+        waitFrom: (mark, pred, ms = 20000) => new Promise((r2, rej) => {
+          const hit = inbox.slice(mark).find(pred); if (hit) return r2(hit);
+          const tm = setTimeout(() => rej(new Error("timeout")), ms);
+          waiters.push({ pred: (m) => inbox.indexOf(m) >= mark && pred(m), res: (m) => { clearTimeout(tm); r2(m); } }); }) }); };
+  });
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const a = await mk("神话甲" + RUN, "qa-mythic-a-" + RUN);
+  const b = await mk("神话乙" + RUN, "qa-mythic-b-" + RUN);
+  await a.waitFrom(0, (m) => m.type === "history");
+  await b.waitFrom(0, (m) => m.type === "history");
+  // 补钓路径：乙先建渔夫再补钓 2 小时（全神话），多组神话应逐条单独即时播
+  b.send({ type: "fish_gear" }); await b.waitFrom(0, (m) => m.type === "fish_gear");
+  let mark = a.inbox.length;
+  b.send({ type: "fish_catchup", since: Date.now() - 2 * 3600000 });
+  const cu = await b.waitFrom(0, (m) => m.type === "fish_catchup_result");
+  await sleep(800);
+  const cuMsgs = a.inbox.slice(mark).filter((m) => m.type === "msg" && m.name === "系统");
+  const cuMythic = cuMsgs.filter((m) => m.text.includes("【✦神话降临✦】"));
+  ok("补钓神话全房单独具名播报", cu.casts >= 100 && cuMythic.length >= 1
+    && cuMsgs.every((m) => !m.text.startsWith("钓鱼播报：")), cuMythic.map((m) => m.text).join(" | "));
+  const cuRecent = a.inbox.slice(mark).filter((m) => m.type === "fish_recent").pop();
+  ok("补钓神话进ticker rarity5", !!cuRecent && cuRecent.recent.some((r) => r.rarity === 5),
+    cuRecent ? JSON.stringify(cuRecent.recent.slice(0, 3)) : "no fish_recent");
+  // 手动路径：甲抛竿提竿（窗口内紧随补钓神话，旧逻辑会被聚合吞，须即时单独播）
+  mark = a.inbox.length;
+  a.send({ type: "fish_cast" });
+  const fw = await a.waitFrom(mark, (m) => m.type === "fish_wait");
+  await sleep(fw.biteMs + 150);
+  mark = b.inbox.length;
+  a.send({ type: "fish_reel" });
+  const fr = await a.waitFrom(0, (m) => m.type === "fish_result" && m.fish);
+  const sys = await b.waitFrom(mark, (m) => m.type === "msg" && m.name === "系统"
+    && m.text.includes("【✦神话降临✦】"), 5000).catch(() => null);
+  ok("手动神话即时单独全房播报", fr.rarity === 5 && !!sys && !sys.text.startsWith("钓鱼播报："),
+    sys ? sys.text : "no sys msg fish=" + fr.fish + " rarity=" + fr.rarity);
+  if (process.env.MYTHIC_SPLIT) {
+    ok("分裂钩神话×3具名", fr.gain === 3 && !!sys && sys.text.includes("×3"), sys ? sys.text : "");
+  }
+  const recent = b.inbox.slice(mark).filter((m) => m.type === "fish_recent").pop()
+    || a.inbox.filter((m) => m.type === "fish_recent").pop();
+  ok("手动神话进ticker rarity5", !!recent && recent.recent.some((r) => r.rarity === 5));
+  a.ws.close(); b.ws.close();
+}
+
 console.log(fail ? fail + " FAIL" : "ALL PASS");
 process.exit(fail ? 1 : 0);

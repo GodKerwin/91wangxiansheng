@@ -4065,6 +4065,8 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       <li>遇到 bug 或想要新功能，点顶部「反馈」告诉房主</li>
     </ul>`;
   const HELP_LOG = `
+    <h4>2026-12-31 · 神话鱼单独播报</h4>
+    <ul><li>钓到神话鱼（手动/挂机补钓/分裂钩多条）立即单独全房播报【✦神话降临✦】，不再等 60 秒聚合、也不与史诗合并成汇总行；播报条同样显示✦神话降临✦且不会被更新的史诗挤出列表</li></ul>
     <h4>2026-12-31 · 钓鱼播报合并与遗漏修复</h4>
     <ul><li>同人同鱼合并口径统一：带词条与不带词条算同鱼合并（×N 取最大重量），相邻渔获都在 5 分钟内不再拆成两行；同名不同人不再误合并</li>
     <li>挂机补钓的史诗以上渔获现在也进全房播报与播报条，不再遗漏；60 秒聚合汇总到点自动发出，不再等下一条史诗</li>
@@ -5505,7 +5507,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   let SPOTS = [], SPOT_UP = [], SPOT_UNLOCK = [], BAITS = [], BAIT_PRICES = [];
   let SEASON_NAMES = [], SEASON_UP = [], ROD_COST = [], ROD_NAMES = [], ROD_MAX = 0; // ROD_MAX 由 fish-content.json 驱动
   let ROD_TRAITS = [], ROD_TRAIT_COSTS = [0, 200, 400], TREASURE_ALL = [], QUEST_TIERS = [], ACHIEVEMENTS = [];
-  const fishContentReady = fetch("/chat/fish-content.json?v=281").then((r) => r.json()).then((cfg) => {
+  const fishContentReady = fetch("/chat/fish-content.json?v=282").then((r) => r.json()).then((cfg) => {
     FISH_CONTENT = cfg;
     RARITY_LABELS = cfg.rarities.map((r) => r.label);
     RARITY_COLORS = cfg.rarities.map((r) => r.color);
@@ -5676,7 +5678,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   // 补钓/重连标脏下次打开单次刷新，另有手动「↻ 刷新」。缓存只作首绘与重复打开渲染，
   // 每会话首次打开仍拉一次校准，已购态不会被旧缓存钉死。
   let fishBoardLoaded = false, fishBoardLoadingAt = 0, fishBoardCache = null;
-  const fishCacheKey = () => "chat-fish-panel-v281-" + CLIENT_ID;
+  const fishCacheKey = () => "chat-fish-panel-v282-" + CLIENT_ID;
   const beijingDayStr = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   function saveFishCache() {
     try {
@@ -6034,7 +6036,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
         tk.innerHTML = "";
         const lab = document.createElement("span"); lab.className = "tk-label"; lab.textContent = "史诗上鱼";
         const it = document.createElement("span"); it.className = "tk-item";
-        it.textContent = r.name + " · 【" + RARITY_LABELS[r.rarity] + "】" + r.fish + (r.n > 1 ? " ×" + r.n : "") + " · " + r.weight + " 斤";
+        it.textContent = r.name + " · 【" + (r.rarity >= 5 ? "✦神话降临✦" : RARITY_LABELS[r.rarity]) + "】" + r.fish + (r.n > 1 ? " ×" + r.n : "") + " · " + r.weight + " 斤";
         const more = document.createElement("span"); more.className = "tk-more"; more.textContent = "列表 ›";
         const x=document.createElement("span");x.className="tk-x";x.textContent="✕";x.title="关闭播报";x.onclick=(e)=>{e.stopPropagation();localStorage.setItem("fish-ticker-off","1");tk.style.display="none";clearInterval(window.__fishTkTimer);};tk.append(lab, it, more, x);
       };
@@ -6131,7 +6133,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     const items = window.__fishRecent || [];
     const html = items.length ? '<div style="text-align:left;font-size:14px">' + items.map((r) =>
       '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1px solid rgba(120,140,170,.2)"><span>'
-      + String(r.name).replace(/[<>&"]/g, (c) => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c])) + ' · <span class="rarity-' + r.rarity + '">【' + RARITY_LABELS[r.rarity] + '】' + String(r.fish).replace(/[<>&"]/g, (c) => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c])) + (r.n > 1 ? ' ×' + r.n : '')
+      + String(r.name).replace(/[<>&"]/g, (c) => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c])) + ' · <span class="rarity-' + r.rarity + '">【' + (r.rarity >= 5 ? "✦神话降临✦" : RARITY_LABELS[r.rarity]) + '】' + String(r.fish).replace(/[<>&"]/g, (c) => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c])) + (r.n > 1 ? ' ×' + r.n : '')
       + '</span></span><span>' + r.weight + ' 斤</span></div>').join("") + '</div>' : "暂无渔获";
     Swal.fire({ title: "最近上鱼", html, confirmButtonText: "关闭" });
   };
@@ -6338,7 +6340,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (fishUiLoaded) return;
     fishUiLoaded = true;
     const sc = document.createElement("script");
-    sc.src = "/chat/fish-ui-assets.js?v=281";
+    sc.src = "/chat/fish-ui-assets.js?v=282";
     document.head.append(sc);
   }
   // 美术素材懒加载（插画 data URI 独立文件，打开玩法时才载）
@@ -6351,12 +6353,12 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
     const loadExpansionArt = () => {
       const scx = document.createElement("script");
-      scx.src = "/chat/art-expansion.js?v=281";
+      scx.src = "/chat/art-expansion.js?v=282";
       scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
       document.head.append(scx);
     };
     const sc = document.createElement("script");
-    sc.src = "/chat/art-data.js?v=281";
+    sc.src = "/chat/art-data.js?v=282";
     sc.onerror = loadExpansionArt;
     sc.onload = () => {
       loadExpansionArt();
@@ -6398,7 +6400,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=281").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=282").then((r) => r.update()).catch(() => {});
 </script>
 
 

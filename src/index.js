@@ -1,5 +1,5 @@
 // v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
-const VERSION = "2026-12-31.281";
+const VERSION = "2026-12-31.282";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
@@ -767,6 +767,14 @@ export class ChatRoom {
   fishBroadcast(name, label, fish, weight, pts, opts = {}) {
     const now = Date.now();
     const n = opts.n || 1;
+    // v282 神话单独具名即时播报：不进 60 秒聚合队列、不与史诗合并成汇总行、
+    // 不重置史诗窗口（手动/补钓/分裂钩 gain 多条都走这里，×N 具名展示）。
+    // 降级阶梯只暂停新钓鱼操作，已钓到的神话播报不受降级门影响。
+    if ((opts.rarity || 0) >= MYTHIC_CFG.rarity) {
+      this.sysMessage(name + " 钓到了【" + label + "】" + fish + (n > 1 ? "×" + n : "") +
+        "（" + weight + " 斤），+" + pts + " 积分", "poke");
+      return;
+    }
     if (!this._fishBcAt || now - this._fishBcAt >= 60000) {
       if (this._fishBcQueue && this._fishBcQueue.length) this.flushFishBroadcast();
       this._fishBcAt = now;
@@ -787,7 +795,13 @@ export class ChatRoom {
     this._fishBcDue = 0;
     this._fishBcPersist();
     if (!q.length) return;
-    this.sysMessage(aggregateBroadcast(q).text, "poke", false);
+    // v282 存量队列（v281 持久化）里若有神话，单独具名刷出，不并入汇总行。
+    const mythic = q.filter((e) => (e.rarity || 0) >= MYTHIC_CFG.rarity);
+    const rest = q.filter((e) => (e.rarity || 0) < MYTHIC_CFG.rarity);
+    for (const e of mythic)
+      this.sysMessage(e.name + " 钓到了【" + e.label + "】" + e.fish +
+        ((e.n || 1) > 1 ? "×" + e.n : ""), "poke");
+    if (rest.length) this.sysMessage(aggregateBroadcast(rest).text, "poke", false);
   }
   sysMessage(text, kind = "text", persist = true) {
     const now = Date.now();

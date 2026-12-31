@@ -29,7 +29,16 @@ export function mergeRecent(rows, limit = 8) {
         rarity: r.rarity, weight: r.weight, ts: r.ts, lastTs: r.ts, n: 1 });
     }
   }
-  return groups.slice(0, limit).map(({ key, lastTs, ...rest }) => rest);
+  // v282 神话不被截断吞：8 行外有神话组时顶掉末位非神话组（同人同神话鱼
+  // 仍按 uid+基础鱼种合并 ×N 展示，不拆行刷屏）。
+  const picked = groups.slice(0, limit);
+  for (const g of groups.slice(limit)) {
+    if (g.rarity < 5) continue;
+    let idx = -1;
+    for (let i = picked.length - 1; i >= 0; i--) if (picked[i].rarity < 5) { idx = i; break; }
+    if (idx >= 0) picked[idx] = g; else if (picked.length < limit) picked.push(g);
+  }
+  return picked.map(({ key, lastTs, ...rest }) => rest);
 }
 
 // queue: 60 秒聚合队列条目 {name, uid, label, rarity, fish, n}
