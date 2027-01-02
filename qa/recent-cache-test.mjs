@@ -1,10 +1,11 @@
 // v273 最近上鱼缓存链路复现：部署/冷启动后先钓鱼再看列表。
 // 两阶段（中间重启 wrangler、同一 persist 目录，模拟 DO 冷启动）：
-//   PHASE=seed   node qa/recent-cache-test.mjs   # 补钓 2 小时种史诗进库
+//   PHASE=seed   node qa/recent-cache-test.mjs   # 用本地确定性神话配置种史诗进库（见下）
 //   PHASE=verify node qa/recent-cache-test.mjs   # 冷启动后先抛一竿，再开列表
 // 服务端需 LOCAL_DEV:1 + QA_METRICS:1（读 recent_cold_load 计量，证明只查库一次）。
 const URL_ = process.env.CHAT_WS || "ws://127.0.0.1:8799/chat/ws";
 const PHASE = process.env.PHASE || "seed";
+if (new URL(URL_).hostname !== "127.0.0.1") throw Error("local-only");
 let pass = 0, fail = 0;
 const ok = (n, c, extra = "") => { c ? pass++ : fail++; console.log((c ? "PASS " : "FAIL ") + n + (extra ? " " + extra : "")); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -51,10 +52,18 @@ async function coldLoadCount(c) {
 if (PHASE === "seed") {
   const c = await client("缓存种鱼甲" + RUN, "qa-recent-seed-" + RUN);
   await c.wait((m) => m.type === "history");
-  c.send({ type: "fish_gear" });
-  await c.wait((m) => m.type === "fish_gear");
+  // Seed with deterministic local content config (mythic rate=100%) only.
+  // No fake timestamp or production path. Restore temp config before verify.
+  c.send({ type: "fish_auto_set", enabled: true });
+  await c.wait((m) => m.type === "fish_auto_state" && m.enabled);
+  c.send({ type: "fish_cast" });
+  const w = await c.wait((m) => m.type === "fish_wait");
+  await sleep(w.biteMs+120);
+  c.send({ type: "fish_reel" });
+  await c.wait((m)=>m.type==="fish_result"&&m.fish);
+  await sleep(62000);
   const mark = c.inbox.length;
-  c.send({ type: "fish_catchup", since: Date.now() - 2 * 3600000 });
+  c.send({ type: "fish_catchup", since: 1 });
   const r = await c.waitFrom(mark, (m) => m.type === "fish_catchup_result");
   const epicN = (r.summary?.epic || []).reduce((a, e) => a + e.n, 0);
   ok("seed 补钓产生史诗+渔获入池", epicN > 0, "casts=" + r.casts + " epic=" + epicN);

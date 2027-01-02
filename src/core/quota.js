@@ -6,14 +6,12 @@
 // day (reset 00:00 UTC = 08:00 Beijing). Level is driven by the higher of
 // the read/write ratios: 0 <50%, 1 >=50%, 2 >=70%, 3 >=80%, 4 >=90%.
 //
-// Persistence is batched: pending is flushed when it reaches
-// FLUSH_READ_ROWS / FLUSH_WRITE_ROWS or FLUSH_INTERVAL_MS has elapsed
-// (checked at safe points via maybeFlush(), never inside a transaction
-// and never per SQL statement). A DO recycle therefore loses at most the
-// unflushed tail: < FLUSH_READ_ROWS reads and < FLUSH_WRITE_ROWS writes
-// plus whatever was in flight. That under-count is the documented bound;
-// it is never presented as a platform-exact total (other services on the
-// account and uncovered raw SQL are not visible here).
+// At event exit, persist every observed write-bearing event, plus large/aged
+// read-only batches. No per-statement SQL or keepalive. Small read-only tails
+// can still be lost on recycle; Cloudflare's account analytics remains the
+// source of truth for platform totals. Checkpoint overhead is conservatively
+// reserved (row + indexes) IN the persisted value, not left as a new tail.
+// This is an unreleased P0 candidate; pressure test on workerd before release.
 //
 // Recovery is stepwise: when the target level drops, the applied level
 // steps down one rung per stepDownMs cooldown (default 60s), so caches
@@ -34,6 +32,15 @@ export const WRITE_LIMIT = 100000;
 export const FLUSH_READ_ROWS = 5000;
 export const FLUSH_WRITE_ROWS = 200;
 export const FLUSH_INTERVAL_MS = 60000;
+// Current quota_daily has a TEXT primary key + updated_at index. Charge
+// up to 3 row writes and 4 reads per checkpoint conservatively before SQL;
+// if a measured cursor exceeds that allowance, retain the positive residual.
+export const CHECKPOINT_WRITE_RESERVE = 3;
+export const CHECKPOINT_HOT_WRITE_RESERVE = 1;
+// updated_at is an audit timestamp, not a cursor or scheduling field.
+// Refresh it coarsely so hot checkpoints do not touch its unused index.
+export const CHECKPOINT_STAMP_INTERVAL_MS = 600000;
+export const CHECKPOINT_READ_RESERVE = 4;
 export const DEFAULT_FLAGS = { degradeEnabled: true, boardSharedCache: true };
 const KNOWN_FLAGS = Object.keys(DEFAULT_FLAGS);
 
@@ -65,17 +72,22 @@ export class QuotaGovernor {
     this.flags = { ...DEFAULT_FLAGS };
     this.stepDownMs = 60000;
     this._flushing = false;
-    this._oldDayFlush = null; // {day, rowsRead, rowsWritten} after rollover
+    this._oldDayFlush = new Map();  // final totals awaiting persistence, by UTC day
+    this.checkpointFailed = false;
+    this.checkpoints = 0;
+    this.hasDailyRow = false;
+    this.dailyStamp = 0;
   }
 
   // Load persisted base + config once per DO instance. Pending observed
   // before load (schema DDL in the constructor) is kept and added on top.
   load(now = Date.now()) {
     if (this.loaded) return;
-    this.loaded = true;
     try {
       const row = this.db.queryOne("quota", "daily_load",
-        "SELECT rows_read, rows_written FROM quota_daily WHERE day = ?", this.day);
+        "SELECT rows_read, rows_written, updated_at FROM quota_daily WHERE day = ?", this.day);
+      this.hasDailyRow = !!row;
+      this.dailyStamp = row?.updated_at || 0;
       if (row) { this.baseRead = row.rows_read || 0; this.baseWrite = row.rows_written || 0; }
       for (const r of this.db.queryAll("quota", "config_load",
         "SELECT key, value FROM quota_config")) {
@@ -86,7 +98,13 @@ export class QuotaGovernor {
           try { this.flags = sanitizeFlags(JSON.parse(r.value)); } catch (e) {}
         }
       }
-    } catch (e) { /* tables appear with schema 20270104; degrade stays off-safe */ }
+      this.loaded = true;
+      this.checkpointFailed = false;
+    } catch (e) {
+      // Never overwrite an unreadable daily base with zero.
+      this.checkpointFailed = true;
+      return;
+    }
     this.level = this.targetLevel();
     this.levelChangedAt = now;
   }
@@ -95,20 +113,45 @@ export class QuotaGovernor {
   // must never run SQL itself (it can fire inside transactionSync).
   observe(rowsRead, rowsWritten, now = Date.now()) {
     try {
-      const day = utcDay(now);
-      if (day !== this.day) {
-        // UTC rollover: stash the old day's final total for the next
-        // safe flush, start the new day from zero immediately.
-        this._oldDayFlush = { day: this.day,
-          rowsRead: this.baseRead + this.pendingRead,
-          rowsWritten: this.baseWrite + this.pendingWrite };
-        this.day = day;
-        this.baseRead = 0; this.baseWrite = 0;
-        this.pendingRead = 0; this.pendingWrite = 0;
-      }
+      // Keep a synchronous checkpoint attributed to its selected UTC day,
+      // even if the wall clock crosses midnight during the SQL cursor.
+      if (!this._flushing) this.advanceDay(now);
       this.pendingRead += Math.max(0, Number(rowsRead) || 0);
       this.pendingWrite += Math.max(0, Number(rowsWritten) || 0);
     } catch (e) { /* quota must not affect business */ }
+  }
+
+  advanceDay(now = Date.now()) {
+    const day = utcDay(now);
+    // Asymmetric: an old event/test timestamp cannot roll a live day backwards.
+    if (day <= this.day) return false;
+    if (this.pendingRead || this.pendingWrite) {
+      this._oldDayFlush.set(this.day, { rowsRead: this.baseRead + this.pendingRead,
+        rowsWritten: this.baseWrite + this.pendingWrite });
+    }
+    this.day = day;
+    this.baseRead = this.baseWrite = this.pendingRead = this.pendingWrite = 0;
+    this.hasDailyRow = false;
+    this.dailyStamp = 0;
+    this.lastFlushAt = now;
+    return true;
+  }
+  // Hard reserve for a single expensive operation. Advisory estimates, not a
+  // platform-exact quota guarantee. Existing level gates are still enforced.
+  canAdmit({ rowsRead = 0, rowsWritten = 0 } = {}) {
+    if (!this.loaded || this.checkpointFailed) return false;
+    if (!this.degradeOn) return true;
+    const t = this.totals();
+    return t.rowsRead + rowsRead <= READ_LIMIT * 0.8 &&
+      t.rowsWritten + rowsWritten <= WRITE_LIMIT * 0.8;
+  }
+
+  // L3 can reserve one small durable claim without executing reward writes.
+  // Never accept a new reservation at L4 or when accounting is unreliable.
+  canReserveOffline() {
+    if (!this.loaded || this.checkpointFailed || this.level >= 4) return false;
+    const t = this.totals();
+    return t.rowsRead + 20 < READ_LIMIT * .9 && t.rowsWritten + 10 < WRITE_LIMIT * .9;
   }
 
   totals() {
@@ -126,11 +169,12 @@ export class QuotaGovernor {
   get degradeOn() { return this.enabled && this.flags.degradeEnabled; }
   targetLevel() {
     if (!this.degradeOn) return 0;
-    return levelForRatio(this.effectiveRatio());
+    return Math.max(levelForRatio(this.effectiveRatio()), this.checkpointFailed ? 3 : 0);
   }
   // Applied level after stepwise recovery. tick() advances recovery;
   // callers use this.level for gating.
   tick(now = Date.now()) {
+    this.advanceDay(now);
     const target = this.targetLevel();
     if (target > this.level) {
       this.level = target;
@@ -146,42 +190,65 @@ export class QuotaGovernor {
   }
 
   flushDue(now = Date.now()) {
-    return !!this._oldDayFlush ||
+    return this._oldDayFlush.size > 0 ||
       this.pendingRead >= FLUSH_READ_ROWS ||
       this.pendingWrite >= FLUSH_WRITE_ROWS ||
       ((this.pendingRead > 0 || this.pendingWrite > 0) &&
         now - this.lastFlushAt >= FLUSH_INTERVAL_MS);
   }
+  // Event-end checkpoint. Do not force writes for zero-cost events, or small
+  // read-only events. No new alarm, no extra transaction around business code.
+  finishEvent(now = Date.now()) {
+    if (!this.loaded) this.load(now);
+    return this.maybeFlush(now, this.pendingWrite > 0 || this.checkpointFailed);
+  }
+
+  // Record a conservative non-SQL storage charge (e.g. setAlarm/storage.put).
+  observeStorageWrite(now = Date.now()) { this.observe(0, 1, now); }
+
   // Safe-point flush: no-op inside a transaction or while flushing.
-  // Returns true when a write happened.
   maybeFlush(now = Date.now(), force = false) {
-    if (!this.loaded || this._flushing) return false;
-    if (this.db && this.db.txDepth > 0) return false;
+    if (!this.loaded || this._flushing || this.db?.txDepth > 0) return false;
+    this.advanceDay(now);
     if (!force && !this.flushDue(now)) return false;
-    if (!this._oldDayFlush && this.pendingRead === 0 && this.pendingWrite === 0) {
-      this.lastFlushAt = now;
-      return false;
-    }
+    if (!this._oldDayFlush.size && this.pendingRead === 0 && this.pendingWrite === 0) return false;
     this._flushing = true;
     try {
-      if (this._oldDayFlush) {
-        const old = this._oldDayFlush;
-        this._oldDayFlush = null;
-        this._upsertDaily(old.day, old.rowsRead, old.rowsWritten, now);
+      // Old-day writes run today and their cursor is observed in today's
+      // pending totals. Delete the recovery record only after success.
+      for (const [day, old] of this._oldDayFlush) {
+        this._upsertDaily(day, old.rowsRead, old.rowsWritten, now);
+        this._oldDayFlush.delete(day);
       }
       const pR = this.pendingRead, pW = this.pendingWrite;
-      const newBaseRead = this.baseRead + pR;
-      const newBaseWrite = this.baseWrite + pW;
-      this._upsertDaily(this.day, newBaseRead, newBaseWrite, now);
+      const newBaseRead = this.baseRead + pR + CHECKPOINT_READ_RESERVE;
+      const stampDue = !this.hasDailyRow || now - this.dailyStamp >= CHECKPOINT_STAMP_INTERVAL_MS;
+      const reserve = stampDue ? CHECKPOINT_WRITE_RESERVE : CHECKPOINT_HOT_WRITE_RESERVE;
+      const newBaseWrite = this.baseWrite + pW + reserve;
+      if (stampDue) {
+        this._upsertDaily(this.day, newBaseRead, newBaseWrite, now);
+        this.hasDailyRow = true;
+        this.dailyStamp = now;
+      } else {
+        // Touch only non-indexed totals; verifies that the row still exists.
+        const rows = this.db.execute("quota", "daily_flush",
+          "UPDATE quota_daily SET rows_read = ?, rows_written = ? WHERE day = ? RETURNING day",
+          newBaseRead, newBaseWrite, this.day);
+        if (!rows.length) { this.hasDailyRow = false; throw Error("quota daily row missing"); }
+      }
       this.baseRead = newBaseRead;
       this.baseWrite = newBaseWrite;
-      // Rows observed during the flush itself (its own upsert) stay
-      // pending for the next batch instead of being double counted.
-      this.pendingRead -= pR;
-      this.pendingWrite -= pW;
+      // onRecord saw the actual checkpoint. Only excess over the reserve
+      // remains pending. Otherwise this accounting write never causes its
+      // own recursive follow-up checkpoint.
+      this.pendingRead = Math.max(0, this.pendingRead - pR - CHECKPOINT_READ_RESERVE);
+      this.pendingWrite = Math.max(0, this.pendingWrite - pW - reserve);
       this.lastFlushAt = now;
+      this.checkpointFailed = false;
+      this.checkpoints++;
       return true;
     } catch (e) {
+      this.checkpointFailed = true;
       return false; // keep pending; retry at the next safe point
     } finally {
       this._flushing = false;
@@ -245,8 +312,9 @@ export class QuotaGovernor {
       pendingWrite: this.pendingWrite,
       stepDownMs: this.stepDownMs,
       recovering: target < this.level,
-      note: "instance-observed SQL only; unflushed tail < " + FLUSH_READ_ROWS +
-        "r/" + FLUSH_WRITE_ROWS + "w may be lost on recycle; platform total may differ",
+      checkpointFailed: this.checkpointFailed,
+      checkpoints: this.checkpoints,
+      note: "event-end write checkpoint with conservative self-cost; small read-only tails, abrupt termination and other account usage may differ from platform totals",
     };
   }
 }

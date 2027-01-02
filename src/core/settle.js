@@ -44,6 +44,7 @@ export function recordCatchAgg(db, tiers, clientId, name, entries) {
   // v269: legend 榜 = 传说及以上（rarity>=4，含神话），不能用 tiers.length-1（那会变成只数神话）。
   const ptsByRarity = Object.fromEntries(tiers.map((t) => [t.rarity, t.pts]));
   let total = 0, legend = 0, trait = 0, week = 0, score = 0, best = 0, heavy = 0, heavyFish = null;
+  const collection = [];
   for (const e of entries) {
     total += e.n;
     if (e.rarity >= 4) legend += e.n;
@@ -52,12 +53,20 @@ export function recordCatchAgg(db, tiers, clientId, name, entries) {
     score += (ptsByRarity[e.rarity] || 0) * e.n;
     best = Math.max(best, e.rarity);
     if (e.weight > heavy) { heavy = e.weight; heavyFish = e.fish; }
+    collection.push([clientId, e.fish, e.rarity, e.n, e.weight || 0, e.firstTs || e.ts || Date.now(), traitMaskOf(e.fish)]);
+  }
+  // 7 bind parameters per row; 12 rows stay below 100 and bounded SQL.
+  // A legacy NULL first_ts intentionally stays NULL for historical backfill.
+  for (let i = 0; i < collection.length; i += 12) {
+    const batch = collection.slice(i, i + 12);
     db.execute("fish", "collection_upsert",
-      "INSERT INTO fish_collection (client_id, fish, rarity, n, max_weight, first_ts, trait_mask) VALUES (?, ?, ?, ?, ?, ?, ?) " +
-      "ON CONFLICT(client_id, fish, rarity) DO UPDATE SET n = n + excluded.n, " +
+      "INSERT INTO fish_collection (client_id, fish, rarity, n, max_weight, first_ts, trait_mask) VALUES " +
+      batch.map(() => "(?,?,?,?,?,?,?)").join(",") +
+      " ON CONFLICT(client_id, fish, rarity) DO UPDATE SET n = n + excluded.n, " +
       "max_weight = MAX(COALESCE(max_weight, 0), excluded.max_weight), " +
+      "first_ts = CASE WHEN first_ts IS NULL THEN NULL ELSE MIN(first_ts, excluded.first_ts) END, " +
       "trait_mask = COALESCE(trait_mask, 0) | excluded.trait_mask",
-      clientId, e.fish, e.rarity, e.n, e.weight || 0, e.firstTs || e.ts || Date.now(), traitMaskOf(e.fish));
+      ...batch.flat());
   }
   db.execute("fish", "agg_upsert",
     "INSERT INTO fish_board_agg (client_id, name, total, legend, trait, heavy, heavy_fish, week_count, week_start, score, best) " +
@@ -82,10 +91,11 @@ function applyFisher(db, clientId, name, fisher) {
   if (!fisher) return;
   if (fisher.mode === "catchup") {
     db.execute("fish", "fisher_catchup",
-      "UPDATE fishers SET last_cast = ?, last_catchup = COALESCE(?, last_catchup), total = total + ?, best = MAX(best, ?), " +
+      "UPDATE fishers SET last_cast = MAX(COALESCE(last_cast,0), ?), last_catchup = MAX(COALESCE(last_catchup,0), COALESCE(?,0)), total = total + ?, best = MAX(best, ?), " +
       "quest_count = CASE WHEN quest_day = ? THEN quest_count + ? ELSE ? END, " +
       "quest_claimed = CASE WHEN quest_day = ? THEN quest_claimed ELSE 0 END, quest_day = ? WHERE client_id = ?",
-      fisher.now, fisher.final === false ? null : fisher.now, fisher.casts, fisher.best || 0,
+      fisher.final === false ? (fisher.cursor || fisher.now) : fisher.now,
+      fisher.final === false ? (fisher.cursor || null) : fisher.now, fisher.casts, fisher.best || 0,
       fisher.quest_day, fisher.casts, fisher.casts, fisher.quest_day, fisher.quest_day, clientId);
   } else {
     db.execute("fish", "fisher_upsert",
@@ -132,7 +142,7 @@ export function applySettlePayloads(db, tiers, clientId, name, payloads) {
 // Settle pending events (one client, or all when clientId is null).
 // Idempotent: settled flag is re-checked inside the applying transaction,
 // so running recovery twice pays once.
-export function settlePending(db, tiers, clientId = null) {
+export function settlePending(db, tiers, clientId = null, nameOverride = null) {
   const head = clientId
     ? db.queryAll("fish", "settle_pending_client",
         "SELECT event_id FROM fish_settle_events WHERE settled = 0 AND client_id = ? LIMIT 1",
@@ -155,7 +165,7 @@ export function settlePending(db, tiers, clientId = null) {
           "WHERE settled = 0 AND client_id = ? ORDER BY created, event_id LIMIT 80", cid);
         if (!rows.length) return 0;
         const payloads = rows.map((r) => JSON.parse(r.payload));
-        const name = payloads[payloads.length - 1].name || rows[rows.length - 1].name;
+        const name = nameOverride || payloads[payloads.length - 1].name || rows[rows.length - 1].name;
         applySettlePayloads(db, tiers, cid, name, payloads);
         const ids = rows.map((r) => r.event_id);
         db.execute("fish", "settle_mark",

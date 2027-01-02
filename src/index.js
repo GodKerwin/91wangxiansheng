@@ -1,14 +1,31 @@
 // v269：钓鱼扩展包 50 鱼/神话档（rebase 自 v268）。
-const VERSION = "2026-12-31.282";
+const VERSION = "2027-01-02.283";
 import FISH_CONTENT from "../content/fish-content.json";
 import { SqlMetrics } from "./core/metrics.js";
 import { Db } from "./core/database.js";
 import { weekStartBeijing, addPoints as settleAddPoints, recordCatchAgg as settleRecordCatchAgg,
-  insertSettleEvent, settlePending, pendingSettleCount, applySettlePayloads } from "./core/settle.js";
+  settlePending, pendingSettleCount } from "./core/settle.js";
 import { runAggBackfill } from "./core/backfill.js";
 import { uidOf, runIdentityBackfill } from "./core/identity.js";
+import { IdentityDirectory, renameDisplayProjections } from "./core/identity-directory.js";
+import { migrateChatIdentity, verifiedClient, reactionCounts, toggleReaction, deleteReactions, cleanupSystemDuplicates, handleReact } from "./modules/chat-reactions.js";
+import { handleFeedback, handleFeedbackList, handleFeedbackDone } from "./modules/chat-feedback.js";
+import { handleProfile } from "./modules/chat-profile.js";
+import { loadMusicState, publicMusicSnapshot } from "./modules/chat-music.js";
+import { pollSnapshots as pollSnapshotsRead, pollSnapshot as pollSnapshotRead, battleList as battleListRead, battleReplay as battleReplayRead } from "./modules/chat-poll-battle-read.js";
+import { historyPage as historyPageRead, historyAfter as historyAfterRead } from "./modules/chat-history-read.js";
+import { pushRecent as pushRecentRead, recentCatches as recentCatchesRead, publicBoards as publicBoardsRead, fishBoardPayload } from "./modules/chat-fish-board-read.js";
+import { memberRowRead, memberStatusRead, pointsBoardPayload, shopStatePayload } from "./modules/chat-points-shop-member-read.js";
 import { mergeRecent, aggregateBroadcast, baseFish } from "./core/fish-broadcast.js";
 import { QuotaGovernor } from "./core/quota.js";
+import { LegacyObservation } from "./core/legacy-observation.js";
+import { migrateMentions, verifyMentions, outboundMentions, parseStoredMentions } from "./core/mentions.js";
+import { hasSkipVoted, addSkipVote } from "./core/skip-votes.js";
+import { legacyExitSwitches, reconcileProfileLegacy, reconcileStatsLegacy, reconcilePunishmentLegacy, classifyCanonicalMissing } from "./core/legacy-exit.js";
+import { writeMuteDual, deleteMuteDual, writeBotStrikeDual, moveLegacyPunishmentOnRename, migratePunishmentQuarantine } from "./core/punishment.js";
+import { catchupWindow, autoState, setAutoState, migrateFishAuto, migrateOfflineCursor, AUTO_CAST_MS, offlineCastLimit } from "./modules/fish-auto.js";
+import { insertCatchDetails, catchupWritePlan, prepareOffline, readOfflinePending, freezeOffline, commitPreparedOffline } from "./modules/fish-persistence.js";
+import { MAX_PENDING_ONLINE_BATCHES, onlineBatchPolicy, batchDue, nextBatchDue, buildOnlineBatch, persistOnlineBatch, recoverOnlineBatches } from "./modules/fish-online-batch.js";
 import { fairQueue, advanceQueue } from "./modules/music.js";
 import { simulateBattle } from "./modules/battle.js";
 // Derived views over the single content source (content/fish-content.json)
@@ -165,16 +182,25 @@ export class ChatRoom {
     this.env = env;
     this.sql = state.storage.sql;
     this.metrics = new SqlMetrics();
+    this.legacyObs = new LegacyObservation(!(env && env.LEGACY_OBSERVATION === "0"));
     this.db = new Db(this.sql, this.metrics, (fn) => state.storage.transactionSync(fn));
     // v268 quota ladder: observe every metered statement (incl. schema
     // DDL below); persisted base/config load lazily in ensureInit.
     this.quota = new QuotaGovernor(this.db);
     this.db.onRecord = (module, rr, rw) => this.quota.observe(rr, rw);
+    this.db.legacyObs = this.legacyObs;
     // schema gate: wake reads 1 meta row, skips ~90 DDL. New table/col MUST bump version.
-    try {
-      const v = this.db.queryOne("schema", "version_check", "SELECT value FROM schema_meta WHERE key = 'version'");
-      if (v && Number(v.value) >= 20270108) return;
-    } catch (e) {}
+    let schemaVersion;
+    try { schemaVersion = this.db.queryOne("schema", "version_check", "SELECT value FROM schema_meta WHERE key = 'version'"); } catch (e) {}
+    if (schemaVersion && Number(schemaVersion.value) >= 20270117) return;
+    if (schemaVersion && Number(schemaVersion.value) >= 20270108) {
+      if (Number(schemaVersion.value) < 20270111) migrateFishAuto(this.db);
+      if (Number(schemaVersion.value) < 20270112) migrateChatIdentity(this.db);
+      migrateMentions(this.db);
+      migratePunishmentQuarantine(this.db);
+      migrateOfflineCursor(this.db);
+      return;
+    }
     this.db.execute("schema", "create", 
       "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL)"
     );
@@ -311,7 +337,11 @@ export class ChatRoom {
     if (!songCols.includes("client_id")) this.db.execute("schema", "alter", "ALTER TABLE song_log ADD COLUMN client_id TEXT");
     this.db.execute("schema", "create", "CREATE INDEX IF NOT EXISTS idx_song_log_client ON song_log(client_id, id DESC)");
     runIdentityBackfill(this.db);
-    this.db.execute("schema", "insert_schema_meta", "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', '20270108')");
+    migrateFishAuto(this.db);
+    migrateChatIdentity(this.db);
+    migrateMentions(this.db);
+    migratePunishmentQuarantine(this.db);
+    migrateOfflineCursor(this.db);
   }
 
   // 当前昵称是否只归本人（旧表清理防误删同名他人的兜底资料）
@@ -321,20 +351,12 @@ export class ChatRoom {
       "SELECT client_id FROM users WHERE name = ? LIMIT 2", att.name);
     return rows.every((r) => r.client_id === att.clientId);
   }
-  memberRow(clientId) {
-    if (!clientId) return null;
-    return this.db.queryOne("presence", "member_row",
-      "SELECT name, level, until FROM members WHERE client_id = ?", clientId);
-  }
-  memberUntil(clientId) {
-    const row = this.memberRow(clientId);
-    return row && row.until > Date.now() ? row.until : 0;
-  }
+  // Member status read path in chat-points-shop-member-read.js (batch7);
+  // order/claim writes stay in the room.
+  memberRow(clientId) { return memberRowRead(this.db, clientId); }
+  memberUntil(clientId) { return memberStatusRead(this.db, clientId).memberUntil || 0; }
   isMember(clientId) { return this.memberUntil(clientId) > 0; }
-  memberLevel(clientId) {
-    const row = this.memberRow(clientId);
-    return row && row.until > Date.now() ? Math.min(3, Math.max(1, row.level || 1)) : 0;
-  }
+  memberLevel(clientId) { return memberStatusRead(this.db, clientId).member; }
   // ---- v267 caches / recovery / metrics ----
   _capMap(map, cap) {
     while (map.size > cap) map.delete(map.keys().next().value);
@@ -357,60 +379,76 @@ export class ChatRoom {
       "SELECT client_id, uid, name, avatar_image_id, sig, poke_txt, created, last_seen FROM users WHERE client_id = ?",
       clientId);
   }
-  userByUid(uid) {
-    if (!uid || !/^[0-9a-f]{16}$/.test(uid)) return null;
-    return this.db.queryOne("identity", "user_by_uid",
-      "SELECT client_id, uid, name, avatar_image_id, sig, poke_txt FROM users WHERE uid = ? LIMIT 1", uid);
+  identityDirectory() {
+    if (!this._identityDirectory) this._identityDirectory = new IdentityDirectory(this.db, this.metrics);
+    return this._identityDirectory;
   }
-  // 目标解析：优先 targetUid（在线 attachment → users 表反查），回退昵称（旧客户端）。
-  // 返回 {clientId, uid, name, online} 或 null。名字仅展示，定位靠 uid/clientId。
+  userByUid(uid) { return this.identityDirectory().uid(uid); }
+  // A supplied UID is authoritative as a selector, never an authentication
+  // credential. Invalid/unknown UID must not fall through to a different name.
   resolveTarget(msg) {
     const targetUid = typeof msg.targetUid === "string" ? msg.targetUid : "";
     const targetName = clean(msg.target, MAX_NAME);
-    if (targetUid) {
-      for (const w of this.state.getWebSockets()) {
-        if (w.readyState !== 1) continue;
-        const a = w.deserializeAttachment();
-        if (a && a.uid === targetUid && a.name)
-          return { clientId: a.clientId || null, uid: targetUid, name: a.name, online: true };
-      }
-      const row = this.userByUid(targetUid);
-      if (row) return { clientId: row.client_id, uid: targetUid, name: row.name || targetName, online: false };
+    let row = null;
+    if (msg.targetUid != null && msg.targetUid !== "") {
+      row = this.userByUid(targetUid);
+      if (!row) return null;
+    } else {
       if (!targetName) return null;
+      const found = this.identityDirectory().name(targetName);
+      if (found.ambiguous) return null;
+      row = found.row;
     }
-    if (!targetName) return null;
-    for (const w of this.state.getWebSockets()) {
-      if (w.readyState !== 1) continue;
-      const a = w.deserializeAttachment();
-      if (a && a.name === targetName)
-        return { clientId: a.clientId || null, uid: a.uid || uidOf(a.clientId), name: targetName, online: true };
+    if (row) {
+      const online = this.state.getWebSockets().some(w => w.readyState === 1 &&
+        w.deserializeAttachment()?.clientId === row.client_id);
+      return {clientId:row.client_id,uid:row.uid||uidOf(row.client_id),name:row.name||targetName,online};
     }
-    const rows = this.db.queryAll("identity", "users_by_name",
-      "SELECT client_id, uid, name FROM users WHERE name = ? LIMIT 2", targetName);
-    if (rows.length === 1)
-      return { clientId: rows[0].client_id, uid: rows[0].uid || uidOf(rows[0].client_id), name: targetName, online: false };
-    // 重名存量且离线、又没带 uid：无法定位到人，只保留展示名（旧行为兜底）
-    return { clientId: null, uid: null, name: targetName, online: false, ambiguous: rows.length > 1 };
+    // Pre-clientId historical display and guest compatibility only.
+    const guests = this.state.getWebSockets().filter(w => w.readyState === 1)
+      .map(w => w.deserializeAttachment()).filter(a => a && !a.clientId && a.name === targetName);
+    if (guests.length > 1) return null;
+    return {clientId:null,uid:null,name:targetName,online:guests.length===1};
+  }
+  invalidateIdentityDisplay(clientId, oldName, newName) {
+    const uid = uidOf(clientId);
+    this.invalidatePresenceClient(clientId);
+    for (const cache of [this._profileCache,this._songCache]) if (cache) {
+      cache.delete(uid);
+      if (oldName) { cache.delete(oldName); cache.delete("name:"+oldName); }
+      if (newName) { cache.delete(newName); cache.delete("name:"+newName); }
+    }
   }
   invalidateMemberCache(clientId) {
     if (clientId && this._memberByClient) this._memberByClient.delete(clientId);
   }
-  // Once per DO instance, before serving: finish any interrupted backfill,
-  // then settle fishing events left pending by a recycle/deploy. Recovery
-  // is idempotent (settled flag re-checked in the applying transaction).
+  // General room init is independent of fishing recovery. A failed
+  // fishing journal load is NOT an empty cache; block affected asset paths
+  // and retry after 60s, while ordinary chat continues.
   ensureInit() {
-    if (this._initDone) return;
-    this._initDone = true;
-    try { this.quota.load(); } catch (e) { console.log("[quota] " + (e && e.message || e)); }
-    try { runAggBackfill(this.db, FISH_TIERS); } catch (e) { console.log("[backfill] " + (e && e.message || e)); }
-    try { runIdentityBackfill(this.db); } catch (e) { console.log("[identity-backfill] " + (e && e.message || e)); }
+    if (!this._initDone) {
+      this._initDone = true;
+      try { this.quota.load(); } catch (e) { console.log("[quota] " + (e && e.message || e)); }
+      try { runIdentityBackfill(this.db); } catch (e) { console.log("[identity-backfill] " + (e && e.message || e)); }
+    }
+    if (this._fishRecoveryReady || Date.now() < (this._fishRecoverRetry || 0)) return;
     try {
-      const r = settlePending(this.db, FISH_TIERS, null);
-      if (r.events) {
-        console.log("[settle-recovery] settled " + r.events + " events for " + r.clients.length + " clients");
-        for (const cid of r.clients) this.invalidatePersonal(cid);
+      if (!this._fishAggReady) {
+        const result = runAggBackfill(this.db, FISH_TIERS);
+        if (!result.done) throw Error("aggregate backfill incomplete");
+        this._fishAggReady = true;
       }
-    } catch (e) { console.log("[settle-recovery] " + (e && e.message || e)); }
+      this._fishBatch = recoverOnlineBatches(this.db, FISH_TIERS);
+      this._fishRecoveryReady = true;
+      this._fishRecoverRetry = 0;
+      this._fishFlushDue = nextBatchDue(this._fishBatch);
+    } catch (e) { this.fishRecoveryFailed(e); }
+  }
+  fishRecoveryFailed(e) {
+    this._fishRecoveryReady = false;
+    this._fishRecoverRetry = Date.now() + 60000;
+    this._fishFlushDue = this._fishRecoverRetry;
+    console.log("[settle-recovery] retry scheduled: " + (e && e.message || e));
   }
   metricsReport() {
     let pending = null;
@@ -425,19 +463,34 @@ export class ChatRoom {
       presenceCachedMembers: this._memberByClient ? this._memberByClient.size : 0,
       fishBatchClients: this._fishBatch ? this._fishBatch.size : 0,
       quota: this.quota.state(),
+      legacyObservation: this.legacyObs.report(),
+      legacyExit: legacyExitSwitches(this.env),
     };
   }
 
   // ---- v268 quota ladder wiring ----
-  // Safe-point tick: advance stepwise recovery, flush batched totals,
+  // Safe-point tick: advance stepwise recovery,
   // broadcast on level change. Called at message/fetch/alarm entry.
   quotaTick() {
     try {
       const changed = this.quota.tick();
-      this.quota.maybeFlush();
       if (changed) this.broadcast({ type: "quota_state", version: VERSION, quota: this.quota.state() });
       return changed;
     } catch (e) { return false; }
+  }
+  // All DO entrypoints share a single finish checkpoint. A finally block
+  // covers early returns and throws, including alarm/close settlements.
+  // It is intentionally not a timer and never interrupts an in-flight SQL transaction.
+  quotaFinish() {
+    if (!this._initDone) return;
+    try {
+      this.quota.finishEvent();
+      this.quotaTick();
+    } catch {}
+  }
+  async quotaEvent(handler) {
+    try { return await handler(); }
+    finally { this.quotaFinish(); }
   }
   quotaLevel() { return this.quota ? this.quota.level : 0; }
   // Gate a handler at/above minLevel. Admins bypass so the ladder can
@@ -463,106 +516,27 @@ export class ChatRoom {
     if (!clientId) return null;
     return this.db.queryOne("points", "row", "SELECT name, points, streak, last_day FROM points WHERE client_id = ?", clientId) || null;
   }
-  // Batch poll snapshots: query count is constant (polls IN + votes GROUP BY
-  // [+ my votes IN]) regardless of how many polls a history page contains.
-  // Ended polls are cached (final counts) with bounded size.
+  // Batch poll snapshots: read-only query in chat-poll-battle-read.js
+  // (batch4); ended-poll cache stays on the room instance.
   pollSnapshots(pollIds, clientId) {
-    const out = new Map();
-    const ids = [...new Set(pollIds.filter(Boolean).map(Number))];
-    if (!ids.length) return out;
     if (!this._pollCache) this._pollCache = new Map();
-    const need = [];
-    for (const id of ids) {
-      const cached = this._pollCache.get(id);
-      if (cached && !clientId) { out.set(id, cached); this.metrics.cacheHit("poll", "ended_snapshot", true); }
-      else need.push(id);
-    }
-    if (need.length) {
-      this.metrics.cacheHit("poll", "ended_snapshot", false);
-      const ph = need.map(() => "?").join(",");
-      const rows = this.db.queryAll("poll", "snapshot_batch_polls",
-        "SELECT id, creator, creator_client_id, question, options, created, ends FROM polls WHERE id IN (" + ph + ")", ...need);
-      const countsBy = new Map();
-      for (const v of this.db.queryAll("poll", "snapshot_batch_votes",
-        "SELECT poll_id, choice, COUNT(*) AS n FROM poll_votes WHERE poll_id IN (" + ph + ") GROUP BY poll_id, choice", ...need)) {
-        if (!countsBy.has(v.poll_id)) countsBy.set(v.poll_id, {});
-        countsBy.get(v.poll_id)[v.choice] = v.n;
-      }
-      const mineBy = new Map();
-      if (clientId) {
-        for (const v of this.db.queryAll("poll", "snapshot_batch_mine",
-          "SELECT poll_id, choice FROM poll_votes WHERE client_id = ? AND poll_id IN (" + ph + ")",
-          clientId, ...need)) mineBy.set(v.poll_id, v.choice);
-      }
-      for (const r of rows) {
-        const options = JSON.parse(r.options);
-        const raw = countsBy.get(r.id) || {};
-        const counts = options.map((_, i) => raw[i] || 0);
-        const snap = { id: r.id, creator: r.creator, creatorUid: uidOf(r.creator_client_id), question: r.question, options, counts,
-          total: counts.reduce((a, b) => a + b, 0), created: r.created, ends: r.ends,
-          myChoice: mineBy.has(r.id) ? mineBy.get(r.id) : null };
-        out.set(r.id, snap);
-        if (r.ends < Date.now() && !clientId) {
-          this._pollCache.set(r.id, snap);
-          this._capMap(this._pollCache, 100);
-        }
-      }
-    }
-    return out;
+    return pollSnapshotsRead(this.db, this.metrics, this._pollCache, (m, c) => this._capMap(m, c), pollIds, clientId);
   }
   pollSnapshot(pollId, clientId) {
-    return this.pollSnapshots([pollId], clientId).get(Number(pollId)) || null;
+    if (!this._pollCache) this._pollCache = new Map();
+    return pollSnapshotRead(this.db, this.metrics, this._pollCache, (m, c) => this._capMap(m, c), pollId, clientId);
   }
-  _historyRows(rows) {
-    const ids = rows.map((r) => r.id);
-    const reacts = ids.length ? this.db.queryAll("chat", "history_reactions",
-      "SELECT msg_id, emoji, COUNT(*) AS n FROM reactions WHERE msg_id IN (" +
-      ids.map(() => "?").join(",") + ") GROUP BY msg_id, emoji", ...ids) : [];
-    const byMsg = {};
-    for (const r of reacts) (byMsg[r.msg_id] ||= {})[r.emoji] = r.n;
-    const polls = this.pollSnapshots(rows.map((r) => r.poll_id), null);
-    return rows.map((r) => ({
-      id: r.id, name: r.name, uid: uidOf(r.client_id), text: r.text, ts: r.ts,
-      kind: r.deleted_by ? "deleted" : (r.recalled ? "recalled" : (r.kind || "text")),
-      imageId: r.image_id || null,
-      reply: r.reply_name ? { name: r.reply_name, text: r.reply_text, uid: r.reply_uid || null } : null,
-      reactions: byMsg[r.id] || {},
-      member: r.member || 0,
-      poll: r.poll_id ? (polls.get(r.poll_id) || null) : null,
-    }));
+  // History read-only queries in chat-history-read.js (batch5); deps keep
+  // ended-poll cache + identity directory room-owned.
+  _historyDeps() {
+    return { pollSnapshots: (ids, cid) => this.pollSnapshots(ids, cid),
+      identityDirectory: () => this.identityDirectory() };
   }
   history(limit = 40, beforeId = 0) {
-    const rows = (beforeId
-      ? this.db.queryAll("chat", "history_page",
-          "SELECT id, name, client_id, text, ts, kind, image_id, reply_name, reply_text, reply_uid, recalled, deleted_by, member, poll_id FROM messages WHERE id < ? ORDER BY id DESC LIMIT ?",
-          beforeId, limit)
-      : this.db.queryAll("chat", "history_latest",
-          "SELECT id, name, client_id, text, ts, kind, image_id, reply_name, reply_text, reply_uid, recalled, deleted_by, member, poll_id FROM messages ORDER BY id DESC LIMIT ?",
-          limit)).reverse();
-    return this._historyRows(rows);
+    return historyPageRead(this.db, this._historyDeps(), limit, beforeId);
   }
-  // Reconnect catch-up: only id > lastId (bounded page). Invalid cursor
-  // (pruned gap or future id after a reset) falls back to latest 40 + resync.
   historyAfter(lastId, limit = 50) {
-    const cap = Math.min(Math.max(Number(limit) || 50, 1), 50);
-    // Two PK-edge lookups (1 row each); MIN+MAX aggregate scans in SQLite.
-    const loRow = this.db.queryOne("chat", "history_bounds_lo",
-      "SELECT id FROM messages ORDER BY id ASC LIMIT 1");
-    const hiRow = this.db.queryOne("chat", "history_bounds_hi",
-      "SELECT id FROM messages ORDER BY id DESC LIMIT 1");
-    const lo = loRow && loRow.id, hi = hiRow && hiRow.id;
-    if (!hi || lastId > hi || (lo && lastId < lo - 1)) {
-      const messages = this.history(40);
-      return { messages, mode: "full", resync: true, hasMore: false,
-        lastId: messages.length ? messages[messages.length - 1].id : 0 };
-    }
-    const rows = this.db.queryAll("chat", "history_after",
-      "SELECT id, name, client_id, text, ts, kind, image_id, reply_name, reply_text, reply_uid, recalled, deleted_by, member, poll_id FROM messages WHERE id > ? ORDER BY id ASC LIMIT ?",
-      lastId, cap + 1);
-    const hasMore = rows.length > cap;
-    const page = hasMore ? rows.slice(0, cap) : rows;
-    return { messages: this._historyRows(page), mode: "after", resync: false, hasMore,
-      lastId: page.length ? page[page.length - 1].id : lastId };
+    return historyAfterRead(this.db, this._historyDeps(), lastId, limit);
   }
 
   prune() {
@@ -582,146 +556,87 @@ export class ChatRoom {
     } catch (e) {}
     const cut = maxId - KEEP_MESSAGES;
     if (cut > 0) {
-      this.db.execute("chat", "delete_reactions", "DELETE FROM reactions WHERE msg_id <= ?", cut);
-      this.db.execute("chat", "delete_messages", "DELETE FROM messages WHERE id <= ?", cut);
+      this.db.transaction("chat", "prune_messages", () => {
+        deleteReactions(this.db, cut, true);
+        this.db.execute("chat", "delete_messages", "DELETE FROM messages WHERE id <= ?", cut);
+      });
     }
   }
 
-  // v267 batch layer: catch details + settle events persist immediately
-  // (same txn); points/agg/fisher state apply on flush (<=10min, disconnect,
-  // or before spending) from the persisted events, marking them settled in
-  // the same transaction. A recycle before flush loses nothing: ensureInit
-  // recovery settles pending events exactly once on next wake.
-  flushFishBatch(clientId) {
-    // Fast path: after wake recovery, pending events exist only alongside an
-    // in-memory batch entry, so no-batch flush is zero SQL.
-    if (this._initDone && clientId && !(this._fishBatch && this._fishBatch.has(clientId)))
-      return { events: 0, clients: [] };
-    if (this._initDone && !clientId && !(this._fishBatch && this._fishBatch.size))
-      return { events: 0, clients: [] };
-    const hadBatch = !!(this._fishBatch && this._fishBatch.size);
-    if (clientId) {
-      const r = settlePending(this.db, FISH_TIERS, clientId);
-      if (this._fishBatch) this._fishBatch.delete(clientId);
-      if (r.events) this.invalidatePersonal(clientId);
+  // Each active batch is a durable journal mirror. Flush only requested
+  // or due clients; never discard unexamined/failed pending entries.
+  flushFishBatch(clientId, reschedule = true) {
+    if (!this._fishRecoveryReady) throw Error("fishing recovery pending");
+    if (!clientId) throw Error("clientId required for settlement");
+    const b = this._fishBatch?.get(clientId);
+    if (!b) return { events: 0, clients: [] };
+    try {
+      const currentName = this.identityDirectory().client(clientId)?.name;
+      const r = settlePending(this.db, FISH_TIERS, clientId, currentName || b.name);
+      if (!r.events) throw Error("durable fishing event absent");
+      this._fishBatch.delete(clientId);
+      this.invalidatePersonal(clientId);
+      this._boardCache = null;
+      this._pointsBoardCache = null;
+      if (reschedule) this.scheduleFishFlush();
       return r;
+    } catch(e) {
+      this.fishRecoveryFailed(e);
+      this.scheduleAlarm();
+      throw e;
     }
-    const r = settlePending(this.db, FISH_TIERS, null);
-    if (this._fishBatch) this._fishBatch.clear();
-    for (const cid of r.clients) this.invalidatePersonal(cid);
-    if (!hadBatch && !r.events) return r;
-    return r;
   }
-  // Recent catches: bounded in-memory list (24 raw), cold-loaded once,
-  // updated on every catch. Display collapse happens in fish_board.
-  pushRecent(entries) {
-    // v273 冷加载毒化修复：缓存未冷加载时不初始化空数组——否则 recentCatches()
-    // 误判缓存已热、永不查库，史诗播报条在 DO 重启后变空直至下次重启。
-    // 两处调用点都在 fish_catches 落库之后，冷加载 SELECT 能读到这些行，不新增行读。
-    if (!this._recentCatches) return;
-    for (const e of entries) if (e.rarity >= 3) this._recentCatches.unshift(e);
-    // v281 原始池 24→64：24 条同人同鱼合并成 1 行时更早异人异鱼被截断看似遗漏；
-    // 补钓 ts 是模拟过去时刻，入池后按 ts 排序避免旧渔获插到 ticker 最前。
-    this._recentCatches.sort((a, b) => b.ts - a.ts);
-    if (this._recentCatches.length > 64) this._recentCatches.length = 64;
-  }
-  recentCatches() {
-    if (!this._recentCatches) {
-      this.metrics.cacheHit("fish", "recent_cache", false);
-      this._recentCatches = this.db.queryAll("fish", "recent_cold_load",
-        "SELECT client_id, name, fish, rarity, weight, ts FROM fish_catches WHERE rarity >= 3 ORDER BY id DESC LIMIT 64");
-    } else {
-      this.metrics.cacheHit("fish", "recent_cache", true);
+  flushDueFishBatches(now = Date.now()) {
+    if (!this._fishRecoveryReady || !this._fishFlushDue || this._fishFlushDue > now) return;
+    for (const [cid,b] of this._fishBatch) {
+      if (!batchDue(b,now)) continue;
+      try { this.flushFishBatch(cid, false); } catch { return; }
     }
-    // v281 合并口径与全房汇总统一（core/fish-broadcast）：uid+基础鱼种、
-    // 链式 5 分钟窗口、全量合并后截 8 行（旧逻辑词条不合并/锚点拆行/8行后丢计数）。
-    return mergeRecent(this._recentCatches.map((r) => ({
-      name: r.name, uid: r.uid || uidOf(r.client_id), fish: r.fish,
-      rarity: r.rarity, weight: r.weight, ts: r.ts })));
+    this.scheduleFishFlush();
   }
-  // Public boards: one shared 60s snapshot for the whole room, however
-  // many users open the panel. Personal data is assembled separately.
-  publicBoards() {
-    const now = Date.now();
-    // L1+ extends the shared snapshot 60s -> 120s (TTL cap). The
-    // boardSharedCache grey flag off restores per-request rebuild.
-    const boardTtl = this.quotaLevel() >= 1 ? 120000 : 60000;
-    if (this.quota.flags.boardSharedCache &&
-        this._boardCache && now - this._boardCache.snapshotTs < boardTtl) {
-      this.metrics.cacheHit("fish", "board_public", true);
-      return this._boardCache;
-    }
-    this.metrics.cacheHit("fish", "board_public", false);
-    const wkNow = this.weekStartBeijing(now);
-    // v275 计数一致：榜单合并未结算 batch 增量（此前 agg 只在 flush 后更新，
-    // 挂机中榜单总条数比「我共钓」少最多 10 分钟的量）。batch 在内存，零新增 SQL。
-    const batchDelta = new Map();
-    if (this._fishBatch) for (const [cid, b] of this._fishBatch) {
-      const d = batchDelta.get(cid) || { name: b.name, total: 0, legend: 0, trait: 0, week_count: 0, score: 0, heavy: 0, heavy_fish: null };
-      for (const e of (b.aggEntries ? b.aggEntries.values() : [])) {
-        d.total += e.n; d.week_count += e.n;
-        if (e.rarity >= 4) d.legend += e.n;
-        if (/^(棱彩|发光|异色|闪光)/.test(e.fish)) d.trait += e.n;
-        d.score += ((FISH_TIERS.find((t) => t.rarity === e.rarity) || {}).pts || 0) * e.n;
-        if (e.weight > d.heavy) { d.heavy = e.weight; d.heavy_fish = e.fish; }
-      }
-      batchDelta.set(cid, d);
-    }
-    const boardQ = (col, fmt, where = "", args = []) => {
-      const rows = this.db.queryAll("fish", "board_public",
-        "SELECT client_id, name, total, best, " + col + " AS v, heavy_fish FROM fish_board_agg " + where +
-        " ORDER BY " + col + " DESC LIMIT 30", ...args);
-      const byName = new Map(rows.map((r) => [r.client_id, r]));
-      for (const [cid, d] of batchDelta) {
-        if (!byName.has(cid)) byName.set(cid, { client_id: cid, name: d.name, total: 0, best: 0, v: 0, heavy_fish: null });
-        const r = byName.get(cid); r.name = d.name;
-        if (col === "heavy") { if (d.heavy > r.v) { r.v = d.heavy; r.heavy_fish = d.heavy_fish; } }
-        else r.v += d[col] || 0;
-      }
-      return [...byName.values()].filter((r) => r.v > 0)
-        .sort((x, y) => y.v - x.v).slice(0, 10).map((r) => ({ name: r.name, uid: uidOf(r.client_id), v: fmt(r), n: r.v, heavy_fish: r.heavy_fish || null })); // v277 数值字段供前端钓获增量同步六榜自有行
-    };
-    const boards = {
-      total: boardQ("total", (r) => r.v + " 条"),
-      legend: boardQ("legend", (r) => r.v + " 条传说+"), // 传说及以上（含神话）
-      trait: boardQ("trait", (r) => r.v + " 条词条鱼"),
-      heavy: boardQ("heavy", (r) => (r.heavy_fish || "") + " " + r.v + " 斤"),
-      week: boardQ("week_count", (r) => "本周 " + r.v + " 条", "WHERE week_start = ?", [wkNow]),
-      score: boardQ("score", (r) => "渔获价值 " + r.v + " 分"),
-    };
-    const top = boards.total.map((r) => ({ name: r.name, uid: r.uid, total: parseInt(r.v) || 0 }));
-    this._boardCache = { boards, top, snapshotTs: now };
-    return this._boardCache;
+  // Fishing panel/boards read path in chat-fish-board-read.js (batch6);
+  // caches + pending batch stay room-owned state, deps injected here.
+  _fishBoardDeps(fishWeather) {
+    return { metrics: this.metrics, quotaLevel: () => this.quotaLevel(),
+      boardSharedCache: () => this.quota.flags.boardSharedCache,
+      weekStartBeijing: (now) => this.weekStartBeijing(now), tiers: FISH_TIERS,
+      pointsRow: (cid) => this.pointsRow(cid), capMap: (m, c) => this._capMap(m, c),
+      aliasRev: Object.fromEntries(FISH_CONTENT.species.filter((sp) => sp.alias).map((sp) => [sp.alias, sp.name])),
+      fishWeather };
   }
+  pushRecent(entries) { pushRecentRead(this, entries); }
+  recentCatches() { return recentCatchesRead(this.db, this._fishBoardDeps(), this); }
+  publicBoards() { return publicBoardsRead(this.db, this._fishBoardDeps(), this); }
   scheduleFishFlush() {
-    const due = Date.now() + 600000;
-    if (!this._fishFlushDue || this._fishFlushDue > due) this._fishFlushDue = due;
+    this._fishFlushDue = this._fishRecoveryReady ? nextBatchDue(this._fishBatch) : this._fishRecoverRetry||0;
     this.scheduleAlarm();
   }
-  // 统一 alarm：取音乐结束/钓鱼 flush 较早者，互不覆盖；时间未变不重复 setAlarm（每次约 1 行写）
+  // The persisted alarm may belong to music or broadcast. Only move it
+  // earlier; after it fires recompute all three deadlines. Do not overwrite
+  // an earlier alarm after hibernation, or re-write the same timestamp.
   scheduleAlarm(musicEnd) {
     let at = this._fishFlushDue || 0;
     const end = musicEnd || (this._musicEndAt || 0);
     if (end && (!at || end < at)) at = end;
-    // v281 播报汇总到期也走统一 alarm（此前 alarm 不刷队列，安静时汇总无限
-    // 延迟、DO 回收即丢——注释写了 or by alarm 但实现没有）。
     if (this._fishBcDue && (!at || this._fishBcDue < at)) at = this._fishBcDue;
-    if (at > Date.now() && Math.abs((this._alarmAt || 0) - at) > 1000) {
-      this._alarmAt = at;
-      this.state.storage.setAlarm(at);
-    }
+    if (!this._alarmKnown || !at) return;
+    if (at <= Date.now()) at = Date.now() + 60000; // overdue operations are processed at entry, fallback retry only
+    if (this._alarmAt && this._alarmAt <= at) return;
+    this._alarmAt = at;
+    this.state.storage.setAlarm(at).catch(e=>{
+      if(this._alarmAt===at) this._alarmAt=0;
+      console.log("[alarm] schedule failed: "+(e&&e.message||e));
+    });
+    this.quota.observeStorageWrite();
   }
-  music() {
-    const rows = this.db.queryAll("music", "select_music_state", "SELECT data FROM music_state WHERE id = 1");
-    if (!rows.length) return { current: null, queue: [], startedAt: 0, pausedAt: 0, playing: false };
-    return JSON.parse(rows[0].data);
-  }
+  music() { return loadMusicState(this.db); }
 
+  publicMusic(m = this.music()) { return publicMusicSnapshot(m); }
   saveMusic(m) {
     this.db.execute("music", "insert_music_state", "INSERT OR REPLACE INTO music_state (id, data) VALUES (1, ?)", JSON.stringify(m));
     this._musicEndAt = m.current && m.playing ? m.startedAt + (m.current.duration || 0) * 1000 : 0;
     this.scheduleAlarm(this._musicEndAt);
-    this.broadcast({ type: "music", version: VERSION, music: m });
+    this.broadcast({ type: "music", version: VERSION, music: this.publicMusic(m) });
   }
 
 
@@ -748,21 +663,30 @@ export class ChatRoom {
     try {
       this.state.storage.put("fishBc", JSON.stringify(
         { at: this._fishBcAt || 0, queue: this._fishBcQueue || [] }));
+      this.quota.observeStorageWrite();
     } catch {}
   }
   async _fishBcRestore() {
-    if (this._fishBcLoaded) return;
-    this._fishBcLoaded = true;
-    try {
-      const raw = await this.state.storage.get("fishBc");
-      if (!raw) return;
-      const saved = JSON.parse(raw);
-      if (!this._fishBcAt && saved.at) this._fishBcAt = saved.at;
-      if ((!this._fishBcQueue || !this._fishBcQueue.length) && saved.queue && saved.queue.length) {
-        this._fishBcQueue = saved.queue;
-        this._fishBcDue = (saved.at || Date.now()) + 60000;
-      }
-    } catch {}
+    if (this._fishRestorePromise) return this._fishRestorePromise;
+    this._fishRestorePromise = (async()=>{
+      // Read once per DO instance; pending deadline stays durable.
+      try { this._alarmAt = (await this.state.storage.getAlarm()) || 0; this._alarmKnown=true; }
+      catch(e) { this._alarmKnown=false; console.log("[alarm] restore failed: "+(e&&e.message||e)); }
+      try {
+        const raw = await this.state.storage.get("fishBc");
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (!this._fishBcAt && saved.at) this._fishBcAt = saved.at;
+          if ((!this._fishBcQueue || !this._fishBcQueue.length) && saved.queue && saved.queue.length) {
+            this._fishBcQueue = saved.queue;
+            this._fishBcDue = (saved.at || Date.now()) + 60000;
+          }
+        }
+      } catch {}
+      this.scheduleFishFlush();
+    })();
+    await this._fishRestorePromise;
+    if (!this._alarmKnown) this._fishRestorePromise=null;
   }
   fishBroadcast(name, label, fish, weight, pts, opts = {}) {
     const now = Date.now();
@@ -823,23 +747,21 @@ export class ChatRoom {
   }
 
   async alarm() {
+    return this.quotaEvent(() => this._alarm());
+  }
+  async _alarm() {
     this.ensureInit();
     await this._fishBcRestore();
+    this._alarmAt=0; this._alarmKnown=true;
     this.quotaTick();
-    this.quota.maybeFlush(Date.now(), true);
     console.log(this.metrics.summaryLine());
     if (this._fishBcQueue && this._fishBcQueue.length &&
         this._fishBcDue && Date.now() >= this._fishBcDue - 500) this.flushFishBroadcast();
-    if (this._fishFlushDue && Date.now() >= this._fishFlushDue - 500) {
-      this._fishFlushDue = 0;
-      this.flushFishBatch();
-    }
+    this.flushDueFishBatches();
     const m = this.music();
-    if (m.current && m.playing && Date.now() >= m.startedAt + (m.current.duration || 0) * 1000 - 500) {
-      this.advanceMusic();
-    }
-    if (this._fishBatch && this._fishBatch.size) this.scheduleFishFlush();
-    if (this._fishBcDue && this._fishBcDue > Date.now()) this.scheduleAlarm();
+    this._musicEndAt = m.current && m.playing ? m.startedAt + (m.current.duration || 0) * 1000 : 0;
+    if (this._musicEndAt && Date.now() >= this._musicEndAt - 500) this.advanceMusic();
+    this.scheduleFishFlush();
   }
 
   // 管理员 HTTP 端点内存限频：同 IP 失败 5 次锁 10 分钟（单 DO 实例内存态，
@@ -866,7 +788,12 @@ export class ChatRoom {
   }
 
   async fetch(request) {
+    return this.quotaEvent(() => this._fetch(request));
+  }
+  async _fetch(request) {
     this.ensureInit();
+    await this._fishBcRestore();
+    this.flushDueFishBatches();
     this.quotaTick();
     const url = new URL(request.url);
     if (url.pathname.endsWith("/announce") && request.method === "POST") {
@@ -894,11 +821,7 @@ export class ChatRoom {
         this.saveMusic({ current: null, queue: [], startedAt: 0, pausedAt: 0, playing: false, skipVotes: [] });
         return Response.json({ ok: true, cleared: true });
       }
-      const before = this.db.queryOne("chat", "select_messages", "SELECT COUNT(*) AS n FROM messages").n;
-      this.db.execute("chat", "delete_messages", `DELETE FROM messages WHERE name = '系统' AND id NOT IN
-        (SELECT MIN(id) FROM messages WHERE name = '系统' GROUP BY text)`);
-      const after = this.db.queryOne("chat", "select_messages", "SELECT COUNT(*) AS n FROM messages").n;
-      return Response.json({ ok: true, removed: before - after });
+      return Response.json({ ok: true, ...cleanupSystemDuplicates(this.db) });
     }
     if (url.pathname.endsWith("/metrics") && request.method === "POST") {
       let body;
@@ -1038,10 +961,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       for (let i = 0; i < legacyNames.length; i += 80) {
         const chunk = legacyNames.slice(i, i + 80);
         const ph = chunk.map(() => "?").join(",");
-        for (const r of this.db.queryAll("presence", "load_signatures",
-          "SELECT name, sig FROM signatures WHERE name IN (" + ph + ")", ...chunk)) legacySig[r.name] = r.sig;
-        for (const r of this.db.queryAll("presence", "load_avatars",
-          "SELECT name, image_id FROM avatars WHERE name IN (" + ph + ")", ...chunk)) legacyAvatar[r.name] = r.image_id;
+        const sigRows = this.db.queryAll("presence", "load_signatures",
+          "SELECT name, sig FROM signatures WHERE name IN (" + ph + ")", ...chunk);
+        for (const r of sigRows) legacySig[r.name] = r.sig;
+        this.legacyObs.count("signatures", "read_fallback", sigRows.length, chunk.length);
+        const avRows = this.db.queryAll("presence", "load_avatars",
+          "SELECT name, image_id FROM avatars WHERE name IN (" + ph + ")", ...chunk);
+        for (const r of avRows) legacyAvatar[r.name] = r.image_id;
+        this.legacyObs.count("avatars", "read_fallback", avRows.length, chunk.length);
       }
       for (const id of missing) {
         const u = users[id] || {};
@@ -1158,6 +1085,9 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
   }
 
   async webSocketMessage(ws, raw) {
+    return this.quotaEvent(() => this._webSocketMessage(ws, raw));
+  }
+  async _webSocketMessage(ws, raw) {
     // v272 消息大小上限：合法最大为 5MB 视频 base64 约 7M 字符，8M 硬顶先于 parse。
     if (typeof raw === "string" && raw.length > 8000000) return;
     let msg;
@@ -1170,6 +1100,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     this.ensureInit();
     this.quotaTick();
     await this._fishBcRestore();
+    this.flushDueFishBatches();
     if (this._fishBcQueue && this._fishBcQueue.length && this._fishBcDue &&
         Date.now() >= this._fishBcDue) this.flushFishBroadcast();
     this.metrics.request(msg.type);
@@ -1178,6 +1109,12 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     // 封堵未 join 先冒名（绕过保留名/封禁/重名检查冒充系统/机器人/他人）。
     if (!att.joinedName && msg.type !== "join" && msg.type !== "admin_login") {
       ws.send(JSON.stringify({ type: "error", text: "还没连上，稍后再试" }));
+      return;
+    }
+
+    if (!this._fishRecoveryReady && (msg.type.startsWith("fish_") || msg.type.startsWith("shop_") ||
+        msg.type === "checkin" || msg.type === "points_board")) {
+      ws.send(JSON.stringify({type:"error",code:"fish_recovery",text:"钓鱼资产正在恢复，请稍后重试，聊天不受影响"}));
       return;
     }
 
@@ -1299,15 +1236,28 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const sameJoin = att.joinedName === name && !!myClient;
       att.name = name;
       att.joinedName = name;
-      ws.serializeAttachment(att);
       if (myClient) {
         const nowJoin = Date.now();
-        // users 落行：改名/uid 变化/距上次活跃超 1 小时才真写，重连同名零行写。
-        this.db.execute("identity", "upsert_user",
+        // Rename commits the authority and every current-name projection together.
+        // A regular same-name join retains the previous single conditional write.
+        const writeUser = () => this.db.execute("identity", "upsert_user",
           "INSERT INTO users (client_id, uid, name, created, last_seen) VALUES (?, ?, ?, ?, ?) " +
           "ON CONFLICT(client_id) DO UPDATE SET uid = excluded.uid, name = excluded.name, last_seen = excluded.last_seen " +
           "WHERE users.name IS NOT excluded.name OR users.uid IS NOT excluded.uid OR users.last_seen < excluded.last_seen - 3600000",
           myClient, att.uid, name, nowJoin, nowJoin);
+        if (nameChanged) {
+          const oldUnique = this.nameUniqueTo({ clientId: myClient, name: prevUser.name });
+          this.db.transaction("identity","rename_user",()=>{
+            writeUser();
+            renameDisplayProjections(this.db,myClient,name);
+            moveLegacyPunishmentOnRename(this.db,{clientId:myClient,oldName:prevUser.name,newName:name,oldNameUnique:oldUnique});
+          });
+        }
+        else writeUser();
+        if (!prevUser || prevUser.name !== name || prevUser.uid !== att.uid) {
+          this.identityDirectory().changed({client_id:myClient,uid:att.uid,name});
+          this.invalidateIdentityDisplay(myClient,prevUser?.name,name);
+        }
         if (!prevUser) {
           // 回填未覆盖的存量用户（只在头像/签名/戳文案表里）：昵称唯一才迁入 users。
           const occ2 = this.db.queryAll("identity", "name_occupiers",
@@ -1319,22 +1269,29 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
               "SELECT sig FROM signatures WHERE name = ?", name);
             const pk = this.db.queryOne("identity", "legacy_poke",
               "SELECT txt FROM poke_texts WHERE name = ?", name);
+            this.legacyObs.count("avatars", "import_read", av ? 1 : 0);
+            this.legacyObs.count("signatures", "import_read", sg ? 1 : 0);
+            this.legacyObs.count("poke_texts", "import_read", pk ? 1 : 0);
             if (av || sg || pk) this.db.execute("identity", "legacy_import",
               "UPDATE users SET avatar_image_id = ?, sig = ?, poke_txt = ? WHERE client_id = ?",
               av ? av.image_id : null, sg ? sg.sig : null, pk ? pk.txt : null, myClient);
           }
         }
         if (nameChanged) {
-          // 排行/资产展示名跟随 clientId 改名（仅改名时写，合并在 join 一次完成）
-          this.db.execute("identity", "rename_fishers", "UPDATE fishers SET name = ? WHERE client_id = ? AND name <> ?", name, myClient, name);
-          this.db.execute("identity", "rename_cosmetics", "UPDATE cosmetics SET name = ? WHERE client_id = ? AND name <> ?", name, myClient, name);
-          this.db.execute("identity", "rename_agg", "UPDATE fish_board_agg SET name = ? WHERE client_id = ? AND name <> ?", name, myClient, name);
+          // Publish only after the transaction commits.
           this._boardCache = null;
           this._pointsBoardCache = null;
           if (this._profileCache) { this._profileCache.delete(prevUser.name); this._profileCache.delete(name); this._profileCache.delete(att.uid); }
           if (this._fishBatch && this._fishBatch.has(myClient)) this._fishBatch.get(myClient).name = name;
+          for (const other of this.state.getWebSockets()) {
+            if (other === ws || other.readyState !== 1) continue;
+            const a = other.deserializeAttachment();
+            if (a?.clientId !== myClient || a.verifiedClientId !== myClient) continue;
+            a.name = name; a.joinedName = name; other.serializeAttachment(a);
+          }
         }
       }
+      ws.serializeAttachment(att);
       const mrow = this.memberRow(myClient);
       const until = mrow && mrow.until > Date.now() ? mrow.until : 0;
       const myLevel = until ? Math.min(3, Math.max(1, mrow.level || 1)) : 0;
@@ -1350,10 +1307,16 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const batchPts = myClient && this._fishBatch && this._fishBatch.get(myClient);
       if (issuedIdentityKey) ws.send(JSON.stringify({ type: "identity_key", key: issuedIdentityKey }));
       const musicTok = await musicToken(this.env, Date.now() + 2 * 3600e3);
-      ws.send(JSON.stringify({ type: "you", name, myUid: att.uid, uid: att.uid, member: myLevel, memberUntil: until || null, musicToken: musicTok,
+      const fishAuto = autoState(this.db, myClient);
+      const youPayload = { type: "you", fishAuto, name, myUid: att.uid, uid: att.uid, member: myLevel, memberUntil: until || null, musicToken: musicTok,
         points: (prow ? prow.points : 0) + (batchPts ? batchPts.pointsDelta : 0),
         streak: prow ? prow.streak : 0,
-        checkedToday: !!prow && prow.last_day === this.beijingDay() }));
+        checkedToday: !!prow && prow.last_day === this.beijingDay() };
+      ws.send(JSON.stringify(youPayload));
+      if (nameChanged) for (const other of this.state.getWebSockets()) {
+        if (other !== ws && other.readyState === 1 && other.deserializeAttachment()?.verifiedClientId === myClient)
+          try { other.send(JSON.stringify(youPayload)); } catch {}
+      }
       // History: first join latest 40; reconnect with lastId only catch-up.
       try {
         const lastId = Math.max(0, Math.floor(Number(msg.lastId) || 0));
@@ -1362,7 +1325,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
               lastId: 0 };
         if (!lastId && hist.messages.length) hist.lastId = hist.messages[hist.messages.length - 1].id;
         ws.send(JSON.stringify({ type: "history", version: VERSION,
-          announcement: this.announcement(), music: this.music(), battle: this.battle(),
+          announcement: this.announcement(), music: this.publicMusic(), battle: this.battle(),
           quota: this.quota.state(),
           messages: hist.messages, mode: hist.mode, resync: hist.resync,
           hasMore: hist.hasMore, lastId: hist.lastId }));
@@ -1403,13 +1366,39 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       ws.send(JSON.stringify({ type: "metrics", version: VERSION, report: this.metricsReport() }));
       return;
     }
+    if (msg.type === "legacy_observation") {
+      // Admin only. No QA_METRICS bypass (ChatGPT CHANGES REQUESTED):
+      // observation evidence control must not be reachable by normal users
+      // even in local QA config; tests admin_login first.
+      if (!att.admin) {
+        ws.send(JSON.stringify({ type: "error", text: "没有管理员权限" }));
+        return;
+      }
+      if (typeof msg.enabled === "boolean") this.legacyObs.setEnabled(msg.enabled);
+      ws.send(JSON.stringify({ type: "legacy_observation", version: VERSION, report: this.legacyObs.report() }));
+      return;
+    }
+    if (msg.type === "legacy_reconcile") {
+      // Admin-only exit-preparation reconciliation: counts only, no
+      // behavior change, never stops dual-write/read or drops anything.
+      if (!att.admin) {
+        ws.send(JSON.stringify({ type: "error", text: "没有管理员权限" }));
+        return;
+      }
+      const profile = reconcileProfileLegacy(this.db), stats = reconcileStatsLegacy(this.db),
+        punishment = reconcilePunishmentLegacy(this.db);
+      ws.send(JSON.stringify({ type: "legacy_reconcile", version: VERSION,
+        switches: legacyExitSwitches(this.env), profile, stats, punishment,
+        canonicalMissingClasses: classifyCanonicalMissing({ profile, stats, punishment }) }));
+      return;
+    }
     if (msg.type === "history_after") {
       if (!this.rateOk(ws, att, "histAt", 30, 60000)) return;
       const lastId = Math.max(0, Math.floor(Number(msg.lastId) || 0));
       if (!lastId) return;
       const hist = this.historyAfter(lastId, 50);
       ws.send(JSON.stringify({ type: "history", version: VERSION,
-        announcement: this.announcement(), music: this.music(), battle: this.battle(),
+        announcement: this.announcement(), music: this.publicMusic(), battle: this.battle(),
         quota: this.quota.state(),
         messages: hist.messages, mode: hist.mode, resync: hist.resync,
         hasMore: hist.hasMore, lastId: hist.lastId }));
@@ -1428,8 +1417,9 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (msg.type === "fish_gear") {
       if ((msg.action === "buy_rod" || msg.action === "buy_bait") &&
           this.quotaGate(ws, att, 4, "钓鱼装备购买")) return;
-      this.flushFishBatch(att.clientId); // flush before read/spend
       if (!att.clientId) return;
+      const gearMutation = ["buy_rod","buy_bait","set_spot"].includes(msg.action);
+      if (gearMutation) this.flushFishBatch(att.clientId);
       this.db.execute("fish", "insert_fishers", "INSERT INTO fishers (client_id, name, last_cast, total, best) VALUES (?, ?, 0, 0, 0) ON CONFLICT(client_id) DO NOTHING", att.clientId, att.name);
       const g = this.db.queryOne("fish", "select_fishers", "SELECT total, rod, bait, spot, bait_owned FROM fishers WHERE client_id = ?", att.clientId);
       const prow = this.pointsRow(att.clientId);
@@ -1462,7 +1452,9 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         this.db.execute("fish", "update_fishers", "UPDATE fishers SET spot = ? WHERE client_id = ?", msg.spot, att.clientId);
       }
       const g2 = this.db.queryOne("fish", "select_fishers", "SELECT total, rod, bait, spot, rod_trait, bait_owned FROM fishers WHERE client_id = ?", att.clientId);
-      this.invalidatePersonal(att.clientId);
+      const gearBatch = this._fishBatch?.get(att.clientId);
+      if (gearBatch) { g2.total = gearBatch.total; points += gearBatch.pointsDelta; }
+      if (gearMutation) this.invalidatePersonal(att.clientId);
       ws.send(JSON.stringify({ type: "fish_gear", gear: g2, points, weather: fishWeather() }));
       return;
     }
@@ -1504,7 +1496,16 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       if (!pending) return;
       this.fishPending.delete(att.clientId);
       const reaction = now - pending.biteAt;
-      const batchPrev = this._fishBatch && this._fishBatch.get(att.clientId);
+      let batchPrev = this._fishBatch?.get(att.clientId);
+      const qday = new Date(now + 8*3600e3).toISOString().slice(0,10);
+      if (batchPrev && (batchDue(batchPrev,now) || batchPrev.quest_day!==qday)) {
+        this.flushFishBatch(att.clientId);
+        batchPrev=null;
+      }
+      if (!batchPrev && this._fishBatch.size >= MAX_PENDING_ONLINE_BATCHES) {
+        ws.send(JSON.stringify({type:"error",code:"fish_batch_capacity",text:"结算队列暂满，请稍后再钓"}));
+        return;
+      }
       // No batch: one combined fisher row. With batch: zero SQL until the
       // detail+settle-event transaction (gear/points base cached in batch).
       const fDb = batchPrev ? null : this.db.queryOne("fish", "reel_fisher",
@@ -1548,7 +1549,6 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const total = (f ? f.total : 0) + (luck === "split" ? 3 : 1);
       const best = Math.max(f ? f.best : 0, tier.rarity);
       const combo = quality === "perfect" ? (gear.combo || 0) + 1 : 0;
-      const qday = new Date(now + 8*3600e3).toISOString().slice(0,10);
       const qr = batchPrev ? { quest_day: batchPrev.quest_day, quest_count: batchPrev.quest_count, quest_claimed: batchPrev.quest_claimed }
         : fDb;
       const gain = luck === "split" ? 3 : 1;
@@ -1562,38 +1562,34 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       let treasure = null;
       if (fish.replace(/^(棱彩|发光|异色)/, "") === FISH_CONTENT.treasureSourceSpecies)
         treasure = FISH_CONTENT.treasures[Math.floor(Math.random() * FISH_CONTENT.treasures.length)];
-      const eventId = crypto.randomUUID();
-      const payload = { v: 1, kind: "reel", clientId: att.clientId, name: att.name,
-        pointsDelta: pts,
-        aggEntries: [{ fish, rarity: tier.rarity, weight, n: gain, ts: now, firstTs: now }],
-        fisher: { mode: "absolute", last_cast: lastCast, total, best, combo,
-          quest_day: qday, quest_count: questCount, quest_claimed: questClaimed } };
-      // Detail rows + treasure + settle event: one transaction, before the
-      // success response. Flush/recovery later applies points/agg/fisher
-      // and marks this event settled in the same transaction (exactly once).
-      this.db.transaction("fish", "reel_detail_event", () => {
-        for (let i = 0; i < gain; i++)
-          this.db.execute("fish", "catch_insert",
-            "INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts, event_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            att.clientId, att.name, fish, tier.rarity, weight, now, eventId);
+      const lowActive = !batchPrev && new Set(this.state.getWebSockets().filter(w=>w.readyState===1)
+        .map(w=>w.deserializeAttachment()?.clientId).filter(Boolean)).size <= 2;
+      const nextBatch = buildOnlineBatch(batchPrev,{eventId:crypto.randomUUID(),clientId:att.clientId,
+        name:att.name,now,policy:onlineBatchPolicy(lowActive,this.quotaLevel()),pointsBase,
+        gear:{rod:gear.rod,bait:gear.bait,spot:gear.spot,rod_trait:gear.rod_trait||""},
+        fisher:{last_cast:lastCast,total,best,combo,quest_day:qday,quest_count:questCount,quest_claimed:questClaimed},
+        entry:{fish,rarity:tier.rarity,weight,n:gain,ts:now,firstTs:now},pointsDelta:pts,treasure});
+      // Persist before success. Existing event updated in place; high-value
+      // detail+treasure share the same transaction and immutable batch ID.
+      try { this.db.transaction("fish", "reel_detail_event", () => {
+        insertCatchDetails(this.db, att.clientId, att.name, nextBatch.eventId,
+          Array.from({ length: gain }, () => ({ fish, rarity: tier.rarity, weight, ts: now })),
+          this.env.FISH_LEGACY_DETAILS === "1");
         if (treasure)
           this.db.execute("fish", "treasure_upsert",
             "INSERT INTO treasures (client_id, item, n) VALUES (?, ?, 1) ON CONFLICT(client_id, item) DO UPDATE SET n = n + 1",
             att.clientId, treasure);
-        insertSettleEvent(this.db, eventId, payload, 0);
-      });
-      if (!this._fishBatch) this._fishBatch = new Map();
-      const aggEntries = batchPrev && batchPrev.aggEntries ? batchPrev.aggEntries : new Map();
-      { const k = fish + "|" + tier.rarity;
-        const e = aggEntries.get(k) || { fish, rarity: tier.rarity, weight: 0, n: 0, ts: now, firstTs: now };
-        e.n += gain; e.weight = Math.max(e.weight, weight); e.ts = now; aggEntries.set(k, e); }
-      this._fishBatch.set(att.clientId, {
-        name: att.name, last_cast: lastCast, total, best, combo,
-        quest_day: qday, quest_count: questCount, quest_claimed: questClaimed,
-        pointsDelta: (batchPrev ? batchPrev.pointsDelta : 0) + pts,
-        pointsBase, gear: { rod: gear.rod, bait: gear.bait, spot: gear.spot, rod_trait: gear.rod_trait || "" },
-        aggEntries,
-      });
+        persistOnlineBatch(this.db,nextBatch,batchPrev);
+      }); } catch(e) {
+        this.fishRecoveryFailed(e);
+        this.scheduleAlarm();
+        ws.send(JSON.stringify({type:"error",code:"fish_recovery",text:"本次渔获未确认，正在恢复钓鱼资产，请稍后重试"}));
+        return;
+      }
+      this._fishBatch.set(att.clientId,nextBatch);
+      // If finalization fails, the durable event remains accepted and
+      // recovery will finish it; do not misreport loss or pay twice.
+      if (batchDue(nextBatch,now)) { try { this.flushFishBatch(att.clientId); } catch {} }
       this.scheduleFishFlush();
       this._boardCache = null;
       this.pushRecent(Array.from({ length: gain },
@@ -1611,86 +1607,89 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       }
       return;
     }
+    if (msg.type === "fish_auto_set") {
+      if (!att.clientId || typeof msg.enabled !== "boolean") return;
+      if (!this.rateOk(ws, att, "fishAutoSet", 12, 60000) || !this.rateRoom("fishAutoSet", 120, 60000)) {
+        ws.send(JSON.stringify({ type: "error", code: "fish_auto_busy", text: "挂机开关操作过快，请稍后重试" }));
+        return;
+      }
+      // Disable must remain available at all quota levels. Enable alone
+      // grants no fish; the first real successful reel is still required.
+      if (msg.enabled && this.quotaGate(ws, att, 3, "开启挂机")) return;
+      const status = setAutoState(this.db, att.clientId, att.name, msg.enabled, Date.now());
+      const response = JSON.stringify({ type: "fish_auto_state", ...status });
+      for (const peer of this.state.getWebSockets()) {
+        const a = peer.deserializeAttachment();
+        if (peer.readyState === 1 && a?.clientId === att.clientId) peer.send(response);
+      }
+      return;
+    }
     if (msg.type === "fish_catchup") {
-      this.flushFishBatch(att.clientId); // settlement flush stays allowed
-      if (this.quotaGate(ws, att, 3, "后台补钓")) return;
       if (!att.clientId) return;
+      if (!this.rateOk(ws, att, "fishCatchup", 4, 60000) || !this.rateRoom("fishCatchup", 60, 60000)) {
+        ws.send(JSON.stringify({ type: "error", code: "fish_catchup_busy", text: "补钓请求过快，请稍后重试" }));
+        return;
+      }
+      const frozen = readOfflinePending(this.db, att.clientId);
+      const defer = p => ws.send(JSON.stringify({ type: "fish_catchup_deferred", casts: p.castCount,
+        text: "离线收益已保存，额度恢复后领取" }));
+      if (frozen && (this.quotaLevel() >= 3 || !this.quota.canAdmit(frozen.plan.reserve))) { defer(frozen); return; }
+      if (!frozen && !this.quota.canReserveOffline()) {
+        ws.send(JSON.stringify({ type: "error", code: "fish_catchup_busy", quotaLevel: this.quotaLevel(),
+          text: "额度保护中，暂无法保存新的离线收益，请稍后重试" }));
+        return;
+      }
+      this.flushFishBatch(att.clientId); // committed reel eligibility before read
       const now = Date.now();
-      const gear = this.db.queryOne("fish", "select_fishers", "SELECT rod, bait, spot, rod_trait, last_cast, last_catchup, total, quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId);
-      // v281 无渔夫/竿数不足也回空结果：客户端据此刷新离开计时，不反复重试；
-      // 前端 casts<2 不弹窗（离开≤90秒不弹的规则不变）。
-      if (!gear) { ws.send(JSON.stringify({ type: "fish_catchup_result", casts: 0, pts: 0, summary: null })); return; }
-      // 服务端记账防伪：since 不得早于上次补钓结算/上次抛竿，防伪造古代时间刷补钓
-      const since = Math.max(Math.min(Number(msg.since) || now, now), gear.last_catchup || 0, gear.last_cast || 0);
-      const casts = Math.min(480, Math.floor((now - since) / 30000));
-      if (casts < 2) { ws.send(JSON.stringify({ type: "fish_catchup_result", casts: 0, pts: 0, summary: null })); return; }
-      const FISH = FISH_TIERS;
-      const wx = fishWeather();
-      const B = FISH_CONTENT.boost;
-      const boost = (gear.rod - 1) * B.rodPerLevel + gear.bait * B.baitPerTier + gear.spot * B.spotPerTier + (B.weather[wx.w] || 0) + (wx.night ? B.night : wx.dawnDusk ? B.dawnDusk : 0) + (wx.king ? B.king : 0);
-      const gearBoost = gearBoostOf(gear);
-      const tm = (gear.rod_trait || "").includes("magnet") ? 1.8 : 1;
-      let totalPts = 0, bestFish = null; const aggEntries = new Map();
-      const catchRows = [], treasureItems = [];
-      for (let i = 0; i < casts; i++) {
-        const tier = rollFishTier("normal", boost, gearBoost);
-        const tr = Math.random() * 100;
-        const traitCfg = FISH_CONTENT.traits.find((t) => tr < t.below * tm) || null;
-        const traitName = traitCfg ? traitCfg.name : "";
-        const fish = traitName + pickSpeciesForTier(tier, gear.spot);
-        const pts = Math.round(tier.pts * (traitCfg ? traitCfg.multiplier : 1));
-        totalPts += pts;
-        const weight = Math.round((0.1 + Math.random() * (tier.rarity + 1) * 1.8) * 10) / 10;
-        // 本段最佳：稀有度优先，同档取更重（带重量/词条供汇总卡高光区）
-        if (!bestFish || tier.rarity > bestFish.rarity ||
-            (tier.rarity === bestFish.rarity && weight > bestFish.weight))
-          bestFish = { fish, rarity: tier.rarity, weight, trait: traitName };
-        const treasure = fish.replace(/^(棱彩|发光|异色)/, "") === FISH_CONTENT.treasureSourceSpecies
-          ? FISH_CONTENT.treasures[Math.floor(Math.random() * FISH_CONTENT.treasures.length)] : null;
-        catchRows.push({ fish, rarity: tier.rarity, weight, ts: since + (i + 1) * 30000, pts, treasure });
-        const ak = fish + "|" + tier.rarity;
-        const ae = aggEntries.get(ak) || { fish, rarity: tier.rarity, weight: 0, n: 0, ts: now, firstTs: since + (i + 1) * 30000 };
-        ae.n++; ae.weight = Math.max(ae.weight, weight);
-        ae.firstTs = Math.min(ae.firstTs, since + (i + 1) * 30000); aggEntries.set(ak, ae);
-        if (treasure) treasureItems.push(treasure);
-      }
-      // Catchup settles immediately in chunks of 30 casts: each chunk is
-      // one transaction (details + treasures + settle event born settled +
-      // agg/points/fisher), keeping statement count bounded. A crash
-      // mid-catchup leaves earlier chunks settled and last_catchup unset
-      // until the final chunk, so the remainder can be re-claimed.
-      const qdayC = new Date(now + 8*3600e3).toISOString().slice(0,10);
-      const points = ((this.pointsRow(att.clientId) || {}).points || 0) + totalPts;
-      for (let off = 0; off < catchRows.length; off += 30) {
-        const chunk = catchRows.slice(off, off + 30);
-        const aggMap = new Map();
-        let chunkPts = 0, chunkBest = 0;
-        for (const r of chunk) {
-          chunkPts += r.pts;
-          chunkBest = Math.max(chunkBest, r.rarity);
-          const k = r.fish + "|" + r.rarity;
-          const e = aggMap.get(k) || { fish: r.fish, rarity: r.rarity, weight: 0, n: 0, ts: now };
-          e.n++; e.weight = Math.max(e.weight, r.weight); aggMap.set(k, e);
+      const gear = this.db.queryOne("fish", "select_fishers", "SELECT rod, bait, spot, rod_trait, last_cast, last_catchup, auto_since, total, quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?", att.clientId);
+      let prepared = frozen;
+      if (!prepared) {
+        const { eligible, since, casts } = catchupWindow(gear, msg.since, now, offlineCastLimit(this.env.FISH_OFFLINE_HOURS));
+        if (!casts) { ws.send(JSON.stringify({ type: "fish_catchup_result", eligible, casts: 0, pts: 0, summary: null })); return; }
+        const FISH = FISH_TIERS;
+        const wx = fishWeather();
+        const B = FISH_CONTENT.boost;
+        const boost = (gear.rod - 1) * B.rodPerLevel + gear.bait * B.baitPerTier + gear.spot * B.spotPerTier + (B.weather[wx.w] || 0) + (wx.night ? B.night : wx.dawnDusk ? B.dawnDusk : 0) + (wx.king ? B.king : 0);
+        const gearBoost = gearBoostOf(gear);
+        const tm = (gear.rod_trait || "").includes("magnet") ? 1.8 : 1;
+        let bestFish = null;
+        const catchRows = [];
+        for (let i = 0; i < casts; i++) {
+          const tier = rollFishTier("normal", boost, gearBoost);
+          const tr = Math.random() * 100;
+          const traitCfg = FISH_CONTENT.traits.find((t) => tr < t.below * tm) || null;
+          const traitName = traitCfg ? traitCfg.name : "";
+          const fish = traitName + pickSpeciesForTier(tier, gear.spot);
+          const pts = Math.round(tier.pts * (traitCfg ? traitCfg.multiplier : 1));
+          const weight = Math.round((0.1 + Math.random() * (tier.rarity + 1) * 1.8) * 10) / 10;
+          // 本段最佳：稀有度优先，同档取更重（带重量/词条供汇总卡高光区）
+          if (!bestFish || tier.rarity > bestFish.rarity ||
+              (tier.rarity === bestFish.rarity && weight > bestFish.weight))
+            bestFish = { fish, rarity: tier.rarity, weight, trait: traitName };
+          const treasure = fish.replace(/^(棱彩|发光|异色)/, "") === FISH_CONTENT.treasureSourceSpecies
+            ? FISH_CONTENT.treasures[Math.floor(Math.random() * FISH_CONTENT.treasures.length)] : null;
+          catchRows.push({ fish, rarity: tier.rarity, weight, ts: since + (i + 1) * AUTO_CAST_MS, pts, treasure });
         }
-        const eventId = crypto.randomUUID();
-        const payload = { v: 1, kind: "catchup", clientId: att.clientId, name: att.name,
-          pointsDelta: chunkPts, aggEntries: [...aggMap.values()],
-          fisher: { mode: "catchup", casts: chunk.length, best: chunkBest,
-            quest_day: qdayC, now, final: off + 30 >= catchRows.length } };
-        this.db.transaction("fish", "catchup_settle", () => {
-          for (const r of chunk) {
-            this.db.execute("fish", "catch_insert",
-              "INSERT INTO fish_catches (client_id, name, fish, rarity, weight, ts, event_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-              att.clientId, att.name, r.fish, r.rarity, r.weight, r.ts, eventId);
-            if (r.treasure)
-              this.db.execute("fish", "treasure_upsert",
-                "INSERT INTO treasures (client_id, item, n) VALUES (?, ?, 1) ON CONFLICT(client_id, item) DO UPDATE SET n = n + 1",
-                att.clientId, r.treasure);
-          }
-          insertSettleEvent(this.db, eventId, payload, 1);
-          applySettlePayloads(this.db, FISH_TIERS, att.clientId, att.name, [payload]);
-        });
+        const legacy = this.env.FISH_LEGACY_DETAILS === "1";
+        const plan = catchupWritePlan(catchRows, now, legacy);
+        prepared = prepareOffline(catchRows, plan, { now, since, bestFish, legacy });
       }
+      const { plan, castCount: casts, since, bestFish, details: catchRows } = prepared;
+      if (this.quotaLevel() >= 3 || !this.quota.canAdmit(plan.reserve)) {
+        if (frozen) { defer(frozen); return; }
+        if (this.quota.canReserveOffline()) {
+          defer(freezeOffline(this.db, att.clientId, crypto.randomUUID(), prepared, gear));
+        } else {
+          ws.send(JSON.stringify({ type: "error", code: "fish_catchup_busy", quotaLevel: this.quotaLevel(),
+            text: "额度保护中，暂无法保存新的离线收益，请稍后重试" }));
+        }
+        return;
+      }
+      const qdayC = new Date(now + 8*3600e3).toISOString().slice(0,10);
+      const totalPts = plan.pointsDelta;
+      const points = ((this.pointsRow(att.clientId) || {}).points || 0) + totalPts;
+      commitPreparedOffline(this.db, FISH_TIERS, att.clientId, att.name, frozen?.eventId || crypto.randomUUID(), prepared,
+        { now, questDay: qdayC, expected: gear, frozen: !!frozen });
       // v281 补钓史诗全量入池（此前 slice(-24) 只取最后 24 竿，靠前史诗进不了
       // 热缓存 ticker，直到重启冷加载才出现）+ 走全房系统播报（此前补钓完全
       // 不播，与手动钓口径不一致）：同鱼聚合后逐组进首条立即/60秒汇总通道。
@@ -1719,149 +1718,28 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       this._boardCache = null;
       // v272 外出收获汇总卡数据：结算时顺手统计（aggEntries/treasureItems 已有），
       // 不新增 SQL。史诗以上逐鱼、稀有逐鱼、普通/优良合并计数。
-      const aggList = [...aggEntries.values()];
+      const aggList = plan.aggEntries;
       const byRarityN = (a, b) => b.rarity - a.rarity || b.n - a.n;
-      const treasureAgg = new Map();
-      for (const t of treasureItems) treasureAgg.set(t, (treasureAgg.get(t) || 0) + 1);
+      const treasureAgg = new Map(plan.treasures);
       const summary = {
-        awayMs: now - since,
+        awayMs: prepared.claimAt - since,
         epic: aggList.filter((e) => e.rarity >= 3).sort(byRarityN)
           .map((e) => ({ fish: e.fish, rarity: e.rarity, n: e.n })),
         rare: aggList.filter((e) => e.rarity === 2).sort(byRarityN)
           .map((e) => ({ fish: e.fish, n: e.n })),
         common: aggList.filter((e) => e.rarity < 2).reduce((s, e) => s + e.n, 0),
         treasures: [...treasureAgg.entries()].map(([item, n]) => ({ item, n })),
-        treasureCount: treasureItems.length,
+        treasureCount: plan.treasures.reduce((n, [,count]) => n + count, 0),
       };
       const questC = { count: gear.quest_day === qdayC ? (gear.quest_count || 0) + casts : casts,
         claimed: gear.quest_day === qdayC ? (gear.quest_claimed || 0) : 0 };
-      ws.send(JSON.stringify({ type: "fish_catchup_result", casts, pts: totalPts, points, best: bestFish, summary,
+      ws.send(JSON.stringify({ type: "fish_catchup_result", eligible: true, casts, pts: totalPts, points, best: bestFish, summary,
         total: (gear.total || 0) + casts, quest: questC })); // v277 回包带 total/quest 前端同步缓存，口径与 fish_result 同源
       return;
     }
     if (msg.type === "fish_board") {
       if (!this.rateOk(ws, att, "boardAt", 30, 60000)) return;
-      // Two-level server rate limit: public rebuild 60s (shared snapshot),
-      // personal base 30s per user. msg.force is ignored on purpose.
-      // Opening the panel never flushes; pending batch increments merge
-      // into the cached personal base so own progress stays fresh.
-      const nowB = Date.now();
-      const batchB = att.clientId && this._fishBatch ? this._fishBatch.get(att.clientId) : null;
-      const pub = this.publicBoards();
-      const recent = this.recentCatches();
-      if (!this._fishPersonalCache) this._fishPersonalCache = new Map();
-      if (!this._collectionCache) this._collectionCache = new Map();
-      let personal = att.clientId ? this._fishPersonalCache.get(att.clientId) : null;
-      let cached = false, retryAfterMs = 0;
-      const personalMs = this.quotaLevel() >= 2 ? 60000 : 30000; // L2 board refresh slows
-      if (personal && nowB - personal.ts < personalMs) {
-        cached = true;
-        retryAfterMs = personalMs - (nowB - personal.ts);
-        this.metrics.cacheHit("fish", "board_personal", true);
-      } else {
-        this.metrics.cacheHit("fish", "board_personal", false);
-        const fisherRow = att.clientId ? this.db.queryOne("fish", "board_fisher",
-          "SELECT total, best, last_cast, rod, bait, spot, combo, rod_trait, bait_owned, quest_day, quest_count, quest_claimed FROM fishers WHERE client_id = ?",
-          att.clientId) : null;
-        let collectionRows = att.clientId ? this._collectionCache.get(att.clientId) : null;
-        const collectionTtl = this.quotaLevel() >= 1 ? 120000 : 60000; // L1 cache extension
-        if (collectionRows && nowB - collectionRows.ts < collectionTtl) {
-          this.metrics.cacheHit("fish", "collection_cache", true);
-          collectionRows = collectionRows.rows;
-        } else {
-          this.metrics.cacheHit("fish", "collection_cache", false);
-          collectionRows = att.clientId ? this.db.queryAll("fish", "board_collection",
-            "SELECT fish, rarity, n, max_weight, first_ts, trait_mask FROM fish_collection WHERE client_id = ?", att.clientId) : [];
-          // v278 存量懒回填：详情列为空的行按 fish_catches 明细算 max/first，
-          // 走 idx_fish_client_ts 前缀、每用户只跑一次（回填后 first_ts 非空不再触发）。
-          // 词条掩码不回填历史，从 v278 上线起累计（不造假）。
-          if (att.clientId && collectionRows.some((r) => r.n > 0 && !r.first_ts)) {
-            const hist = this.db.queryAll("fish", "collection_backfill",
-              "SELECT fish, MAX(weight) AS mw, MIN(ts) AS ft FROM fish_catches WHERE client_id = ? GROUP BY fish",
-              att.clientId);
-            const byFish = Object.fromEntries(hist.map((h) => [h.fish, h]));
-            for (const r of collectionRows) {
-              if (r.n > 0 && !r.first_ts && byFish[r.fish]) {
-                r.max_weight = Math.max(r.max_weight || 0, byFish[r.fish].mw || 0);
-                r.first_ts = byFish[r.fish].ft;
-                this.db.execute("fish", "collection_backfill_update",
-                  "UPDATE fish_collection SET max_weight = ?, first_ts = ? WHERE client_id = ? AND fish = ? AND rarity = ?",
-                  r.max_weight, r.first_ts, att.clientId, r.fish, r.rarity);
-              }
-            }
-          }
-          if (att.clientId) {
-            this._collectionCache.set(att.clientId, { ts: nowB, rows: collectionRows });
-            this._capMap(this._collectionCache, 200);
-          }
-        }
-        personal = {
-          ts: nowB, fisherRow, collectionRows,
-          pointsBase: att.clientId ? (this.pointsRow(att.clientId) || {}).points || 0 : 0,
-          treasures: att.clientId ? this.db.queryAll("fish", "board_treasures",
-            "SELECT item, n FROM treasures WHERE client_id = ?", att.clientId) : [],
-        };
-        if (att.clientId) {
-          this._fishPersonalCache.set(att.clientId, personal);
-          this._capMap(this._fishPersonalCache, 200);
-        }
-      }
-      const { fisherRow, collectionRows, treasures } = personal;
-      const qday2 = new Date(nowB + 8*3600e3).toISOString().slice(0,10);
-      let meCount = 0;
-      const collectionMap = {}, species = {};
-      // v278 详情记录按基础鱼种聚合（剥词条前缀、别名归一）：最大一条/首次/词条掩码。
-      const speciesDetail = {};
-      const aliasRev = Object.fromEntries(FISH_CONTENT.species.filter((sp) => sp.alias).map((sp) => [sp.alias, sp.name]));
-      const detailOf = (fishName) => {
-        const base0 = fishName.replace(/^(棱彩|发光|异色|闪光)/, "");
-        const base = aliasRev[base0] || base0;
-        return speciesDetail[base] || (speciesDetail[base] = { max: 0, first: 0, traitMask: 0 });
-      };
-      const traitBit = (fishName) => fishName.startsWith("棱彩") ? 4 : fishName.startsWith("发光") ? 2
-        : (fishName.startsWith("异色") || fishName.startsWith("闪光")) ? 1 : 0;
-      for (const r of collectionRows) {
-        meCount += r.n;
-        collectionMap[r.rarity] = (collectionMap[r.rarity] || 0) + r.n;
-        species[r.fish] = (species[r.fish] || 0) + r.n;
-        const d = detailOf(r.fish);
-        if (r.max_weight > d.max) d.max = r.max_weight;
-        if (r.first_ts && (!d.first || r.first_ts < d.first)) d.first = r.first_ts;
-        d.traitMask |= (r.trait_mask || 0);
-      }
-      if (batchB && batchB.aggEntries) for (const e of batchB.aggEntries.values()) {
-        meCount += e.n;
-        collectionMap[e.rarity] = (collectionMap[e.rarity] || 0) + e.n;
-        species[e.fish] = (species[e.fish] || 0) + e.n;
-        const d = detailOf(e.fish);
-        if (e.weight > d.max) d.max = e.weight;
-        const ft = e.firstTs || e.ts;
-        if (ft && (!d.first || ft < d.first)) d.first = ft;
-        d.traitMask |= traitBit(e.fish);
-      }
-      const todayCount = batchB && batchB.quest_day === qday2 ? batchB.quest_count
-        : fisherRow && fisherRow.quest_day === qday2 ? (fisherRow.quest_count || 0) : 0;
-      const collection = Object.entries(collectionMap).map(([rarity, n]) => ({ rarity: Number(rarity), n }));
-      // v277 计数同源：me/gear total 用 fishers/batch 绝对值（与 fish_result.total 同源），
-      // collection 合计只供图鉴；历史三源差 1 条时不再刷新跳变 -1。无 fisher 行才回退 meCount。
-      const fisherTotal = batchB ? batchB.total : fisherRow ? fisherRow.total : meCount;
-      const me = fisherRow || batchB ? { total: fisherTotal,
-        best: Math.max(fisherRow ? fisherRow.best : 0, batchB ? batchB.best : 0),
-        last_cast: batchB ? batchB.last_cast : fisherRow.last_cast } : null;
-      // bait_owned 必须随 fish_board 下发：此前 gearRow 漏此字段，开面板已购态永不显示，
-      // 直到点装备触发 fish_gear 才出现（用户实报「已购加载非常慢」）。同 PK 行多一列，零新增行读。
-      const gearRow = fisherRow
-        ? { total: fisherTotal, rod: fisherRow.rod, bait: fisherRow.bait, spot: fisherRow.spot,
-            combo: batchB ? batchB.combo : fisherRow.combo, rod_trait: fisherRow.rod_trait,
-            bait_owned: fisherRow.bait_owned || 0 }
-        : { total: fisherTotal, rod: 1, bait: 0, spot: 0, combo: batchB ? batchB.combo : 0, rod_trait: "", bait_owned: 0 };
-      const quest = { count: todayCount,
-        claimed: batchB && batchB.quest_day === qday2 ? batchB.quest_claimed
-          : fisherRow && fisherRow.quest_day === qday2 ? (fisherRow.quest_claimed || 0) : 0 };
-      ws.send(JSON.stringify({ type: "fish_board", treasures, top: pub.top, recent,
-        me: me || null, collection, species, speciesDetail, gear: gearRow, weather: fishWeather(), quest,
-        points: personal.pointsBase + (batchB ? batchB.pointsDelta : 0),
-        boards: pub.boards, snapshotTs: pub.snapshotTs, cached, retryAfterMs }));
+      ws.send(JSON.stringify(fishBoardPayload(this.db, this._fishBoardDeps(fishWeather), this, att)));
       return;
     }
     if (msg.type === "fish_trait") {
@@ -1902,8 +1780,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       ws.send(JSON.stringify({type:"fish_quest", ok:true, reward, points, quest:{count, claimed:claimed+1}}));
       return;
     }
-    if (msg.type === "shop_state" || msg.type === "shop_buy" || msg.type === "shop_equip") {
-      this.flushFishBatch(att.clientId); // flush before read/spend points
+    if (msg.type === "shop_state") {
+      const payload = shopStatePayload(this.db,
+        { pointsRow: (cid) => this.pointsRow(cid) }, this, att);
+      if (payload) { this.invalidatePersonal(att.clientId); ws.send(JSON.stringify(payload)); }
+      return;
+    }
+    if (msg.type === "shop_buy" || msg.type === "shop_equip") {
+      if (msg.type === "shop_buy") this.flushFishBatch(att.clientId); // only spend forces settlement
       if (msg.type === "shop_buy" && this.quotaGate(ws, att, 4, "积分商城购买")) return;
       const ITEMS = {
         color_rose: { kind: "color", value: "#e85d9e", price: 50 },
@@ -1924,7 +1808,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       }
       const owned = JSON.parse(row.owned || "[]");
       const prow = this.pointsRow(att.clientId);
-      let points = prow ? prow.points : 0;
+      let points = (prow ? prow.points : 0) + (this._fishBatch?.get(att.clientId)?.pointsDelta || 0);
       if (msg.type === "shop_buy") {
         const item = ITEMS[msg.item];
         if (!item) return;
@@ -1980,23 +1864,10 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
     if (msg.type === "points_board") {
       if (!this.rateOk(ws, att, "boardAt", 30, 60000)) return;
-      let rows;
-      const pointsTtl = this.quotaLevel() >= 2 ? 120000 : this.quotaLevel() >= 1 ? 60000 : 30000;
-      if (this._pointsBoardCache && Date.now() - this._pointsBoardCache.ts < pointsTtl) {
-        this.metrics.cacheHit("points", "board_cache", true);
-        rows = this._pointsBoardCache.rows;
-      } else {
-        this.metrics.cacheHit("points", "board_cache", false);
-        rows = this.db.queryAll("points", "board",
-          "SELECT client_id, name, points, streak FROM points ORDER BY points DESC LIMIT 20")
-          .map((r) => ({ name: r.name, uid: uidOf(r.client_id), points: r.points, streak: r.streak }));
-        this._pointsBoardCache = { ts: Date.now(), rows };
-      }
-      const me = this.pointsRow(att.clientId);
-      const batchPts = att.clientId && this._fishBatch && this._fishBatch.get(att.clientId);
-      ws.send(JSON.stringify({ type: "points_board", rows,
-        me: me || batchPts ? { points: (me ? me.points : 0) + (batchPts ? batchPts.pointsDelta : 0),
-          streak: me ? me.streak : 0, checkedToday: !!me && me.last_day === this.beijingDay() } : null }));
+      ws.send(JSON.stringify(pointsBoardPayload(this.db,
+        { metrics: this.metrics, quotaLevel: () => this.quotaLevel(),
+          pointsRow: (cid) => this.pointsRow(cid), beijingDay: () => this.beijingDay() },
+        this, att)));
       return;
     }
     if (msg.type === "poll_create") {
@@ -2093,22 +1964,28 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       }
       const now = Date.now();
       // v280 管理员目标按 uid 定位（离线走 users.uid 反查），昵称仅展示/旧客户端兜底。
-      const tgt = ["mute", "unmute", "kick", "grant_member", "revoke_member", "release_name"].includes(msg.action)
-        ? this.resolveTarget(msg) : null;
+      const targeted = ["mute", "unmute", "kick", "grant_member", "revoke_member", "release_name"].includes(msg.action);
+      const tgt = targeted ? this.resolveTarget(msg) : null;
+      if (targeted && (!tgt || (!tgt.clientId && !tgt.online))) {
+        ws.send(JSON.stringify({type:"error",code:"target_unresolved",text:"无法唯一定位该用户，请从在线列表或资料卡重试"}));
+        return;
+      }
       const target = tgt ? tgt.name : clean(msg.target, MAX_NAME);
       if (msg.action === "mute" && target) {
         const mins = Math.min(Math.max(Number(msg.minutes) || 10, 1), 1440);
-        if (tgt && tgt.clientId)
-          this.db.execute("admin", "insert_mutes_by_client",
-            "INSERT OR REPLACE INTO mutes_by_client (client_id, name, until) VALUES (?, ?, ?)",
-            tgt.clientId, target, now + mins * 60000);
-        else
-          this.db.execute("admin", "insert_mutes", "INSERT OR REPLACE INTO mutes (name, until) VALUES (?, ?)", target, now + mins * 60000);
+        // Canonical+legacy in ONE transaction (punishment.js); legacy leg
+        // only when name unique to target, same until both tables.
+        const cid = tgt && tgt.clientId ? tgt.clientId : null;
+        const r = writeMuteDual(this.db, { clientId: cid, name: target,
+          until: now + mins * 60000,
+          nameUnique: cid ? this.nameUniqueTo({ clientId: cid, name: target }) : false });
+        if (r.legacyWritten) this.legacyObs.count("mutes", cid ? "write_dual" : "write_guest", 1);
         this.sysMessage(target + " 被管理员禁言 " + mins + " 分钟");
       } else if (msg.action === "unmute" && target) {
-        if (tgt && tgt.clientId)
-          this.db.execute("admin", "delete_mutes_by_client", "DELETE FROM mutes_by_client WHERE client_id = ?", tgt.clientId);
-        this.db.execute("admin", "delete_mutes", "DELETE FROM mutes WHERE name = ?", target);
+        const cid = tgt && tgt.clientId ? tgt.clientId : null;
+        const r = deleteMuteDual(this.db, { clientId: cid, name: target,
+          nameUnique: cid ? this.nameUniqueTo({ clientId: cid, name: target }) : false });
+        if (r.legacyDeleted) this.legacyObs.count("mutes", "delete_dual", null);
         this.sysMessage(target + " 已被解除禁言");
       } else if (msg.action === "kick" && target) {
         for (const w of this.state.getWebSockets()) {
@@ -2125,15 +2002,19 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       } else if (msg.action === "delete_msg") {
         const msgId = Number(msg.msgId);
         if (Number.isInteger(msgId)) {
-          this.db.execute("chat", "update_messages", "UPDATE messages SET recalled = 1, deleted_by = '管理员', text = '', recalled_image_id = image_id, image_id = NULL, reply_name = NULL, reply_text = NULL, reply_uid = NULL WHERE id = ?", msgId);
-          this.db.execute("chat", "delete_reactions", "DELETE FROM reactions WHERE msg_id = ?", msgId);
+          this.db.transaction("chat", "admin_recall", () => {
+            this.db.execute("chat", "update_messages", "UPDATE messages SET recalled = 1, deleted_by = '管理员', text = '', recalled_image_id = image_id, image_id = NULL, reply_name = NULL, reply_text = NULL, reply_uid = NULL, mentions = NULL, poll_id = NULL WHERE id = ?", msgId);
+            deleteReactions(this.db, msgId);
+          });
           this.broadcast({ type: "recalled", msgId, name: "管理员", deleted: true });
         }
       } else if (msg.action === "hard_delete") {
         const ids = (msg.ids || []).map(Number).filter(Number.isInteger);
         for (const mid of ids) {
-          this.db.execute("chat", "delete_messages", "DELETE FROM messages WHERE id = ?", mid);
-          this.db.execute("chat", "delete_reactions", "DELETE FROM reactions WHERE msg_id = ?", mid);
+          this.db.transaction("chat", "hard_delete", () => {
+            this.db.execute("chat", "delete_messages", "DELETE FROM messages WHERE id = ?", mid);
+            deleteReactions(this.db, mid);
+          });
           this.broadcast({ type: "recalled", msgId: mid, name: "管理员", deleted: true, hard: true });
         }
       } else if (msg.action === "clear_music") {
@@ -2167,7 +2048,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         if (tgt && tgt.clientId) {
           this.db.execute("presence", "delete_members", "DELETE FROM members WHERE client_id = ?", tgt.clientId);
           this.invalidateMemberCache(tgt.clientId);
-        } else this.db.execute("presence", "delete_members", "DELETE FROM members WHERE name = ?", target);
+        } else { ws.send(JSON.stringify({type:"error",code:"target_unresolved",text:"该用户没有可定位的会员身份"})); return; }
         this.broadcastPresence();
         this.sysMessage(target + " 的会员已被管理员撤销");
       } else if (msg.action === "release_name" && target) {
@@ -2181,22 +2062,41 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           if (newName) {
             const occ = this.db.queryAll("identity", "name_occupiers",
               "SELECT client_id FROM users WHERE name = ? LIMIT 2", newName);
-            if (occ.length && !occ.some((r) => r.client_id === tgt.clientId)) newName = "";
+            if (occ.some((r) => r.client_id !== tgt.clientId)) newName = "";
           }
-          if (!newName) newName = "用户" + (tgt.uid || uidOf(tgt.clientId) || "").slice(0, 4);
-          this.db.execute("identity", "release_name",
-            "UPDATE users SET name = ? WHERE client_id = ?", newName, tgt.clientId);
-          this.db.execute("points", "rename", "UPDATE points SET name = ? WHERE client_id = ? AND name <> ?", newName, tgt.clientId, newName);
-          this.db.execute("presence", "member_rename", "UPDATE members SET name = ? WHERE client_id = ? AND name <> ?", newName, tgt.clientId, newName);
-          this.db.execute("identity", "rename_agg", "UPDATE fish_board_agg SET name = ? WHERE client_id = ? AND name <> ?", newName, tgt.clientId, newName);
+          if (!newName) {
+            // Generated name must also be checked; short UID prefixes are not unique.
+            for (let attempt=0;attempt<8;attempt++) {
+              const candidate=attempt===0?"用户"+(tgt.uid||uidOf(tgt.clientId)||"").slice(0,4):randomName();
+              const occ=this.db.queryAll("identity","name_occupiers",
+                "SELECT client_id FROM users WHERE name=? LIMIT 2",candidate);
+              if (!occ.some(r=>r.client_id!==tgt.clientId)) {newName=candidate;break;}
+            }
+            if (!newName) {ws.send(JSON.stringify({type:"error",code:"name_taken",text:"未找到可用昵称，请指定新昵称"}));return;}
+          }
+          const oldUnique = this.nameUniqueTo({clientId:tgt.clientId,name:target});
+          this.db.transaction("identity","admin_rename",()=>{
+            this.db.execute("identity","release_name","UPDATE users SET name=? WHERE client_id=?",newName,tgt.clientId);
+            renameDisplayProjections(this.db,tgt.clientId,newName);
+            moveLegacyPunishmentOnRename(this.db,{clientId:tgt.clientId,oldName:target,newName,oldNameUnique:oldUnique});
+          });
+          this.identityDirectory().changed({client_id:tgt.clientId,uid:tgt.uid,name:newName});
+          this.invalidateIdentityDisplay(tgt.clientId,target,newName);
+          if (this._fishBatch?.has(tgt.clientId)) this._fishBatch.get(tgt.clientId).name=newName;
           this._boardCache = null; this._pointsBoardCache = null;
+          const renamedPoints = this.pointsRow(tgt.clientId);
+          const renamedUntil = this.memberUntil(tgt.clientId);
+          const renamedLevel = this.memberLevel(tgt.clientId);
+          const renamedAuto = autoState(this.db,tgt.clientId);
           for (const w of this.state.getWebSockets()) {
             const a = w.deserializeAttachment();
             if (a && a.clientId === tgt.clientId) {
               a.name = newName; a.joinedName = newName;
               w.serializeAttachment(a);
               w.send(JSON.stringify({ type: "you", name: newName, myUid: a.uid, uid: a.uid,
-                member: this.memberLevel(tgt.clientId), memberUntil: this.memberUntil(tgt.clientId) || null }));
+                member:renamedLevel,memberUntil:renamedUntil||null,fishAuto:renamedAuto,
+                points:(renamedPoints?.points||0)+(this._fishBatch?.get(tgt.clientId)?.pointsDelta||0),
+                streak:renamedPoints?.streak||0,checkedToday:renamedPoints?.last_day===this.beijingDay() }));
               w.send(JSON.stringify({ type: "error", text: "房主已释放你的昵称占用，你的新昵称是「" + newName + "」，可在资料里改名" }));
             }
           }
@@ -2220,8 +2120,17 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       // 禁言按 clientId（改名不逃逸）；旧表按昵称仅作存量未迁移兜底。
       const muteC = att.clientId ? this.db.queryOne("admin", "select_mutes_by_client",
         "SELECT until FROM mutes_by_client WHERE client_id = ?", att.clientId) : null;
-      const mute = muteC && muteC.until > Date.now() ? muteC
-        : this.db.queryOne("admin", "select_mutes", "SELECT until FROM mutes WHERE name = ?", att.name);
+      let mute = muteC && muteC.until > Date.now() ? muteC : null;
+      if (!mute && !att.clientId) {
+        // Guest only: verified clients are canonical-only. A legacy
+        // name row without a canonical row is unattributed (ambiguous
+        // stock / guest history): current name uniqueness does NOT
+        // prove ownership (same-name peer renamed away, renamed into
+        // the name, or unmute left the row), so it must never act on
+        // the verified holder. Row stays for read-only reconcile.
+        mute = this.db.queryOne("admin", "select_mutes", "SELECT until FROM mutes WHERE name = ?", att.name);
+        this.legacyObs.count("mutes", "read_fallback", mute && mute.until > Date.now() ? 1 : 0);
+      }
       if (mute && mute.until > Date.now()) {
         ws.send(JSON.stringify({ type: "error", text: "你被禁言中，约 " + Math.ceil((mute.until - Date.now()) / 60000) + " 分钟后恢复" }));
         return;
@@ -2239,8 +2148,10 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         ws.send(JSON.stringify({ type: "error", text: "只能撤回自己发的消息" }));
         return;
       }
-      this.db.execute("chat", "update_messages", "UPDATE messages SET recalled = 1, text = '', recalled_image_id = image_id, image_id = NULL, reply_name = NULL, reply_text = NULL, reply_uid = NULL WHERE id = ?", msgId);
-      this.db.execute("chat", "delete_reactions", "DELETE FROM reactions WHERE msg_id = ?", msgId);
+      this.db.transaction("chat", "recall", () => {
+        this.db.execute("chat", "update_messages", "UPDATE messages SET recalled = 1, text = '', recalled_image_id = image_id, image_id = NULL, reply_name = NULL, reply_text = NULL, reply_uid = NULL, mentions = NULL, poll_id = NULL WHERE id = ?", msgId);
+        deleteReactions(this.db, msgId);
+      });
       this.broadcast({ type: "recalled", msgId, name: att.name, uid: att.uid });
       return;
     }
@@ -2291,13 +2202,15 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const m = this.music();
       if (!m.current) return;
       if (m.current.byUid ? m.current.byUid === att.uid : m.current.by === att.name) { this.advanceMusic(); return; }
-      const voter = att.clientId || att.name;
+      // Votes keyed by stable identity {uid} (rename/same-name safe);
+      // legacy string entries interpreted in core/skip-votes.js, plain
+      // nickname entries never block a verified voter.
       m.skipVotes = m.skipVotes || [];
-      if (m.skipVotes.includes(voter)) {
+      if (hasSkipVoted(m.skipVotes, { uid: att.uid, name: att.name }, uidOf)) {
         ws.send(JSON.stringify({ type: "error", text: "你已经投过切歌票了" }));
         return;
       }
-      m.skipVotes.push(voter);
+      addSkipVote(m.skipVotes, { uid: att.uid, name: att.name });
       const online = this.state.getWebSockets().filter((w) => w.readyState === 1).length;
       if (m.skipVotes.length > online / 2) {
         this.sysMessage("投票通过，切掉《" + m.current.title + "》");
@@ -2381,10 +2294,16 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       this._battleTalk = [];
       this.saveBattle(b);
       this.db.execute("battle", "insert_battles", "INSERT INTO battles (data, ts) VALUES (?, ?)", JSON.stringify(b), Date.now());
+      // Capture immediately: later stats inserts change SQLite last_insert_rowid().
+      const battleId = this.db.queryOne("db", "last_id", "SELECT last_insert_rowid() AS id").id;
       { const loser = cur.from === sim.winner ? cur.to : cur.from;
         const loserUid = cur.from === sim.winner ? cur.toUid : cur.fromUid;
         this.db.execute("profile", "insert_profile_stats", "INSERT INTO profile_stats (name, wins, losses) VALUES (?, 1, 0) ON CONFLICT(name) DO UPDATE SET wins = wins + 1", sim.winner);
-        if (loser && loser !== sim.winner) this.db.execute("profile", "insert_profile_stats", "INSERT INTO profile_stats (name, wins, losses) VALUES (?, 0, 1) ON CONFLICT(name) DO UPDATE SET losses = losses + 1", loser);
+        this.legacyObs.count("profile_stats", "write_dual", 1);
+        if (loser && loser !== sim.winner) {
+          this.db.execute("profile", "insert_profile_stats", "INSERT INTO profile_stats (name, wins, losses) VALUES (?, 0, 1) ON CONFLICT(name) DO UPDATE SET losses = losses + 1", loser);
+          this.legacyObs.count("profile_stats", "write_dual", 1);
+        }
         // 战绩切 client_id：uid 反查 users（在线 attachment 优先），查不到只记旧表
         const cidOf = (uid, name) => {
           const w = this.state.getWebSockets().find((x) => x.readyState === 1 &&
@@ -2400,7 +2319,6 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           "INSERT INTO profile_stats_by_client (client_id, wins, losses) VALUES (?, 0, 1) ON CONFLICT(client_id) DO UPDATE SET losses = losses + 1", loseCid);
       }
       if (this._profileCache) { this._profileCache.delete(sim.winner); this._profileCache.delete(cur.from === sim.winner ? cur.to : cur.from); this._profileCache.delete(cur.fromUid); this._profileCache.delete(cur.toUid); }
-      const battleId = this.db.queryOne("db", "last_id", "SELECT last_insert_rowid() AS id").id;
       const cardText = JSON.stringify({ battleId, a: cur.from, aUid: cur.fromUid, b: cur.to, bUid: cur.toUid, winner: sim.winner, winnerUid,
         aSkills: sim.a.skills, bSkills: sim.b.skills, rounds: sim.events.length });
       this.db.execute("chat", "insert_messages", "INSERT INTO messages (name, text, ts, kind) VALUES ('系统', ?, ?, 'battle')", cardText, Date.now());
@@ -2413,11 +2331,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
     if (msg.type === "battle_replay") {
       if (!this.rateOk(ws, att, "battleCtlAt", 20, 60000)) return;
-      const row = this.db.queryOne("battle", "select_battles", "SELECT data FROM battles WHERE id = ?", Number(msg.battleId) || 0);
-      if (!row) { ws.send(JSON.stringify({ type: "error", text: "这场回放找不到了" })); return; }
-      const b = JSON.parse(row.data);
-      b.startedAt = Date.now() + 600;
-      b.replay = true;
+      const b = battleReplayRead(this.db, msg.battleId, Date.now() + 600);
+      if (!b) { ws.send(JSON.stringify({ type: "error", text: "这场回放找不到了" })); return; }
       ws.send(JSON.stringify({ type: "battle", version: VERSION, battle: b }));
       return;
     }
@@ -2482,6 +2397,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     if (msg.type === "gift") {
       if (this.quotaGate(ws, att, 4, "送礼物")) return;
       const tgt = this.resolveTarget(msg);
+      if (!tgt) { ws.send(JSON.stringify({type:"error",code:"target_unresolved",text:"无法唯一定位该用户"})); return; }
       const target = tgt ? tgt.name : clean(msg.target, MAX_NAME);
       const gifts = { heart: "小心心", rose: "玫瑰", balloon: "热气球", car: "跑车", rocket: "火箭", carnival: "嘉年华" };
       const gift = gifts[msg.gift] ? msg.gift : null;
@@ -2494,6 +2410,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
     if (msg.type === "poke") {
       const tgt = this.resolveTarget(msg);
+      if (!tgt) { ws.send(JSON.stringify({type:"error",code:"target_unresolved",text:"无法唯一定位该用户"})); return; }
       const target = tgt ? tgt.name : clean(msg.target, MAX_NAME);
       if (!target || (tgt && tgt.clientId && tgt.clientId === att.clientId)) return;
       if (isReservedName(target)) {
@@ -2513,105 +2430,23 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         const u = this.userRow(tgt.clientId);
         suffix = u ? u.poke_txt : null;
       }
-      if (suffix == null)
+      if (suffix == null) {
         suffix = this.db.queryOne("admin", "select_poke_texts", "SELECT txt FROM poke_texts WHERE name = ?", target)?.txt;
+        this.legacyObs.count("poke_texts", "read_fallback", suffix != null ? 1 : 0);
+      }
       this.sysMessage(suffix ? att.name + " 戳了戳 " + target + suffix : att.name + " 戳了 " + target + " 一下", "poke");
       return;
     }
 
     if (msg.type === "profile") {
-      if (!this.rateOk(ws, att, "profileAt", 30, 60000)) return;
-      // v280 资料目标按 uid 定位 clientId，昵称仅展示；旧客户端按昵称兜底。
-      const tgt = this.resolveTarget(msg);
-      if (!tgt || !tgt.name) return;
-      const target = tgt.name;
-      const nowP = Date.now();
-      if (!this._profileCache) this._profileCache = new Map();
-      if (!this._profileRate) this._profileRate = new Map();
-      const cacheKey = tgt.uid || ("name:" + target);
-      const rateKey = (att.clientId || att.name) + "|" + cacheKey;
-      const lastAsk = this._profileRate.get(rateKey) || 0;
-      const cachedP = this._profileCache.get(cacheKey);
-      const online = tgt.online;
-      const profileMs = this.quotaLevel() >= 2 ? 30000 : 10000; // L2 expensive-query limit
-      if (cachedP && nowP - cachedP.ts < profileMs) {
-        this.metrics.cacheHit("profile", "profile_cache", true);
-        ws.send(JSON.stringify({ ...cachedP.payload, online,
-          cached: true, retryAfterMs: Math.max(0, profileMs - (nowP - lastAsk)) }));
-        return;
-      }
-      if (nowP - lastAsk < profileMs && cachedP) {
-        ws.send(JSON.stringify({ ...cachedP.payload, online,
-          cached: true, retryAfterMs: profileMs - (nowP - lastAsk) }));
-        return;
-      }
-      this.metrics.cacheHit("profile", "profile_cache", false);
-      this._profileRate.set(rateKey, nowP);
-      this._capMap(this._profileRate, 500);
-      // 消息统计：client_id 为准 + 历史 NULL 行按昵称兜底合并（idx_messages_client/name 双索引）
-      let agg = { n: 0, imgs: 0, first_ts: null, last_ts: null };
-      const mergeAgg = (r) => {
-        if (!r) return;
-        agg.n += r.n || 0; agg.imgs += r.imgs || 0;
-        if (r.first_ts && (!agg.first_ts || r.first_ts < agg.first_ts)) agg.first_ts = r.first_ts;
-        if (r.last_ts && (!agg.last_ts || r.last_ts > agg.last_ts)) agg.last_ts = r.last_ts;
-      };
-      if (tgt.clientId) mergeAgg(this.db.queryOne("profile", "msg_agg_client",
-        "SELECT COUNT(*) AS n, SUM(kind = 'image') AS imgs, MIN(ts) AS first_ts, MAX(ts) AS last_ts FROM messages WHERE client_id = ?",
-        tgt.clientId));
-      mergeAgg(this.db.queryOne("profile", "msg_agg_legacy",
-        "SELECT COUNT(*) AS n, SUM(kind = 'image') AS imgs, MIN(ts) AS first_ts, MAX(ts) AS last_ts FROM messages WHERE name = ? AND client_id IS NULL",
-        target));
-      if (!this._songCache) this._songCache = new Map();
-      const sc = this._songCache.get(cacheKey);
-      const songTtl = this.quotaLevel() >= 1 ? 120000 : 60000;
-      let songs;
-      if (sc && nowP - sc.ts < songTtl) songs = sc.songs;
-      else {
-        songs = tgt.clientId ? this.db.queryAll("profile", "songs_client",
-          "SELECT title FROM song_log WHERE client_id = ? ORDER BY id DESC LIMIT 5", tgt.clientId).map((r) => r.title) : [];
-        if (songs.length < 5) {
-          const legacy = this.db.queryAll("profile", "songs_legacy",
-            "SELECT title FROM song_log WHERE name = ? AND client_id IS NULL ORDER BY id DESC LIMIT 5", target).map((r) => r.title);
-          songs = [...songs, ...legacy].slice(0, 5);
-        }
-        this._songCache.set(cacheKey, { ts: nowP, songs });
-      }
-      const ps = tgt.clientId ? this.db.queryOne("profile", "battle_stats_client",
-        "SELECT wins, losses FROM profile_stats_by_client WHERE client_id = ?", tgt.clientId) : null;
-      const psLegacy = !ps ? this.db.queryOne("profile", "battle_stats",
-        "SELECT wins, losses FROM profile_stats WHERE name = ?", target) : null;
-      // sig/avatar：users 优先，NULL（未迁移重名）旧表兜底；presence 缓存热时零查询
-      const pres = tgt.clientId && this._presenceByClient ? this._presenceByClient.get(tgt.clientId) : null;
-      const urow = tgt.clientId && !pres ? this.userRow(tgt.clientId) : null;
-      let sig = pres ? (pres.sig || "") : (urow && urow.sig != null ? urow.sig : null);
-      if (sig == null) sig = (this.db.queryOne("profile", "sig", "SELECT sig FROM signatures WHERE name = ?", target) || {}).sig || "";
-      let avatarId = pres ? (pres.avatarId || null)
-        : (urow && urow.avatar_image_id != null ? (urow.avatar_image_id || null) : undefined);
-      if (avatarId === undefined)
-        avatarId = (this.db.queryOne("profile", "avatar", "SELECT image_id FROM avatars WHERE name = ?", target) || {}).image_id || null;
-      const memRow = tgt.clientId ? this.memberRow(tgt.clientId) : null;
-      const mem = memRow ? { u: memRow.until, l: memRow.until > nowP ? memRow.level : 0 }
-        : (this.db.queryOne("profile", "member",
-          "SELECT MAX(until) AS u, MAX(CASE WHEN until > ? THEN level END) AS l FROM members WHERE name = ?",
-          nowP, target) || {});
-      const ptsRow = tgt.clientId ? this.pointsRow(tgt.clientId) : null;
-      const pts = ptsRow ? { p: ptsRow.points, s: ptsRow.streak }
-        : (this.db.queryOne("profile", "points",
-          "SELECT MAX(points) AS p, MAX(streak) AS s FROM points WHERE name = ?", target) || {});
-      const payload = {
-        type: "profile", name: target, uid: tgt.uid,
-        msgCount: agg.n || 0, imageCount: agg.imgs || 0,
-        firstSeen: agg.first_ts || null, lastSeen: agg.last_ts || null,
-        online, songs, sig, avatarId,
-        wins: (ps || psLegacy) ? (ps || psLegacy).wins : 0,
-        losses: (ps || psLegacy) ? (ps || psLegacy).losses : 0,
-        memberUntil: mem.u || null, memberLevel: mem.l || 0,
-        points: pts.p || 0, streak: pts.s || 0,
-      };
-      this._profileCache.set(cacheKey, { ts: nowP, payload });
-      this._capMap(this._profileCache, 200);
-      ws.send(JSON.stringify(payload));
+      handleProfile({ db: this.db, metrics: this.metrics, legacyObs: this.legacyObs,
+        state: this, quotaLevel: () => this.quotaLevel(),
+        rateOk: (key, limit, win) => this.rateOk(ws, att, key, limit, win),
+        resolveTarget: (m) => this.resolveTarget(m),
+        capMap: (map, cap) => this._capMap(map, cap),
+        userRow: (id) => this.userRow(id), memberRow: (id) => this.memberRow(id),
+        pointsRow: (id) => this.pointsRow(id),
+        send: (obj) => ws.send(JSON.stringify(obj)) }, att, msg);
       return;
     }
 
@@ -2625,8 +2460,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         "INSERT INTO users (client_id, uid, name, poke_txt, created, last_seen) VALUES (?, ?, ?, ?, ?, ?) " +
         "ON CONFLICT(client_id) DO UPDATE SET poke_txt = excluded.poke_txt",
         att.clientId, att.uid, att.name, txt, Date.now(), Date.now());
-      if (txt) this.db.execute("admin", "insert_poke_texts", "INSERT OR REPLACE INTO poke_texts (name, txt, ts) VALUES (?, ?, ?)", att.name, txt, Date.now());
-      else if (this.nameUniqueTo(att)) this.db.execute("admin", "delete_poke_texts", "DELETE FROM poke_texts WHERE name = ?", att.name);
+      if (txt) { this.db.execute("admin", "insert_poke_texts", "INSERT OR REPLACE INTO poke_texts (name, txt, ts) VALUES (?, ?, ?)", att.name, txt, Date.now()); this.legacyObs.count("poke_texts", att.clientId ? "write_dual" : "write_guest", 1); }
+      else if (this.nameUniqueTo(att)) { this.db.execute("admin", "delete_poke_texts", "DELETE FROM poke_texts WHERE name = ?", att.name); this.legacyObs.count("poke_texts", "delete_dual", null); }
       ws.send(JSON.stringify({ type: "poke_text_ok", txt }));
       return;
     }
@@ -2644,8 +2479,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
         "INSERT INTO users (client_id, uid, name, sig, created, last_seen) VALUES (?, ?, ?, ?, ?, ?) " +
         "ON CONFLICT(client_id) DO UPDATE SET sig = excluded.sig",
         att.clientId, att.uid, att.name, sig, Date.now(), Date.now());
-      if (sig) this.db.execute("presence", "insert_signatures", "INSERT OR REPLACE INTO signatures (name, sig, ts) VALUES (?, ?, ?)", att.name, sig, Date.now());
-      else if (this.nameUniqueTo(att)) this.db.execute("presence", "delete_signatures", "DELETE FROM signatures WHERE name = ?", att.name);
+      if (sig) { this.db.execute("presence", "insert_signatures", "INSERT OR REPLACE INTO signatures (name, sig, ts) VALUES (?, ?, ?)", att.name, sig, Date.now()); this.legacyObs.count("signatures", att.clientId ? "write_dual" : "write_guest", 1); }
+      else if (this.nameUniqueTo(att)) { this.db.execute("presence", "delete_signatures", "DELETE FROM signatures WHERE name = ?", att.name); this.legacyObs.count("signatures", "delete_dual", null); }
       this.broadcastPresence();
       ws.send(JSON.stringify({ type: "sig_ok", sig }));
       return;
@@ -2661,7 +2496,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           "INSERT INTO users (client_id, uid, name, avatar_image_id, created, last_seen) VALUES (?, ?, ?, 0, ?, ?) " +
           "ON CONFLICT(client_id) DO UPDATE SET avatar_image_id = 0",
           att.clientId, att.uid, att.name, Date.now(), Date.now());
-        if (this.nameUniqueTo(att)) this.db.execute("presence", "delete_avatars", "DELETE FROM avatars WHERE name = ?", att.name);
+        if (this.nameUniqueTo(att)) { this.db.execute("presence", "delete_avatars", "DELETE FROM avatars WHERE name = ?", att.name); this.legacyObs.count("avatars", "delete_dual", null); }
       } else {
         const mime = String(msg.mime || ""), data = String(msg.data || "");
         if (!IMAGE_MIMES.has(mime) || !data || data.length > 90000) {
@@ -2684,6 +2519,7 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           "ON CONFLICT(client_id) DO UPDATE SET avatar_image_id = excluded.avatar_image_id",
           att.clientId, att.uid, att.name, imageId, Date.now(), Date.now());
         this.db.execute("presence", "insert_avatars", "INSERT OR REPLACE INTO avatars (name, image_id, ts) VALUES (?, ?, ?)", att.name, imageId, Date.now());
+        this.legacyObs.count("avatars", att.clientId ? "write_dual" : "write_guest", 1);
       }
       this.broadcastPresence();
       ws.send(JSON.stringify({ type: "avatar_ok" }));
@@ -2704,12 +2540,14 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
           if (u && u.sig == null) {
             const sg = this.db.queryOne("identity", "legacy_sig",
               "SELECT sig FROM signatures WHERE name = ?", from);
+            this.legacyObs.count("signatures", "import_read", sg ? 1 : 0);
             if (sg) { this.db.execute("identity", "set_sig",
               "UPDATE users SET sig = ? WHERE client_id = ?", sg.sig, att.clientId); changed = true; }
           }
           if (u && u.avatar_image_id == null) {
             const av = this.db.queryOne("identity", "legacy_avatar",
               "SELECT image_id FROM avatars WHERE name = ?", from);
+            this.legacyObs.count("avatars", "import_read", av ? 1 : 0);
             if (av) { this.db.execute("identity", "set_avatar",
               "UPDATE users SET avatar_image_id = ? WHERE client_id = ?", av.image_id, att.clientId); changed = true; }
           }
@@ -2718,33 +2556,15 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       }
       return;
     }
-    if (msg.type === "feedback") {
-      if (this.quotaGate(ws, att, 4, "问题反馈")) return;
-      const kind = ["bug", "feature", "other"].includes(msg.kind) ? msg.kind : "other";
-      const text = clean(msg.text, 500);
-      if (!text) return;
-      if (textBlocked(text)) { ws.send(JSON.stringify({ type: "error", text: "这类内容不能发" })); return; }
-      if (!this.rateOk(ws, att, "fbAt", 3, 60000)) {
-        ws.serializeAttachment(att);
-        ws.send(JSON.stringify({ type: "error", text: "反馈太频繁了，歇一会儿" }));
-        return;
-      }
-      ws.serializeAttachment(att);
-      this.db.execute("admin", "insert_feedback", "INSERT INTO feedback (name, kind, text, ts) VALUES (?, ?, ?, ?)", att.name, kind, text, Date.now());
-      ws.send(JSON.stringify({ type: "feedback_ok" }));
-      return;
-    }
-    if (msg.type === "feedback_list") {
-      if (!att.admin) return;
-      const rows = this.db.queryAll("admin", "select_feedback", "SELECT id, name, kind, text, ts, done FROM feedback ORDER BY done ASC, id DESC LIMIT 100");
-      ws.send(JSON.stringify({ type: "feedback_list", rows }));
-      return;
-    }
-    if (msg.type === "feedback_done") {
-      if (!att.admin) return;
-      this.db.execute("admin", "update_feedback", "UPDATE feedback SET done = 1 - done WHERE id = ?", Number(msg.id));
-      const rows = this.db.queryAll("admin", "select_feedback", "SELECT id, name, kind, text, ts, done FROM feedback ORDER BY done ASC, id DESC LIMIT 100");
-      ws.send(JSON.stringify({ type: "feedback_list", rows }));
+    if (msg.type === "feedback" || msg.type === "feedback_list" || msg.type === "feedback_done") {
+      const ctx = { db: this.db, clean, textBlocked,
+        quotaGate: (lvl, label) => this.quotaGate(ws, att, lvl, label),
+        rateOk: (key, limit, win) => this.rateOk(ws, att, key, limit, win),
+        serialize: () => ws.serializeAttachment(att),
+        send: (obj) => ws.send(JSON.stringify(obj)) };
+      if (msg.type === "feedback") handleFeedback(ctx, att, msg);
+      else if (msg.type === "feedback_list") handleFeedbackList(ctx, att);
+      else handleFeedbackDone(ctx, att, msg);
       return;
     }
     if (msg.type === "history_more") {
@@ -2756,13 +2576,8 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
     if (msg.type === "battle_list") {
       if (!this.rateOk(ws, att, "battleListAt", 20, 60000)) return;
-      // OFFSET 封顶 300：深翻页 SCAN 行读≈offset，封顶后单次有界（前端翻页到顶 done）。
-      const offset = Math.min(300, Math.max(0, Math.floor(Number(msg.offset) || 0)));
-      const rows = this.db.queryAll("battle", "select_battles", "SELECT id, data, ts FROM battles ORDER BY id DESC LIMIT 15 OFFSET ?", offset)
-        .map((r) => { try { const b = JSON.parse(r.data);
-          return { id: r.id, a: b.a?.name || "?", aUid: b.fromUid || null, b: b.b?.name || "?", bUid: b.toUid || null, winner: b.winner || "?", winnerUid: b.winnerUid || null, ts: r.ts };
-        } catch { return null; } }).filter(Boolean);
-      ws.send(JSON.stringify({ type: "battle_list", rows, offset, done: rows.length < 15 }));
+      const { rows, offset, done } = battleListRead(this.db, msg.offset);
+      ws.send(JSON.stringify({ type: "battle_list", rows, offset, done }));
       return;
     }
     if (msg.type === "typing") {
@@ -2772,25 +2587,10 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     }
 
     if (msg.type === "react") {
-      if (!this.rateOk(ws, att, "reactAt", 10, 10000)) { ws.serializeAttachment(att); return; }
-      ws.serializeAttachment(att);
-      const emoji = String(msg.emoji || "");
-      const msgId = Number(msg.msgId);
-      if (!REACTIONS.has(emoji) || !Number.isInteger(msgId)) return;
-      const reactClient = att.clientId || ("legacy:" + att.name);
-      const exists = this.db.queryAll("chat", "react_exists",
-        "SELECT 1 AS x FROM reactions WHERE msg_id = ? AND client_id = ? AND emoji = ?",
-        msgId, reactClient, emoji).length;
-      if (exists) {
-        this.db.execute("chat", "delete_reactions", "DELETE FROM reactions WHERE msg_id = ? AND client_id = ? AND emoji = ?", msgId, reactClient, emoji);
-      } else {
-        this.db.execute("chat", "insert_reactions", "INSERT OR IGNORE INTO reactions (msg_id, name, client_id, emoji) VALUES (?, ?, ?, ?)", msgId, att.name, reactClient, emoji);
-      }
-      const rows = this.db.queryAll("chat", "react_counts",
-        "SELECT emoji, COUNT(*) AS n FROM reactions WHERE msg_id = ? GROUP BY emoji", msgId);
-      const reactions = {};
-      for (const r of rows) reactions[r.emoji] = r.n;
-      this.broadcast({ type: "reactions", msgId, reactions });
+      handleReact({ db: this.db,
+        rateOk: (key, limit, win) => this.rateOk(ws, att, key, limit, win),
+        serialize: () => ws.serializeAttachment(att),
+        broadcast: (obj) => this.broadcast(obj) }, att, msg, REACTIONS);
       return;
     }
 
@@ -2865,15 +2665,26 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
     const replyText = msg.reply ? clean(msg.reply.text, 80) : null;
     const replyUid = msg.reply && /^[0-9a-f]{16}$/.test(msg.reply.uid || "") ? msg.reply.uid : null;
     const member = this.memberLevel(att.clientId);
+    // @ UID 化: picker sends {uid,name,pos}; server verifies uid -> one
+    // users row whose CURRENT name === snapshot and text[pos] is exactly
+    // "@snapshot" token. Mismatch/unknown/ambiguous = text only, never
+    // transferred. No nickname fallback for old clients. Persisted JSON
+    // holds verified clientId; outbound strips it.
+    const mentions = verifyMentions(msg.mentions, text, att.uid,
+      (uid) => this.identityDirectory().uid(uid));
     this.db.execute("chat", "insert_messages",
-      "INSERT INTO messages (name, client_id, text, ts, kind, reply_name, reply_text, reply_uid, member) VALUES (?, ?, ?, ?, 'text', ?, ?, ?, ?)",
-      att.name, att.clientId || null, text, now, replyName, replyText, replyUid, member
+      "INSERT INTO messages (name, client_id, text, ts, kind, reply_name, reply_text, reply_uid, member, mentions) VALUES (?, ?, ?, ?, 'text', ?, ?, ?, ?, ?)",
+      att.name, att.clientId || null, text, now, replyName, replyText, replyUid, member,
+      mentions.length ? JSON.stringify(mentions) : null
     );
     const id = this.db.queryOne("db", "last_id", "SELECT last_insert_rowid() AS id").id;
     this.prune();
+    const displayMentions = outboundMentions(mentions,
+      new Map(mentions.map((m) => [m.clientId, m.snapshot])), new Map());
     this.broadcast({
       type: "msg", version: VERSION, id, name: att.name, uid: att.uid, text, ts: now, kind: "text", imageId: null,
       reply: replyName ? { name: replyName, text: replyText, uid: replyUid } : null, reactions: {}, member,
+      ...(displayMentions.length ? { mentions: displayMentions } : {}),
     });
     if ((text.includes("@哆啦A梦") || replyName === "哆啦A梦") && att.name !== "哆啦A梦") {
       this.state.waitUntil(this.botReply(ws, att, text));
@@ -2887,17 +2698,23 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
       const now = Date.now();
       const rowC = att.clientId ? this.db.queryOne("bot", "select_bot_strikes_by_client",
         "SELECT cnt, ts FROM bot_strikes_by_client WHERE client_id = ?", att.clientId) : null;
-      const row = rowC || this.db.queryOne("bot", "select_bot_strikes", "SELECT cnt, ts FROM bot_strikes WHERE name = ?", att.name);
+      let row = rowC;
+      const nameUnique = this.nameUniqueTo(att);
+      if (!row && !att.clientId) { // guest only; verified = canonical-only (see mute read)
+        row = this.db.queryOne("bot", "select_bot_strikes", "SELECT cnt, ts FROM bot_strikes WHERE name = ?", att.name);
+        this.legacyObs.count("bot_strikes", "read_fallback", row ? 1 : 0);
+      }
       const cnt = row && now - row.ts < 86400000 ? row.cnt + 1 : 1;
-      if (att.clientId) this.db.execute("bot", "insert_bot_strikes_by_client",
-        "INSERT OR REPLACE INTO bot_strikes_by_client (client_id, cnt, ts) VALUES (?, ?, ?)", att.clientId, cnt, now);
-      this.db.execute("bot", "insert_bot_strikes", "INSERT OR REPLACE INTO bot_strikes (name, cnt, ts) VALUES (?, ?, ?)", att.name, cnt, now);
+      // Strikes (+cnt===2 mute) dual-write in one transaction; legacy
+      // legs only when name unique (same-name never overwritten).
+      const dual = writeBotStrikeDual(this.db, { clientId: att.clientId || null,
+        name: att.name, cnt, ts: now, nameUnique,
+        muteUntil: cnt === 2 ? now + 10 * 60000 : null });
+      if (dual.legacyStrike) this.legacyObs.count("bot_strikes", att.clientId ? "write_dual" : "write_guest", 1);
+      if (dual.legacyMute) this.legacyObs.count("mutes", att.clientId ? "write_dual" : "write_guest", 1);
       if (cnt === 1) {
         this.botSay("@" + att.name + " 警告：" + bad + "。这类问题我不回答，再犯将禁言 10 分钟。");
       } else if (cnt === 2) {
-        if (att.clientId) this.db.execute("admin", "insert_mutes_by_client",
-          "INSERT OR REPLACE INTO mutes_by_client (client_id, name, until) VALUES (?, ?, ?)", att.clientId, att.name, now + 10 * 60000);
-        else this.db.execute("admin", "insert_mutes", "INSERT OR REPLACE INTO mutes (name, until) VALUES (?, ?)", att.name, now + 10 * 60000);
         this.botSay("@" + att.name + " 第二次违规（" + bad + "），禁言 10 分钟。再犯将移出聊天室。");
       } else {
         if (att.clientId) this.db.execute("admin", "insert_bans", "INSERT OR REPLACE INTO bans (client_id, name, until) VALUES (?, ?, ?)", att.clientId, att.name, now + 10 * 60000);
@@ -2952,8 +2769,13 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
   }
 
   async webSocketClose(ws) {
+    return this.quotaEvent(() => this._webSocketClose(ws));
+  }
+  async _webSocketClose(ws) {
+    this.ensureInit();
     try { this.quotaTick(); } catch (e) {}
-    try { const a = ws && ws.deserializeAttachment(); if (a && a.clientId) this.flushFishBatch(a.clientId); } catch (e) {}
+    await this._fishBcRestore();
+    this.flushDueFishBatches();
     this.broadcastPresence();
     const online = this.state.getWebSockets().filter((w) => w.readyState === 1).length;
     if (online === 0) {
@@ -2966,6 +2788,12 @@ a{display:block;background:linear-gradient(90deg,#f6c453,#e8930c);color:#fff;tex
   }
 
   async webSocketError() {
+    return this.quotaEvent(() => this._webSocketError());
+  }
+  async _webSocketError() {
+    this.ensureInit();
+    await this._fishBcRestore();
+    this.flushDueFishBatches();
     this.broadcastPresence();
   }
 }

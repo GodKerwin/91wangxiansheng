@@ -14,6 +14,7 @@ ok("补钓回包同步 total/quest 写缓存", html.includes("补钓回包带 to
 ok("装备回包同步 total", html.includes("装备回包同步 total 到顶部/排行标题/缓存"));
 
 const URL_ = process.env.CHAT_WS || "ws://127.0.0.1:8799/chat/ws";
+if (new URL(URL_).hostname !== "127.0.0.1") throw Error("local-only");
 const RUN = Date.now().toString(36);
 const NAME = "计数对账甲" + RUN;
 function client(name, clientId) {
@@ -47,20 +48,25 @@ let mark = a.inbox.length;
 a.send({ type: "fish_gear" });
 await a.waitFrom(mark, (m) => m.type === "fish_gear");
 
-// 补钓 10 分钟 = 20 竿：回包 total/quest 必须带且正确
+// First actual catch, explicit enabled state, then genuine 62s away.
 mark = a.inbox.length;
-a.send({ type: "fish_catchup", since: Date.now() - 600000 });
+a.send({ type: "fish_auto_set", enabled: true });
+await a.waitFrom(mark, m => m.type === "fish_auto_state" && m.enabled);
+mark = a.inbox.length; a.send({ type: "fish_cast" });
+const aw = await a.waitFrom(mark, m => m.type === "fish_wait");
+await new Promise(r=>setTimeout(r,aw.biteMs+120));
+mark=a.inbox.length; a.send({type:"fish_reel"});
+const ar = await a.waitFrom(mark,m=>m.type==="fish_result"&&m.fish);
+await new Promise(r=>setTimeout(r,62000));
+mark = a.inbox.length; a.send({ type: "fish_catchup", since: 1 });
 const cu = await a.waitFrom(mark, (m) => m.type === "fish_catchup_result");
-ok("补钓回包 total/quest", cu.casts === 20 && cu.total === 20 && cu.quest && cu.quest.count === 20,
-  `casts=${cu.casts} total=${cu.total} quest=${cu.quest && cu.quest.count}`);
-
+const expected = ar.total + cu.casts;
+ok("补钓回包 total/quest", cu.casts === 2 && cu.total === expected && cu.quest && cu.quest.count === expected);
 mark = a.inbox.length;
 a.send({ type: "fish_board" });
 const b1 = await a.waitFrom(mark, (m) => m.type === "fish_board");
-ok("补钓后四方一致=20", b1.me.total === 20 && b1.gear.total === 20 && speciesSum(b1) === 20 &&
-  collSum(b1) === 20 && b1.quest.count === 20 && ownRow(b1, "total")?.n === 20 && ownRow(b1, "week")?.n === 20,
-  `me=${b1.me.total} gear=${b1.gear.total} species=${speciesSum(b1)} coll=${collSum(b1)} board=${ownRow(b1, "total")?.n} week=${ownRow(b1, "week")?.n}`);
-
+ok("补钓后四方一致", b1.me.total === expected && b1.gear.total === expected && speciesSum(b1) === expected &&
+  collSum(b1) === expected && b1.quest.count === expected && ownRow(b1, "total")?.n === expected && ownRow(b1, "week")?.n === expected);
 // 手动一竿（新用户乙，补钓会把 last_cast 置 now 触发冷却）：
 // result total/gain/scoreGain，榜单数值字段跟上（batch 未 flush）
 const NAME_B = "计数对账乙" + RUN;
@@ -88,7 +94,7 @@ ok("手动后四方一致（未 flush）", b2.me.total === r1.total && b2.gear.t
 mark = a.inbox.length;
 a.send({ type: "fish_gear", action: "set_spot", spot: 0 });
 const g = await a.waitFrom(mark, (m) => m.type === "fish_gear");
-ok("装备回包 total 一致", g.gear.total === 20, `gear.total=${g.gear.total} expect=20`);
+ok("装备回包 total 一致", g.gear.total === expected, `gear.total=${g.gear.total} expect=${expected}`);
 
 // 乙装备 flush 后刷新仍一致（无 -1 跳变）
 mark = b.inbox.length;

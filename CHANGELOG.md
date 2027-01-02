@@ -16,6 +16,204 @@
 
 ---
 
+## 离线 pending 回滚双领 P1 整改本地候选 — 2027-01-02
+- commit: 未推送。
+- 做了什么: 复现同库往返双领（候选 L3 冻结 240 竿→回滚 v282 额度正常实际 fish_catchup 又发 240 竿→pending 仍待领取）。修复：freezeOffline 同事务单调推进旧游标 last_catchup 至 claimAt（+1 语句/+1 行写，低频冻结路径），claimAt 后合法时间不吞；schema 20270117 迁移推进修复前既有 pending 游标（单调、幂等），已被旧版重复发放存量不自动扣回、人工对账（候选未部署，生产无此存量）。
+- 测试实测: qa/run-fish-offline-rollback-local.sh 同库三代往返（候选冻结→git 0a73746 v282 实际补钓 0 竿余额不变→候选领取 240 竿一次、重放 0、pending 清空、游标单调）登记核心回归；fish-aggregate 单元含冻结游标/故障原子回滚/迁移推进/合法时间断言；完整核心回归见审核包。
+- 未验证: 生产/CF 计费/真机/真实1h/上线采样。
+- 回滚: 未推送；旧版忽略 pending 表且游标已覆盖冻结区间。
+
+## v283 本地发布候选（未推送）— 2027-01-02
+- commit: 未推送（VERSION `2027-01-02.283`，SW cache v119，schema 20270117；线上核 v282/SW v118 无冲突）。
+- 做了什么: 发布批冻结。数据层+服务接口层批次1–7 累计候选版本同步（服务端 VERSION、前端 ?v=283×5、sw.js?v=283、SW chat-cache-v119、钓鱼面板缓存 key v283）；新增双/三实例隔离门 qa/release-isolation.sh（chat/home/wxq 三 host 实例：主页/攻略静态 200、home/wxq /chat/ 302、/chat/ws 404 不进 DO、chat WS 101、异源 Origin 403）。
+- 测试实测: 见审核包（完整核心回归原始日志、隔离 11 检查、迁移/回滚/再升级演练、桌面1280/手机390 截图亲眼看无溢出）。
+- 未验证: 生产/CF 额度余量（无只读权限不猜数）/真机/真实1h/上线采样；主页攻略隔离本地已跑（非 SKIP），生产域未验。
+- 回滚: 未推送；旧版忽略新表/新列，待领取 pending 回滚期冻结、表情双写保留、处罚 legacy 双写保留，详见 docs/RELEASE-READINESS-2027-01-02.md。
+
+## 服务接口层第七批本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: 收敛批次7。拆积分榜/商城/会员只读接口到 `src/modules/chat-points-shop-member-read.js`（pointsBoardPayload/shopStatePayload/memberStatusRead），行为冻结（SQL 标签/顺序/LIMIT20、共享榜缓存 30s/L1 60s/L2 120s、me/shop 积分合并未刷盘 batch 增量不 flush、boardAt 30/分限频在 SQL 前、共享行 uid 无原始 clientId、会员过期归零等级钳 1–3）；shop_state 首开 cosmetics 插入既有写原样保留披露、其后零写。buy/equip/checkin/member_order/claim 资产写与事务边界未动，无 schema 变更。P2：图鉴懒回填更正「每用户一次」表述（无匹配明细行缓存过期后反复聚合），补无匹配/部分匹配/过期重读断言与成本评估（每次过期 1 条本人 catches 聚合、零更新，不编造历史）。WS 清单补剩余状态逐项保留理由/风险；发布准备补回滚语义边界（旧版不消费新凭证/待领取/表情新表）。
+- 测试实测: 新增 qa/points-shop-member-service-test.mjs 25 断言登记核心回归；完整核心回归见审核包原始日志。
+- 未验证: 生产/CF 计费/真机/真实1h/上线采样；主页隔离 SKIP（发布门）；CF 额度未取得。
+- 回滚: 未推送；纯代码搬移无 schema 变更。
+
+## 服务接口层第六批本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: 收敛批次6（一个主题）+ 发布准备。拆钓鱼面板/榜单只读路径到 `src/modules/chat-fish-board-read.js`（recentCatches/pushRecent/publicBoards/fishBoardPayload），行为冻结（SQL 标签/顺序/上限、共享榜 60s/L1 120s 快照、个人 30s/L2 60s 与图鉴 60s/L1 120s 缓存、未刷盘 batch 内存合并、boardAt 30/分限频在 SQL 前、回包字段无原始 clientId；开面板不 flush）；既有 v278 图鉴 max/first 懒回填写原样保留。结算/收益/alarm/离线上限未动，无 schema 变更。静态断言三处改指新模块（断言内容不变）。新增 `docs/RELEASE-READINESS-2027-01-02.md`：第二阶段剩余范围与收尾条件、可发布候选指纹/版本、主页攻略隔离（本轮 SKIP）、额度余量（未取得不猜数）、兼容迁移/回滚演练边界、未验专项；发布口径按所有者 2027-01-02 确认（第二阶段整体验收+发布检查通过后已授权推送部署含数据层版本，单批 PASS 不代表阶段完成；当前仍只本地不推送）。
+- 测试实测: 新增 qa/fish-board-service-test.mjs 31 断言（同名共享/个人隔离、未刷盘合并总/传说/词条/周/价值/最重、冷热 SQL 标签、缓存失效、重启一致性、recent 冷加载防毒化、访客默认、图鉴懒回填（批次7更正：无匹配明细行会反复聚合））登记核心回归；完整核心回归 49 passed, 0 failed，退出码 0，原始日志见审核包。
+- 未验证: 生产/CF 计费/真机/真实1h/上线采样；主页隔离双实例本轮 SKIP（发布门）。
+- 回滚: 未推送；纯代码搬移无 schema 变更。
+
+## 服务接口层第五批整改本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: 收敛整改（只修审核项）。P1：historyRows 批查（reactions/poll/mentions）只收集可见行，撤回/软删行统一占位输出（正文/图片/引用/投票/提及/表情清空，保留 id/name/uid/ts/kind/member），残留 poll_id 不再带出投票；本人撤回与管理员软删写路径同 UPDATE 补清 poll_id（零新增语句/行写）。P2：music-ws 管理员登录成功后触发新广播、双端按事件位置取新包对照（旧断言更名同身份入房快照）；AGENTS §12 补 P0–P3 严重性/阻塞与阶段验收、第五阶段统一持续运营与优化、feedback/react 含写更正；battleList offset=300 满页重复末页登记技术债（前端以 done 隐藏加载更多，暂不改协议）。
+- 测试实测: history-service 26 断言（残留字段真实投票/表情夹具、首屏/翻页/补齐占位、隐藏-only 页零批查 SQL、正常投票对照）；history-ws 真实 WS 17 检查（本人撤回投票消息、管理员软删投票消息、首屏/翻页/补齐原始回包）；music-ws 19 检查（含 post-admin 新包对照）；完整核心回归 48 passed, 0 failed，退出码 0，原始日志见审核包。
+- 未验证: 生产/CF/真机/真实1h/上线采样（未授权）；生产存量残留 poll_id 规模未查（读路径已防御）。
+- 回滚: 未推送；无 schema 变更，旧代码读新数据兼容（poll_id 清空后旧读路径 poll=null）。
+
+## 服务接口层第五批本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: 收敛批次5（一个主题）。补3 P2文档：AGENTS §12 批次1–5、ROADMAP 进度、WS 清单 history 行细化；拆聊天历史首屏/翻页/断线补齐只读查询到 `src/modules/chat-history-read.js`，复用 mentions/poll/reactions 批查，行为冻结（鉴权/限频 histAt 30/分、游标/resync、撤回删除隐私、回包字段）；写入结算调度未动。
+- 测试实测: 新增 qa/history-service-test.mjs 19 断言 + qa/history-ws-test.mjs 真实 WS 登记核心回归；完整回归见审核包日志。
+- 未验证: 生产/CF/真机/真实1h/上线采样（未授权）。
+- 回滚: 未推送；纯代码搬移无 schema 变更。
+
+## 服务接口层第四批本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: 收敛批次4（一个主题）。P2 文档实际修改：AGENTS §12 补服务接口层只读拆分定规、ROADMAP 补批次1–4 进度（差异随审核包）；music-ws 补同身份重连+管理员快照字段集约束对照；拆投票/对战只读查询到 `src/modules/chat-poll-battle-read.js`（pollSnapshots/pollSnapshot/battleList/battleReplay），行为冻结（SQL 标签/顺序/上限、结束投票匿名缓存、myChoice 个人隔离、offset 封顶300、回放缺失 error）；投票写入结算、音乐调度不变。
+- 测试实测: 新增 qa/poll-battle-service-test.mjs 24 断言 + qa/poll-battle-ws-test.mjs 真实 WS 登记核心回归；完整回归见审核包日志。
+- 未验证: 生产/CF/真机/真实1h/上线采样（未授权）。
+- 回滚: 未推送；纯代码搬移无 schema 变更。
+
+## 服务接口层第三批本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: 收敛批次3（一个主题）。补 P2 文档四项：AGENTS §12 分级推进/批次收敛核对保留、ROADMAP 第五阶段持续运营口径核对保留、第二批 CHANGELOG 回归数补 42/0、WS 清单 music 行细化；拆音乐公开读路径到 `src/modules/chat-music.js`（loadMusicState/publicMusicSnapshot/songHistory），行为冻结（SQL 标签/顺序/上限、快照字段、profile song 缓存不变），公开快照不带 skipVotes 投票身份/音乐令牌/原始 clientId，只暴露 skipVoteCount；调度切歌、投票写入、saveMusic 落库+alarm+广播、音乐代理鉴权/限频均不变。
+- 测试实测: 新增 qa/music-service-test.mjs 15 断言 + qa/music-ws-test.mjs 真实 WS（空队列/点歌/投票计数/重连/管理员同快照/profile 冷热计量）登记核心回归；完整回归见审核包日志。
+- 未验证: 生产/CF/真机/真实1h/上线采样（未授权）。
+- 回滚: 未推送；纯代码搬移无 schema 变更。
+
+## 服务接口层第二批本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: 收敛批次2（一个主题）。补 P2 文档：AGENTS §12 分级推进（已在第一批）、ROADMAP 第五阶段补持续运营口径、第一批 CHANGELOG 回归数补 41/0；拆 profile 只读链路到 `src/modules/chat-profile.js` handleProfile，行为冻结（限频→resolveTarget 身份→profile/song 缓存→quota TTL→legacy 兜底读→回包字段），ctx.state 复用房间缓存 Map，改名/set_* 失效路径不变；不调归属/资产。WS 清单 profile 行细化。
+- 测试实测: 新增 qa/profile-service-test.mjs 11 断言（本人/他人同名/未知 UID/改名/多标签热缓存/冷热 SQL/限频/回包字段隐私/legacy 观测）登记核心回归；完整核心回归 42 passed, 0 failed（上一批 41，新增套件 +1），原始日志见审核包。
+- 未验证: 生产/CF/真机/真实1h/上线采样（未授权）。
+- 回滚: 未推送；纯代码搬移无 schema 变更。
+
+## 服务接口层第一批本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: 收敛批次（一个主题，不夹带新业务）。同步 ROADMAP 五阶段与 AGENTS §12 分级推进/批次收敛规则（红线保留）；整理 WS 消息类型鉴权/限频/响应/副作用清单 `docs/WS-SERVICE-INVENTORY-2027-01-02.md`；渐进拆分 feedback 三处理到 `src/modules/chat-feedback.js`、react 处理到既有 `src/modules/chat-reactions.js` handleReact，协议/权限/限频顺序/事务/广播/SQL 成本不变。
+- 测试实测: 新增 qa/service-layer-test.mjs 29 断言（普通/管理员、无效参数、同名、撤回、重复请求、错误响应、SQL 计数与顺序对照）并登记核心回归；完整核心回归冻结版 41 passed, 0 failed（上一批 40，新增套件 +1），原始日志见审核包。
+- 未验证: 生产/CF/真机/真实1h/上线采样（未授权）。
+- 回滚: 未推送；纯代码搬移无 schema 变更，旧数据完全兼容。
+
+## 关联异常传播+计数严格校验本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: punishment 异常向外传播回滚（link 读/写/删/改名迁移不再 catch 吞错）；改名显式清理残留 link 并 RETURNING 校验迁移影响行数=1；owner_client_id PRAGMA 校验（存在且 TEXT）后才升 schema 20270116，非重复列错误不吞、失败不升版本。legacy-exit pending 计数仅合法非负整数为证据，null/空串/false 等未知一律 unavailable+incomplete+exitReady=false。计量文案同步：无归档 +4 语句/+2 adapter rowsWritten，归档路径另计，adapter 口径与 CF 计费（索引维护）分开。顺带演练/身份种子 schema 同步。
+- 测试实测: mute-dual-write 84 断言（冲突读/写/删/迁移失败回滚、残留 link、列校验、归档计量对照）；legacy-exit 50 项（坏计数/抛错/合法零对照）；完整回归见审核包。
+- 未验证: 生产存量/CF 计费行写/真机/真实1h/上线采样。
+- 回滚: 未推送；schema additive，旧代码忽略新表/新列。
+
+## 可证关联+pending异常阻断本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: isProvableLegacy 改为可靠同主体写入关联+值一致：新增 legacy_punishment_link（schema 20270115，PK(source_table,name) 无二级索引）与每次已验证双写同事务记录；仅 link.client_id=本人且 link/legacy/canonical 三值一致才可覆盖/删除/迁移，历史无关联行保守隔离（pending，记 owner_client_id 可追溯）；可证行被覆盖/解禁/改名冲突处置时原样归档 quarantine state='archived'。legacy-exit pending 查询异常/缺表/坏计数不再默认 0，quarantinedPending=null+unavailable+incomplete 阻 exitReady。顺带文档/演练 schema 同步。
+- 测试实测: mute-dual-write 65 断言（不同主体同 until/同 cnt+ts、无关联同值、同一主体正常双写、解禁/改名/覆盖归档追溯、pending 缺表/零/有）；完整回归见审核包。
+- 未验证: 生产存量/CF/真机/真实1h/上线采样。
+- 回滚: 未推送；新表/新列 additive 旧代码忽略；无关联旧行隔离不回填。
+
+## 旧处罚隔离保留本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: 归属不明 legacy 处罚行（值≠本人 canonical）覆盖/删除/改名前原样隔离进 legacy_punishment_quarantine（schema 20270114，pending 阻 exitReady），同事务；可证归属双写行保留原双写。覆盖机器人首次违规、管理员禁言/解禁、再次改名；新用户独立计数、原用户 canonical 重连正确。顺带发布演练/身份种子 schema 同步。
+- 测试实测: qa/mute-dual-write-test.mjs 新增隔离断言（旧 cnt/ts/until 原样 pending、计量输出）；完整回归见审核包日志。
+- 未验证: 生产存量有效旧处罚规模、CF 用量、真机、上线采样。
+- 回滚: 未推送；隔离表 additive，旧代码忽略；隔离行不自动回填。
+
+## 禁言继承转换修订本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: 已验证身份处罚读取改 canonical-only（mutes/bot_strikes legacy 兜底仅访客）；归属不明旧处罚行不因当前昵称唯一而作用新持名人，保留原始行只读对账。顺带发布清单/文档同步。停双写/DROP/采样/回填未做。
+- 测试实测: 存量同名种子真实 WS 三种转换（同名变唯一、改入旧处罚名、同名解禁再变唯一，含重连）B/D/E 正常发言、首次违规仅警告；完整回归见审核包日志。
+- 未验证: 生产计量/存量、真机、上线采样。
+- 回滚: 未推送；无 schema 变更，旧行未删。
+
+## 禁言双写独立验证 + canonicalMissing 分类本地候选（进行中）— 2027-01-02
+- commit: 未推送。
+- 做了什么: 处罚双写抽 src/core/punishment.js，管理员禁言/解禁与机器人 strikes（含 cnt===2 禁言）canonical+legacy 同一事务（第二写失败整体回滚无单边）；legacy 腿仅昵称唯一归属时写/删（修 bot_strikes 同名覆盖旧表）；legacy 兜底读同名不触发；改名（含管理员释放昵称）同事务迁移/清理旧名 legacy 处罚行，旧昵称再用不继承；canonicalMissing 只读分类（missingClasses + canonicalMissingClasses 汇总，零行写不回填）。
+- 测试实测: qa/mute-dual-write-test.mjs 30 断言（唯一/同名/改名/解禁/失败回滚/计量 +1 语句 +1 行写区分/分类零写）；完整核心回归见审核包日志。
+- 未验证: 生产计量/存量、真机、上线采样。
+- 回滚: 未推送；旧代码读 legacy 表兼容（双写同 until），停双写/DROP/回填未做。
+
+## GPT WS 六表证据修订 + 回滚补强本地候选（进行中）— 2027-01-01
+- commit: 未推送；基线候选累计指纹 9a902df1…。
+- 做了什么: 同一 DO 真实路径预置 legacy 六表（头像/签名/拍一拍、擂台战绩、机器人违规 strikes、管理员禁言）唯一归属匹配值，单次管理员 legacy_reconcile WS 请求逐表断言 rows/unique/valueMatch>0、无截断/incomplete/unverified，输出逐表 returnedRows 与请求计量差值（纠正上包仅资料三表非空的 WS 证据）。为此补已验证用户禁言双写旧表 mutes（管理员+机器人，同 until，重名不写防误伤；回滚旧代码按昵称读不丢禁言，行写 +1/次禁言低频）。顺带：回滚期新增数据重升级演练（旧代码新用户六表+资产写入后重升级全可读，对账暴露 canonicalMissing、exitReady=false 不静默丢失），发布清单完善。停双写/DROP/上线采样/存档口令实施未做。
+- 测试实测: legacy-ws 35 项（六表逐表证据行见审核包）；release-rehearsal 15 项；完整回归见审核包日志。
+- 未验证: 生产计量/存量迁移、CF 用量、上线采样（待授权）、真机。未部署。
+- 回滚: 放弃增量 patch；无 schema 变更，禁言双写旧表为 additive。
+
+## GPT orderby 修订 + 发布演练本地候选（进行中）— 2027-01-01
+- commit: 未推送；基线候选累计指纹 988434aa…。
+- 做了什么: legacy-exit lookupOwners 移除 ORDER BY（idx_users_name 只覆盖 name，ORDER BY name,client_id 逼出 TEMP B-TREE；旧表 keyset 翻页 ORDER BY name 保留，溢出保守分类与唯一归属限制不变）；对账结果新增 returnedRows（返回行口径，与 DO 游标引擎行读分开）；资料/战绩/处罚全部对账查询计划复核无 TEMP B-TREE/SCAN；高重名 5/501/5001 对照工作量受 cap 限。顺带：发布前清单演练（存量夹具迁移 20270108→20270113 幂等+回滚兼容+重升级，docs/RELEASE-REHEARSAL-2027-01-01.md）。存档口令未实施；停双写/DROP/上线采样未做。
+- 测试实测: legacy-exit 单测扩至 33 项、release-rehearsal 12 项、legacy-ws 补完整管理员请求计量差值；完整回归见审核包日志。load 50 三次非零退出原始 stderr 未保留（重跑覆盖），已知首因同 IP 限频，见审核包说明，未重复负载测试。
+- 未验证: 生产计量/存量迁移、CF 用量、上线采样（待授权）、真机。未部署。
+- 回滚: 放弃增量 patch；无 schema 变更（演练仅本地夹具）。
+
+## GPT fix3 + 下一批本地候选（进行中）— 2027-01-01
+- commit: 未推送；基线候选累计指纹 84ae1806…。
+- 做了什么: GPT 3 项——legacy 对账 users(name IN) 硬上限 LIMIT 2n+1 溢出探测（溢出页 0/1 次出现不作唯一/孤儿、记 unverified+incomplete、exitReady=false，仅证明唯一者查 by_client 战绩/处罚值）；浏览器同名 A 删除后改选 B 发送证据（仅 B uid、pos 正确、B 高亮 A 不高亮）；load-bench 改分阶段计量（入房/开启挂机/持续分开）+ 每人真实成功竿跨 12 竿批量落库周期 + 结算回执断言（缺回执即失败），1h 仅线性外推标注。顺带：处罚类 mutes/bot_strikes 对账 dry-run（管理员报表 punishment 段，不停双写）、存档口令方案细化（未实施）。停双写/DROP/上线采样未做。
+- 测试实测: legacy-exit 单测 15 项（501 同名扇出溢出/边界/处罚对账/EXPLAIN/零行写）；浏览器 9 检查全过（截图审核包）；负载 10/50 人见审核包 load-*.json；完整回归见审核包日志。
+- 未验证: 真实 1h 持续负载、生产计量/存量迁移、上线采样（待授权）、存档口令实施。未部署。
+- 回滚: 放弃增量 patch；无 schema 变更。
+
+## GPT fix4 + 下一批本地候选（进行中）— 2027-01-01
+- commit: 未推送；基线候选累计指纹 48dd1761…。
+- 做了什么: GPT 4 点——verifyMentions 解析前限规模（候选>20 整组纯文本、字段长度预检、去重含未命中缓存、解析预算≤5 冷点查）；reconcileProfileLegacy 改 keyset 分页+批量 IN 查询并核头像/签名/拍一拍实际值（空值/改名规则写明，差异或未核完 exitReady=false）；补齐浏览器证据映射。顺带：战绩类 profile_stats 对账（dry-run 不停写）、10/50 人本地负载实测、积分榜弹窗右上 ×、擂台 Esc 关闭、会员面板打开不自动建单（选档/渠道后生成）。存档口令未实施；停双写/DROP/上线采样未做。
+- 测试实测: mentions 单测扩至 56 项（5000 行对账 114 查询/行读 10000 本地实测，EXPLAIN SEARCH）；浏览器 23 检查全过（桌面1280+手机390，截图审核包）；负载 10 人/50 人窗口实测见审核包，1h 为外推估算已标注；完整回归见审核包日志。
+- 未验证: 真实 1h 持续负载、生产计量/存量迁移、上线采样（待授权）。未部署。
+- 回滚: 放弃增量 patch；无 schema 变更。
+
+## @ mentions fix5 + 合并批本地候选（进行中）— 2027-01-01
+- commit: 未推送；上一候选累计指纹 980cbd46…，本批增量见审核包。
+- 做了什么: GPT CHANGES REQUESTED 5 项——mentions 服务端验证绑定（uid 唯一行+当前名=snapshot+pos token 边界，失配只留文本，持久存 clientId 关联出站剥离）；老客户端取消昵称提醒/高亮兜底，选择器同名 #uid 区分、pending pos 编辑跟踪、按 pos 渲染；撤回/管理员软删同事务清 mentions + 读时兜底；历史页身份批量解析 IN≤90（冷 250 人 3 SQL/热 0 实测，EXPLAIN 索引）；skipVotes {uid} 身份隔离、旧昵称条目不阻断已验证者。合并：头像看大图 256px lightbox、legacy 资料类退出准备（dry-run 开关+管理员对账，不停双写）、存档口令仅方案评估未实施、浏览器两尺寸/主站隔离/神话专项验收补齐。详见 docs/AT-MENTIONS-FIX5-2027-01-01.md。
+- 测试实测: mentions-fix5 单测 42 项、legacy-ws 扩撤回/管理员删/翻页/对账权限、浏览器桌面1280+手机390 共 14 检查全过（截图审核包）、broadcast 神话专项全过；完整 full 回归见审核包日志。
+- 未验证: 10/50 人与 1h 性能、生产计量/存量迁移、上线采样 14 天（待授权）、存档口令实施。未部署。
+- 回滚: 放弃增量 patch；旧版忽略 mentions 新字段，无数据丢失。
+
+## legacy 观测修正 + @ UID 化合并批本地候选（进行中）— 2027-01-01
+- commit: 未推送；基线 20a028d + P0/P1 + legacy 观测累计候选；用户要求合并多项降低送审频率，本批 A+B+C 一次送审。
+- 做了什么: A 修 ChatGPT CHANGES REQUESTED 三处——观测关→开重置窗口计数并记 gapMs/enabledMs、重复同状态不重置；reactions 游客写 RETURNING 核实（冲突 hits=0）、游客取消改 delete_guest 路径；legacy_observation 移除 QA_METRICS 旁路仅管理员。B @ UID 化——messages.mentions 存 uid+昵称快照（schema 20270113 加列无索引），展示按常驻身份目录解析当前用户名，改名只刷对应 client 缓存条目，提醒按 uid，历史无 mentions 昵称兜底，老客户端唯一在线 @昵称解析。C 改名五表投影/多 tab 同步补断言证据，skipVotes 改存 uid（旧条目仍防重投）。详见 docs/LEGACY-FIX-AT-UID-2027-01-01.md。停双写/DROP/上线采样/12h 启用未做。
+- 估算更正: @ 行写增量为 0（同行加列无新索引，结构推导非生产实测）；历史解析冷查为 users.uid 索引点查、按页去重，缓存命中 0 SQL 为单测实测；存储/广播增量为估算（见设计文档表），生产数值未实测。
+- 测试实测: legacy-observation 单测扩至 33 项、mentions 单测 27 项、新增 legacy-ws-test（权限/窗口/路径计数/@改名历史）登记核心回归；完整 full 回归结果见审核包日志。
+- 未验证: 浏览器两尺寸（@ 选择器/高亮未浏览器实测）、主站隔离、神话专项、10/50 人与 1h 性能、生产计量与存量迁移、上线采样。未部署。
+- 回滚: 放弃增量 patch；已部署回滚旧版忽略 mentions 列、@ 退回昵称判定，观测开关 env/管理员可关，无数据丢失。
+
+## 接管 legacy 双轨观测机制本地候选（进行中）— 2027-01-01
+- commit: 未推送；基线 20a028d + P0/P1 累计候选（核心回归 34/0，ChatGPT 审核 PASS 仅本地门禁）；本批为独立增量，v283 草稿冻结未合并。
+- 做了什么: ChatGPT 批准顺序第一批。内存只计数观测（9 表×7 路径白名单：legacy 六表 + reactions 旧表 + messages/song_log 历史 NULL 兜底），不记昵称/clientId/内容；env LEGACY_OBSERVATION=0 与管理员消息双开关；报表并入管理员 metrics。不改变读写/权限；reactions 继续双读不回填不 DROP、访客仍写旧表；feedback 不预建索引；12h 默认 4h 不启用；@ UID 化不在本批。详见 docs/LEGACY-OBSERVATION-2027-01-01.md。
+- 估算更正: 原方案「10min 攒批落表」作废（审核约束禁新建周期持久写），实际行写/行读增量 0（单测实测 1000 次计数+报表 SQL 不变）；reactions 历史双读扫描与历史页 reaction 量成正比、与旧表存量无关，生产数值未实测；presence calls 按需兜底人数计非 SQL 条数。
+- 测试实测: 新增 qa/legacy-observation-test.mjs 21 项全过并登记核心回归 unit 列表；完整 full 回归结果见审核包日志。
+- 未验证: 上线采样（须所有者独立授权、建议 14 自然日）、跨 DO 回收累计、浏览器两尺寸、生产计量。计数实例本地、回收即丢为已知取舍。未部署。
+- 回滚: 放弃增量 patch；已部署可 env 关闭或管理员消息关闭，无迁移无兼容问题。
+
+## 接管 P1 表情与反馈身份归属本地候选（进行中）— 2027-01-01
+- commit: 未推送；基线 20a028d7fe09c3ad51849b7b9ea437525db55226；累计交接补丁 chat-P1-reactions-feedback-candidate.patch；v283 草稿冻结。
+- 做了什么: schema 20270112，真实身份表情改用 (msg_id,client_id,emoji) 主键新表；旧表双读、不回填，旧有效身份取消按 clientId，NULL/legacy 不归给真实身份；游客保留旧兼容。消息存在校验；撤回/硬删/裁剪两表同步事务，管理员重复系统消息清理单次90条、hasMore；feedback 可空 client_id 从已验证 attachment 获取，旧反馈保持 NULL，不公开原始 ID。详见 docs/IDENTITY-REACTIONS-FEEDBACK-P1-2027-01-01.md。
+- 测试实测: 最终新增模型43项全过，含迁移/清理故障回滚、索引 EXPLAIN；首轮完整门禁 33通过1失败（fish-count-sync WS 超时，运行中改 cleanup 疑热重载）。2027-01-01 接手后冻结源码复跑：fish-count-sync 通过；首跑 29通过5失败（4个脚本 python 命令不存在、v267 blessing 清冷却未覆盖），修 qa 脚本 python3 与 v267 分支断言后完整 full 34/34 通过、退出码0，日志见审核包。
+- 未验证: 真实存量 schema 升级夹具最终日志、生产实际计量/完整站点隔离/浏览器两尺寸/性能专项（10/50人、1h 按所有者暂缓）。未部署。
+- 回滚: 当前放弃补丁即可；未来上线后旧版读不到新表，回退必须保留双读兼容，不删存量数据。未允许生产迁移。
+
+## 接管 P1 身份目录与核心功能回归门禁本地候选（版本待定）— 2027-01-01
+- commit: 未推送；基线 20a028d7fe09c3ad51849b7b9ea437525db55226；累计交接补丁 chat-P1-identity-core-regression-candidate.patch；冻结 v283 未合并。
+- 做了什么: 稳定 clientId/uid/name 1000 条有界目录，按索引回源、精确更新；UID 不回退昵称、存量同名隔离、会员积分不按名继承；普通/管理员改名 users+五张展示表事务，跨标签完整状态同步；修复擂台回放 ID 被战绩 INSERT 覆盖、音乐广播/历史隔离内部投票 clientId。核心回归入口 qa/run-core-regression.sh 和独立无生产绑定 QA 配置；AGENTS/CHECKLIST 明确每次改版全测。详见 docs/IDENTITY-DIRECTORY-P1-2027-01-01.md。
+- 测试实测: 首轮31/31；新增社交后第二轮31通过1失败（回放）；修复后最终33/33套件，退出码0（19静态/模型、10普通WS、4独立夹具）；身份目录41、存量身份54、smoke17、安全25、社交22；真实62秒挂机、离线聚合25/待领取8+8、在线重启5+11+4，通过持久资产一致性检查。前述本地适配器与workerd结果非CF生产计费。最终测试配置无远程AI绑定，音乐鉴权用未知端点404验证，不请求真实上游。
+- 未验证: 安全测试主页域隔离专项明确跳过（部分快照）；确定性神话与近期冷缓存专项、浏览器两尺寸、生产额度、真实存量迁移、10/50人及1h性能延后，GitHub Actions尚未配置；feedback/clientId、reactions物理主键、legacy归属路径、其他业务资产事务待继续；未修存量错误回放ID。未发布。
+- 回滚: 本轮无新增DDL，仅本地候选。可放弃补丁。P0已接受凭证的生产回滚必须遵循上轮结清/兼容规则，不重建稀疏明细，不回退到新用户补钓漏洞版本；不删除持久资产。
+
+## 接管 P0 在线耐久合并结算本地候选（版本待定）— 2027-01-01
+- commit: 未推送；基线 20a028d7fe09c3ad51849b7b9ea437525db55226；累计补丁 chat-P0-online-batch-candidate.patch；冻结 v283 未合并。
+- 做了什么: 正常5min/12竿、低活跃或额度预警10min/20竿；每身份复用一份v3耐久凭证，恢复原截止时间，普通断线不强制刷盘；统一 alarm 结算与消费前结本人。未知/过多凭证失败关闭涉资产操作，聊天继续；只读商城/装备、榜单/资料读取合并 pending。榜单补齐 SQL 前30外的基础值；不新增 DDL。详见 docs/FISH-ONLINE-BATCH-P0-2027-01-01.md。
+- 测试实测: SQLite 模型39+54+28+51项，图鉴22、播报/面板缓存/资料卡/主题静态通过；最终本地真实 workerd 单身份两竿、两次重启 seed5/5、resume11/11、alarm4/4；同一事件原截止时间不变；测试库缩短截止时间30s，实际无人在线 alarm 后 SQLite 证明 settled=1、积分32、鱼获2、图鉴2。非线上计费。
+- 未验证: 10/50人、1h、自然长窗、真实额度及极限故障、31名跨榜、消费/跨日跨周联调、完整发版流程、旧协议脚本缺失、WS计数/近期缓存脚本本轮未完成；clientId/缓存统一继续。详见报告。
+- 回滚: 当前无生产改动；放弃候选即可。若未来上线，回退前结清 v3 凭证及20270111离线pending或保留兼容恢复，保留历史与聚合资产。不得回退至新用户补钓漏洞版本。
+
+## 接管 P0 待领取收益数据模型本地候选（版本待定）— 2027-01-01
+- commit: 未推送；基线 20a028d7fe09c3ad51849b7b9ea437525db55226；累计交接补丁 chat-P0-offline-pending-candidate.patch；冻结 v283 未合并。
+- 做了什么: 所有者确认数据结构/缓存 → 服务接口 → UI 优化的顺序；暂缓大规模压测。增量 schema 20270111，fish_offline_pending 按 client_id 主键仅存一份聚合计划；L3 有预算时冻结实际收益，重复读取不重抽；关闭挂机/改名/手钓后原计划仍可发放，时间游标不回退。L4 禁止新冻结但保留已确认计划；额度恢复单事务发放、写凭证、删除 pending。最小 WS 状态与重试适配，未重构 UI。详见 docs/FISH-OFFLINE-PENDING-P0-2027-01-01.md。
+- 测试实测: SQLite 聚合/待领取54项、挂机28、额度51、图鉴22及 v268 unit/静态回归通过；本地 workerd 单用户合成13h时间夹具，L3冻结1440、L4保存、关闭挂机、重启后恢复领取，freeze 8/8、verify 8/8；关服后检查凭证1张/待结算0/图鉴计数一致/低品质明细0。未做大规模性能压测。最后调整5min重试、冻结前校验并通过模型/语法测试。
+- 未验证: L4 初次未保存收益的后续时间窗、冻结后的新增收益、断线报告补发、在线5/10min耐久攒批和故障恢复、clientId/缓存剩余项、存量迁移、发版完整压测和浏览器验收。
+- 回滚: 未部署，停止本地候选即可，不修改生产。若将来上线，旧版无法消费待结算表，回滚前必须结清或保留新恢复路径；聚合数据和旧历史均保留。12h默认未启用。
+
+## 接管 P0 鱼获聚合与离线12h本地候选（版本待定）— 2027-01-01
+- commit: 未推送；累计基线 20a028d7fe09c3ad51849b7b9ea437525db55226；交接补丁 chat-P0-fish-aggregate-candidate.patch；冻结 v283 未合并。
+- 做了什么: AGENTS.md 纳入用户确认的持久化价值原则；普通/优良/稀有鱼不再逐条写明细，保留史诗+、旧历史及资产凭证；离线抽取与聚合后单笔事务落库，宝藏、积分、图鉴、计数及游标一起提交，过时游标拒绝；12h 服务器配置候选（默认 4h），保留全量明细兼容开关；复用业务表，无新增 schema。设计、成本及测试见 docs/FISH-AGGREGATE-P0-2027-01-01.md。
+- 测试实测: SQLite 35 项模型，旧挂机28/额度51/图鉴22及播报、动态、栖息地、缓存、UI、主题、内容同步通过；真实本地 workerd 5人共7200竿（合成13h时间戳 fixture，非实际等待），每组25项通过，首次稀疏2348写、复测2294写；全量开关对照15474写，复测节省85.2%；复测63ms（全量75ms），非生产计费与性能。第三轮2348写/56ms；真实等待62秒挂机WS 17/17，关服检查本地持久化凭证5张及图鉴总数一致、普通/优良/稀有明细零行。随机样本不同，同新算法开关对照并非旧 v282。
+- 未验证: 待领取窗口冻结、断线补发汇总、5/10min在线耐久攒批/恢复故障、10/50人峰值、1h连续挂机、跨日与经济平衡、存量迁移和发版全套。12h不立即启用生产。
+- 回滚: 未部署，放弃本地变更即可；向前应急可设 FISH_LEGACY_DETAILS=1 / FISH_OFFLINE_HOURS=4。聚合表和 agg_v1/v2 标记必须保留；已省略明细无法凭空回填，不得从稀疏明细重建资产。不得回到存在新用户补钓漏洞的旧版本。
+
+## 接管 P0 本地候选（版本待定）— 2027-01-01
+- commit: 未推送；基线 20a028d7fe09c3ad51849b7b9ea437525db55226，隔离目录 dev-quota，生产 v282；候选独立 patch 见交接文件。冻结 v283 草稿未合并。
+- 做了什么: 前轮计量事件结束检查点、今日 UTC 分账、补钓预算门禁；本轮服务端挂机 opt-in（fishers.auto_since，单独增量 schema 20270110）、真实鱼获资格与时间边界、每块持久结算游标、客户端挂机状态依 server ACK、身份分键、跨标签同身份同步、旧测试去掉伪造领取正例；完整 DB/cache 二次审计（docs/DB-CACHE-ARCHITECTURE-2027-01-01.md）及 QA 复现脚本。
+- 测试实测: 本地 SQLite 模型28项挂机+51项额度通过；workerd 17项真实挂机断线62秒集成通过（schema 20270110 最终候选重新验证）；计数同步10项通过；v268 降级恢复真实 workerd 通过（schema 编号修正前）；图鉴22项、播报、缓存、UI、动态、资料卡、主题、内联脚本静态通过。数据库审计实际37表51个索引；10k/100k合成压力及排名31 pending bug 复现。非 CF 生产账单。
+- 未验证: 未部署；正式版本号未分配；完整发版协议检查/1h负载/最新桌面手机实测/真实 CF 行写基线/故障注入；神话/近期缓存确定性配置集成及 security 全套未跑。计量候选仍有额外写与 pending 差额；恢复/榜单/缓存问题尚待分阶段修改。
+- 回滚: 本地补丁放弃即可；新列兼容旧字段，但旧版补钓漏洞会重新出现、不得当作安全发布回退；冻结 v283 原 schema 20270109 不可在新版本后直接部署，必须重新编排其增量迁移。已记账资产不得回收。无远端更改。
+
 ## 文档交接更新 — 2027-01-01（无代码/无版本变更）
 - commit: 本次文档推送（HANDOVER.md 重写为当前全貌、docs/ 新增三份调查报告、AGENTS.md 身份模型段更新、本条登记）
 - 做了什么: 按所有者要求把目前进展、调查、计划生成 MD 并写进交接文档供其他 AI 处理：生产 v282 现状与 v280–v282 时序、身份目标模型（clientId 唯一主键含缓存/昵称纯展示/@ 记录 clientId 展示转用户名/映射常驻缓存改名只刷单条）、五层复盘结论、2027-01-01 行写爆额度事件与审计结论（每竿 12.2–13.7 写、settle 事件 11 写/竿、降级计量 pending 休眠丢失没触发）、v283 冻结草稿 A–F 内容与状态、分批计划 P0 计量→P1 settle→P2 v283+@→P3 legacy 下线→P4 清理（每批性能风险/验收/回滚）、待决策清单、已知问题与未验证项、用户规矩全集。调查报告入仓：docs/IDENTITY-REVIEW-v279.md、docs/IDENTITY-REVIEW-v282-full.md、docs/ROWWRITE-AUDIT-2027-01-01.md（脱敏检查：无密钥/token/clientId 样本）。

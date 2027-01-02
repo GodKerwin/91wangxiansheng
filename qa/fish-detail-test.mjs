@@ -9,6 +9,7 @@ import { recordCatchAgg, traitMaskOf } from "../src/core/settle.js";
 const cfg = JSON.parse(readFileSync(new URL("../content/fish-content.json", import.meta.url), "utf8"));
 const html = readFileSync(new URL("../public/chat/index.html", import.meta.url), "utf8");
 const src = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+const boardSrc = readFileSync(new URL("../src/modules/chat-fish-board-read.js", import.meta.url), "utf8"); // batch6 拆分
 let pass = 0, fail = 0;
 const ok = (n, c, extra = "") => { c ? pass++ : fail++; console.log((c ? "PASS " : "FAIL ") + n + (extra ? " " + extra : "")); };
 
@@ -49,8 +50,8 @@ ok("介绍 50 条齐全", cfg.species.every((sp) => sp.desc && sp.desc.length >=
 // schema + 服务端详情下发/懒回填
 ok("schema 20270108 + 三列", src.includes("20270108")
   && ["max_weight", "first_ts", "trait_mask"].every((c) => src.includes("ADD COLUMN " + c)));
-ok("speciesDetail 下发+懒回填", src.includes("speciesDetail")
-  && src.includes("collection_backfill") && src.includes("GROUP BY fish"));
+ok("speciesDetail 下发+懒回填", boardSrc.includes("speciesDetail")
+  && boardSrc.includes("collection_backfill") && boardSrc.includes("GROUP BY fish"));
 
 // settle 单元：同行合并写 max/first/trait_mask，存量 NULL first 不被新渔获冒充
 ok("traitMaskOf 位掩码", traitMaskOf("异色小鲫鱼") === 1 && traitMaskOf("发光小鲫鱼") === 2

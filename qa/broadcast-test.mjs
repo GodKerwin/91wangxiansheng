@@ -3,14 +3,15 @@
 import { readFileSync } from "node:fs";
 import { mergeRecent, aggregateBroadcast, baseFish } from "../src/core/fish-broadcast.js";
 const src = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+const boardSrc = readFileSync(new URL("../src/modules/chat-fish-board-read.js", import.meta.url), "utf8"); // batch6 拆分
 const html = readFileSync(new URL("../public/chat/index.html", import.meta.url), "utf8");
 let fail = 0;
 const ok = (name, cond) => { console.log((cond ? "PASS " : "FAIL ") + name); if (!cond) fail++; };
 ok("系统播报门槛 rarity>=3", /if \(tier\.rarity >= 3\) \{\s*\n\s*this\.fishBroadcast/.test(src));
 ok("无发光/棱彩播报例外", !/rarity >= 2 \|\| trait/.test(src) && !/trait === "(glow|prismatic)"[^)]*\)\s*\{[^}]*fishBroadcast/.test(src));
-ok("ticker入池 rarity>=3", /if \(e\.rarity >= 3\) this\._recentCatches\.unshift/.test(src));
-ok("ticker冷加载 LIMIT 64", /WHERE rarity >= 3 ORDER BY id DESC LIMIT 64/.test(src));
-ok("ticker冷加载 WHERE rarity>=3", /FROM fish_catches WHERE rarity >= 3/.test(src));
+ok("ticker入池 rarity>=3", /if \(e\.rarity >= 3\) state\._recentCatches\.unshift/.test(boardSrc));
+ok("ticker冷加载 LIMIT 64", /WHERE rarity >= 3 ORDER BY id DESC LIMIT 64/.test(boardSrc));
+ok("ticker冷加载 WHERE rarity>=3", /FROM fish_catches WHERE rarity >= 3/.test(boardSrc));
 // 行为模拟：稀有发光不播、史诗普通播
 const shouldBroadcast = (rarity, trait) => rarity >= 3;
 ok("稀有发光不播", shouldBroadcast(2, "glow") === false);
@@ -20,8 +21,8 @@ ok("史诗普通播", shouldBroadcast(3, "normal") === true);
 // v273 冷加载毒化回归：pushRecent 在缓存未冷加载时不得初始化空数组，
 // 否则 recentCatches() 永不查库、史诗播报条重启后变空。
 ok("pushRecent 冷缓存不初始化（毒化修复）",
-  /pushRecent\(entries\) \{[\s\S]{0,400}?if \(!this\._recentCatches\) return;/.test(src)
-  && !/pushRecent\(entries\) \{\s*\n\s*if \(!this\._recentCatches\) this\._recentCatches = \[\];/.test(src));
+  /pushRecent\(state, entries\) \{[\s\S]{0,400}?if \(!state\._recentCatches\) return;/.test(boardSrc)
+  && !/pushRecent\(state, entries\) \{\s*\n\s*if \(!state\._recentCatches\) state\._recentCatches = \[\];/.test(boardSrc));
 // 行为模拟：冷缓存先 push（普通鱼）再读，应冷加载出库中史诗；热缓存 push 史诗即时可见
 {
   const dbRows = [{ name: "甲", fish: "中华鲟", rarity: 3, weight: 5, ts: 1000 }];
@@ -94,10 +95,10 @@ ok("pushRecent 冷缓存不初始化（毒化修复）",
 }
 
 // ---- v281 补钓弹窗触发回归 ----
-ok("重开/重连触发补钓（ws onopen）", html.includes("window.__maybeCatchup") && html.includes("maybeCatchup(); }, 400)"));
+ok("重开/重连仅在身份确认后恢复挂机", html.includes("applyFishAutoState(m.fishAuto") && html.includes("setTimeout(fishAutoLoop, 300)"));
 ok("切后台回来触发补钓", /visibilitychange[\s\S]{0,200}?maybeCatchup\(\)/.test(html));
-ok("后台 loop 不刷离开计时", html.includes('document.visibilityState === "visible" && !awayPending'));
-ok("ts 结算后才刷新", /fish_catchup_result[\s\S]{0,600}?fish-auto-ts[\s\S]{0,200}?外出收获汇总卡/.test(html));
+ok("后台 loop 不刷离开计时", html.includes('document.visibilityState !== "visible") return;'));
+ok("ts 结算后才刷新，身份分键", /fish_catchup_result[\s\S]{0,600}?finishFishCatchup\(\)/.test(html) && html.includes('"fish-auto-ts:" + CLIENT_ID'));
 
 ok("额度暂停可重试补钓", html.includes("__catchupRetry"));
 ok("服务端空补钓回结果不弹窗", src.includes('casts: 0, pts: 0, summary: null') && html.includes("m.casts >= 2 && m.summary"));
@@ -169,15 +170,22 @@ if (process.env.MYTHIC_WS) {
   const b = await mk("神话乙" + RUN, "qa-mythic-b-" + RUN);
   await a.waitFrom(0, (m) => m.type === "history");
   await b.waitFrom(0, (m) => m.type === "history");
-  // 补钓路径：乙先建渔夫再补钓 2 小时（全神话），多组神话应逐条单独即时播
-  b.send({ type: "fish_gear" }); await b.waitFrom(0, (m) => m.type === "fish_gear");
+  // Genuine successful reel + explicit opt-in + 62s elapsed, in the
+  // local deterministic 100% mythic fixture only.
+  if (new URL(process.env.MYTHIC_WS).hostname !== "127.0.0.1") throw Error("local-only");
+  b.send({ type: "fish_auto_set", enabled: true }); await b.waitFrom(0, (m) => m.type === "fish_auto_state" && m.enabled);
+  b.send({ type: "fish_cast" });
+  const firstWait = await b.waitFrom(0, (m) => m.type === "fish_wait");
+  await sleep(firstWait.biteMs + 150);
+  b.send({ type: "fish_reel" }); await b.waitFrom(0, (m) => m.type === "fish_result" && m.fish);
+  await sleep(62000);
   let mark = a.inbox.length;
-  b.send({ type: "fish_catchup", since: Date.now() - 2 * 3600000 });
+  b.send({ type: "fish_catchup", since: 1 });
   const cu = await b.waitFrom(0, (m) => m.type === "fish_catchup_result");
   await sleep(800);
   const cuMsgs = a.inbox.slice(mark).filter((m) => m.type === "msg" && m.name === "系统");
   const cuMythic = cuMsgs.filter((m) => m.text.includes("【✦神话降临✦】"));
-  ok("补钓神话全房单独具名播报", cu.casts >= 100 && cuMythic.length >= 1
+  ok("补钓神话全房单独具名播报", cu.casts >= 2 && cuMythic.length >= 1
     && cuMsgs.every((m) => !m.text.startsWith("钓鱼播报：")), cuMythic.map((m) => m.text).join(" | "));
   const cuRecent = a.inbox.slice(mark).filter((m) => m.type === "fish_recent").pop();
   ok("补钓神话进ticker rarity5", !!cuRecent && cuRecent.recent.some((r) => r.rarity === 5),

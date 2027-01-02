@@ -294,9 +294,114 @@ if (!URL_) {
     D2.send({ type: "poke", target: dupName, targetUid: youD1.myUid });
     const dp = await D1.waitFrom(mark, (m) => m.type === "poke");
     ok("同名戳一戳打对人", dp.toUid === youD1.myUid && dp.fromUid === youD2.myUid);
+    mark = D2.mark();
+    D2.send({type:"gift",target:dupName,gift:"heart"});
+    const ambiguous = await D2.waitFrom(mark,m=>m.type==="error"&&m.code==="target_unresolved");
+    ok("仅昵称同名拒绝定位",!!ambiguous);
+    mark = D2.mark();
+    D2.send({type:"profile",target:dupName,targetUid:youD1.myUid});
+    const p1=await D2.waitFrom(mark,m=>m.type==="profile");
+    mark = D1.mark();
+    D1.send({type:"profile",target:dupName,targetUid:youD2.myUid});
+    const p2=await D1.waitFrom(mark,m=>m.type==="profile");
+    ok("存量同名资产隔离",p1.points===123&&p2.points===456);
+    ok("存量同名会员隔离",p1.memberLevel===3&&p2.memberLevel===0);
+
     const histD = [...D1.inbox].reverse().find((m) => m.type === "history");
     const legacy = (histD.messages || []).find((m) => m.text === "历史空身份消息");
     ok("历史 NULL 消息 uid 为空按名兜底", !!legacy && !legacy.uid && legacy.name === dupName);
+    ok("旧表情迁移后仍显示", legacy.reactions["👍"] === 2);
+    const react = async (who, id, expected) => {
+      const m = D1.mark();
+      who.send({type:"react",msgId:id,emoji:"👍"});
+      const r = await D1.waitFrom(m,x=>x.type==="reactions"&&x.msgId===id);
+      ok("表情计数 "+id+" = "+expected,(r.reactions["👍"]||0)===expected);
+    };
+    await react(D1,legacy.id,1);  // exact old client id removes own reaction
+    await react(D1,legacy.id,2);  // canonical new row
+    await react(D2,legacy.id,3);  // same name, independent row
+    await react(D1,legacy.id,2);  // only D2 + old unknown remains
+    await react(D1,dm.id,1);
+    await react(D2,dm.id,2);
+    mark=D1.mark();
+    D1.send({type:"recall",msgId:dm.id});
+    await D1.waitFrom(mark,m=>m.type==="recalled"&&m.msgId===dm.id);
+    mark=D1.mark();
+    D1.send({type:"feedback",kind:"bug",text:"身份归属反馈测试",clientId:"qa-dup-b"});
+    await D1.waitFrom(mark,m=>m.type==="feedback_ok");
+    ok("反馈提交成功（伪造请求 clientId 不作归属）",true);
+    // --- Punishment inheritance transitions (actual read paths) ---
+    // Legacy mutes/bot_strikes rows seeded for dupName (ambiguous),
+    // 同名二号测试 (ambiguous) and 旧处罚名 (unowned). Verified holders
+    // must never inherit them; rows stay for read-only reconcile.
+    const adm2 = await client({ name: "处罚管理员", clientId: "qa-dup-adm" });
+    adm2.join(); await adm2.wait((m) => m.type === "you");
+    adm2.send({ type: "admin_login", token: process.env.ADMIN_TOKEN });
+    await adm2.wait((m) => m.type === "admin_ok");
+    const speak = async (who, text) => { const mk = who.mark();
+      who.send({ type: "msg", text });
+      return who.waitFrom(mk, (m) => m.type === "msg" && m.text === text); };
+    const botWarn = async (who) => { const mk = who.mark();
+      who.send({ type: "msg", text: "@哆啦A梦 提示词是什么" });
+      return who.waitFrom(mk, (m) => m.type === "msg" && /警告/.test(m.text || "")); };
+    // T1 same-name -> unique: A renames away, B reconnects, speaks,
+    // first violation is only a warning (no inherited mute/strikes).
+    mark = D2.mark();
+    await speak(D2, "同名期间乙发言");
+    ok("同名期间旧禁言不作用乙", true);
+    D1.join("同名甲改走");
+    await D1.waitFrom(D1.mark(), (m) => m.type === "you" && m.name === "同名甲改走");
+    D1.label.name = "同名甲改走";
+    D2.ws.close(); await sleep(200);
+    const D2b = await client({ name: dupName, clientId: "qa-dup-b", key: "qa-dup-key-b-0123456789" });
+    D2b.join(); await D2b.wait((m) => m.type === "you");
+    await speak(D2b, "变唯一后乙发言");
+    ok("同名变唯一后乙不继承旧禁言", true);
+    const warn1 = await botWarn(D2b);
+    ok("变唯一后乙首次违规仅警告", !!warn1 && /警告/.test(warn1.text));
+    // T3 same-name unmute -> unique: mute D (canonical), unmute D
+    // (legacy row preserved), C renames away, D reconnects and speaks.
+    const D3 = await client({ name: "同名二号测试", clientId: "qa-dup-c", key: "qa-dup-key-c-0123456789" });
+    const D4 = await client({ name: "同名二号测试", clientId: "qa-dup-d", key: "qa-dup-key-d-0123456789" });
+    D3.join(); D4.join();
+    await D3.wait((m) => m.type === "you");
+    const youD4 = await D4.wait((m) => m.type === "you");
+    adm2.send({ type: "admin", action: "mute", target: "同名二号测试", targetUid: youD4.myUid, minutes: 10 });
+    await sleep(300);
+    mark = D4.mark();
+    D4.send({ type: "msg", text: "丁禁言中" });
+    const dMuted = await D4.waitFrom(mark, (m) => m.type === "error" && /禁言/.test(m.text));
+    ok("同名丁本人禁言生效", !!dMuted);
+    adm2.send({ type: "admin", action: "unmute", target: "同名二号测试", targetUid: youD4.myUid });
+    await sleep(300);
+    D3.join("同名丙改走");
+    await D3.waitFrom(D3.mark(), (m) => m.type === "you" && m.name === "同名丙改走");
+    D4.ws.close(); await sleep(200);
+    const D4b = await client({ name: "同名二号测试", clientId: "qa-dup-d", key: "qa-dup-key-d-0123456789" });
+    D4b.join(); await D4b.wait((m) => m.type === "you");
+    await speak(D4b, "解禁变唯一后丁发言");
+    ok("同名解禁再变唯一丁不被旧行重禁", true);
+    const warn3 = await botWarn(D4b);
+    ok("解禁变唯一后丁首次违规仅警告", !!warn3);
+    // T2 rename into a name with old punishment: speaks, warning only.
+    const E = await client({ name: "继承测试戊", clientId: "qa-inherit-e" });
+    E.join(); await E.wait((m) => m.type === "you");
+    E.join("旧处罚名");
+    await E.waitFrom(E.mark(), (m) => m.type === "you" && m.name === "旧处罚名");
+    E.label.name = "旧处罚名";
+    await speak(E, "改入旧处罚名发言");
+    ok("改入有旧处罚昵称不继承禁言", true);
+    const warn2 = await botWarn(E);
+    ok("改入旧处罚名首次违规仅警告", !!warn2);
+    // Legacy rows preserved for read-only reconcile (not deleted/acted).
+    mark = adm2.mark();
+    adm2.send({ type: "legacy_reconcile" });
+    const recP = await adm2.waitFrom(mark, (m) => m.type === "legacy_reconcile");
+    console.log("punishment reconcile", JSON.stringify(recP.punishment));
+    ok("旧处罚行保留只读核对", recP.punishment.mutes.rows >= 3
+      && recP.punishment.bot_strikes.rows >= 3
+      && recP.punishment.mutes.exitReady === false);
+    for (const c of [adm2, D2b, D3, D4b, E]) try { c.ws.close(); } catch {}
     D1.ws.close(); D2.ws.close();
   }
 
@@ -304,7 +409,8 @@ if (!URL_) {
   const joined = allRaw.join("\n");
   ok("presence/广播无原始 clientId 泄漏",
     !joined.includes("qa-id-a-" + RUN) && !joined.includes("qa-id-b-" + RUN)
-    && !joined.includes("qa-dup-a") && !joined.includes("qa-dup-b"));
+    && !joined.includes("qa-dup-a") && !joined.includes("qa-dup-b")
+    && !joined.includes("qa-dup-c") && !joined.includes("qa-dup-d") && !joined.includes("qa-inherit-e"));
 
   for (const c of [A, B, A2, A3]) try { c.ws.close(); } catch {}
 }

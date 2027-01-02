@@ -1,5 +1,5 @@
 // 会员全链路测试：本地 wrangler 起在 8799 后运行 node qa/member-test.mjs
-const BASE = "http://127.0.0.1:8799";
+const BASE = process.env.CHAT_BASE || "http://127.0.0.1:8799";
 let pass = 0, fail = 0;
 const ok = (name, cond) => { cond ? pass++ : fail++; console.log((cond ? "PASS" : "FAIL") + " " + name); };
 

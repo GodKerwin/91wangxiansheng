@@ -23,6 +23,9 @@ export class Db {
         this.metrics.record(module, action,
           cursor ? cursor.rowsRead : 0, cursor ? cursor.rowsWritten : 0, true);
       } catch (_) {}
+      // Failed cursor consumption can still expose observed work. Its
+      // platform billing/rollback semantics are not assumed exact.
+      try { if (cursor && this.onRecord) this.onRecord(module, cursor.rowsRead, cursor.rowsWritten); } catch (_) {}
       throw e;
     }
   }

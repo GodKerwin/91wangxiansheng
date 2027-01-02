@@ -1185,6 +1185,8 @@
   html[data-theme="night"] #poll-modal, html[data-theme="night"] #board-modal { background:#16233a; }
   html[data-theme="cyber"] #poll-modal, html[data-theme="cyber"] #board-modal { background:#0d1220; }
   #poll-modal h3, #board-modal h3 { margin:0 0 14px; font-size:17px; }
+  #board-close-x { position:absolute; top:10px; right:12px; width:32px; height:32px; border:0; border-radius:50%;
+    background:rgba(127,127,127,.16); color:inherit; font-size:20px; line-height:1; cursor:pointer; }
   #poll-modal input[type="text"] { width:100%; box-sizing:border-box; border:1px solid var(--line);
     border-radius:12px; padding:11px 12px; font-size:14px; margin-bottom:10px; background:transparent; color:var(--ink); }
   .poll-hours { display:flex; gap:8px; margin:4px 0 14px; }
@@ -2940,6 +2942,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
 </div>
 <div id="board-mask"></div>
 <div id="board-modal">
+  <button type="button" id="board-close-x" aria-label="关闭积分榜">×</button>
   <h3>积分榜</h3>
   <div id="board-list"><p style="color:var(--muted);font-size:13px">加载中…</p></div>
   <div id="board-me"></div>
@@ -3197,6 +3200,42 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   let pendingProfileSave = null; // 改名等待期间暂存的签名/头像/戳文案
   const isMineUid = (uid, name) => uid ? uid === myUid : name === myName();
   const isMineMsg = (m) => isMineUid(m && m.uid, m && m.name);
+  // @ UID 化: mentions carry uid+snapshot; display rewrites @snapshot to
+  // the current username resolved server-side. No mentions (historical)
+  // = original text, nickname fallback below.
+  // Rewrite "@snapshot" -> "@current" at recorded pos only (descending);
+  // no sequential replace, no nickname guessing for unbound mentions.
+  const mentionText = (m) => {
+    let t = String((m && m.text) || "");
+    const list = [...((m && m.mentions) || [])]
+      .filter((x) => Number.isInteger(x.pos) && x.snapshot && x.name && x.snapshot !== x.name)
+      .sort((a, b) => b.pos - a.pos);
+    for (const x of list)
+      if (t.slice(x.pos, x.pos + 1 + x.snapshot.length) === "@" + x.snapshot)
+        t = t.slice(0, x.pos) + "@" + x.name + t.slice(x.pos + 1 + x.snapshot.length);
+    return t;
+  };
+  let pendingMentions = []; // [{uid,name,pos}] picked via @ box, sent with msg
+  let prevInputValue = "";
+  // Keep pending positions honest across edits: shift mentions after the
+  // edited span, drop any the edit overlaps (delete+reselect same name
+  // can never resurrect a stale binding).
+  function trackPendingMentions(oldV, newV) {
+    if (!pendingMentions.length) return;
+    let pre = 0;
+    while (pre < oldV.length && pre < newV.length && oldV[pre] === newV[pre]) pre++;
+    let suf = 0;
+    while (suf < oldV.length - pre && suf < newV.length - pre &&
+           oldV[oldV.length - 1 - suf] === newV[newV.length - 1 - suf]) suf++;
+    const oldEnd = oldV.length - suf, delta = newV.length - oldV.length;
+    pendingMentions = pendingMentions.flatMap((x) => {
+      const end = x.pos + 1 + x.name.length;
+      if (end <= pre) return [x];
+      if (x.pos >= oldEnd) return [{ ...x, pos: x.pos + delta }];
+      return []; // edit overlaps the mention token: binding invalidated
+    }).filter((x) =>
+      newV.slice(x.pos, x.pos + 1 + x.name.length) === "@" + x.name);
+  }
   let avatarMap = {};
   let avatarMapByUid = {};
   function paintAvatar(el, name, uid) {
@@ -3250,6 +3289,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       $("music-results")?.classList.remove("open");
       $("music-queue")?.classList.remove("open");
       $("help-modal").classList.remove("open");
+      $("arena")?.classList.remove("open");
     }
   });
 
@@ -3484,7 +3524,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       img.onload = () => { if (scroll) log.scrollTop = log.scrollHeight; };
       bubble.append(img);
     } else {
-      linkify(bubble, m.text);
+      linkify(bubble, mentionText(m));
     }
     const btime = document.createElement("span");
     btime.className = "btime";
@@ -3569,7 +3609,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       else $("to-bottom").classList.add("open");
     }
     if (!isMineMsg(m) && ((m.reply && m.reply.uid && m.reply.uid === myUid) ||
-        (m.text && m.text.includes("@" + myName())))) {
+        ((m.mentions || []).some((x) => x.uid === myUid)))) {
       bubble.style.boxShadow = "0 0 0 2px #f7c948, 0 1px 5px rgba(20,49,74,.09)";
       if (document.hidden) document.title = "有人@你 · 聊天室";
     }
@@ -3610,6 +3650,16 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (!document.hidden) { unread = 0; document.title = "聊天室 · 91wangjian"; }
   });
   lightbox.onclick = () => lightbox.classList.remove("open");
+  // 头像看大图: stored avatar is 256px; profile-card avatar click opens
+  // it in the existing lightbox (default letter avatar: no-op).
+  $("pc-avatar").style.cursor = "zoom-in";
+  $("pc-avatar").onclick = () => {
+    const bg = $("pc-avatar").style.backgroundImage || "";
+    const m = bg.match(/url\("?([^")]+)"?\)/);
+    if (!m) return;
+    lightbox.querySelector("img").src = m[1];
+    lightbox.classList.add("open");
+  };
   document.addEventListener("click", (ev) => {
     if (!ev.target.closest(".row")) document.querySelectorAll(".row.show").forEach((r) => r.classList.remove("show"));
   });
@@ -3648,9 +3698,8 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (!q.level) { bar.classList.remove("open"); return; }
     $("quota-text").textContent = QUOTA_TEXT[q.level] || QUOTA_TEXT[1];
     bar.classList.add("open");
-    if (q.level >= 3) {
-      try { if (typeof fishAuto !== "undefined" && fishAuto) setFishAuto(false); } catch (e) {}
-    }
+    // Quota pauses the local loop, not the persisted user opt-in.
+    // A temporary limit must never turn an explicit preference into a disable.
   }
 
   // ---- 一起听歌 ----
@@ -4535,7 +4584,12 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     $("member-mask").classList.add("open");
     $("member-modal").classList.add("open");
     renderMemberPanel();
-    setMemberChannel(memberChannel);
+    syncMemberSummary();
+    $("m-tab-wechat").className = memberChannel === "wechat" ? "sel-wechat" : "";
+    $("m-tab-alipay").className = memberChannel === "alipay" ? "sel-alipay" : "";
+    $("m-hint").textContent = "选择档位或支付方式后生成二维码";
+    $("m-status").textContent = "尚未生成订单";
+    $("m-qr-wrap").classList.remove("loading");
   }
   function closeMember() {
     clearInterval(memberCountdown);
@@ -4927,9 +4981,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       sendBtn.disabled = false;
       send({ type: "join", lastId: lastMsgId });
       adminLogin();
-      // v281 重开页面/断线重连也结算挂机补钓（此前只有切后台回来一条路径，
-      // 关页面再回来永不结算、弹窗不出现）
-      setTimeout(() => { if (window.__maybeCatchup) window.__maybeCatchup(); }, 400);
+      // Auto fishing resumes only after the authenticated "you" state.
       clearTimeout(stableTimer);
       stableTimer = setTimeout(() => { retry = 0; }, 30000); // stable 30s clears backoff
     };
@@ -5009,13 +5061,23 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
         }
       } else if (m.type === "fish_wait") {
         onFishWait(m);
+      } else if (m.type === "fish_auto_state") {
+        applyFishAutoState(m);
+      } else if (m.type === "fish_catchup_deferred") {
+        const wasPending = fishOfflinePending;
+        fishOfflinePending = Number(m.casts) || 0;
+        catchupSentFor = 0;
+        catchupRetryAt = Date.now() + 300000;
+        if (!wasPending) toast(m.text || "离线收益已保存，额度恢复后领取");
+        clearTimeout(fishAutoTimer);
+        fishAutoTimer = setTimeout(fishAutoLoop, 1200);
       } else if (m.type === "fish_catchup_result") {
         // v277 补钓回包带 total/quest：同步总数/任务/缓存，不再先旧值首绘
         if (m.total != null) { myFishTotal = m.total; if (fishGear) fishGear.total = m.total;
           if (fishBoardCache && fishBoardCache.me) fishBoardCache.me.total = m.total; }
         if (m.quest) fishQuest = m.quest;
         syncPoints(m.points); renderGear(); saveFishCache();
-        try { localStorage.setItem("fish-auto-ts", String(Date.now())); } catch (e) {}
+        finishFishCatchup();
         // v272 外出收获汇总卡（方案A+本段最佳高光）；无 summary 时回退旧 toast
         if (m.casts >= 2 && m.summary && window.Swal) {
           const esc = (x) => String(x).replace(/[<>&"]/g, (c) => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
@@ -5110,10 +5172,16 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       } else if (m.type === "announcement") {
         showAnnouncement(m.announcement);
       } else if (m.type === "quota_state") {
+        const before = quotaState?.level || 0;
         showQuota(m.quota);
+        if (before >= 3 && (m.quota?.level || 0) < 3) {
+          protectedCatchupSent = false; catchupRetryAt = 0;
+          maybeCatchup();
+        }
       } else if (m.type === "identity_key") {
         if (m.key) { identityKey = m.key; localStorage.setItem("chat-identity-key", m.key); }
       } else if (m.type === "you") {
+        applyFishAutoState(m.fishAuto || { enabled: false });
         if (m.musicToken) musicToken = m.musicToken;
         if (m.myUid) myUid = m.myUid;
         selfMemberUntil = m.memberUntil || 0;
@@ -5273,7 +5341,11 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
         clearTimeout(typingTimer);
         typingTimer = setTimeout(() => (typingEl.textContent = ""), 2500);
       } else if (m.type === "error") {
-        if (m.quotaLevel >= 3 && window.__catchupRetry) window.__catchupRetry(); // 补钓被额度暂停：保留 ts 稍后重试
+        if (m.quotaLevel >= 3 || m.code === "fish_catchup_busy" || m.code === "fish_auto_busy") {
+          fishAutoTogglePending = false;
+          $("fish-auto").disabled = !fishAutoReady;
+          if (window.__catchupRetry) window.__catchupRetry();
+        }
         if (m.code === "name_taken" || m.code === "name_invalid") {
           // 改名被拒：本地名不动，签名/头像等其他项照常保存，打开编辑器让用户换名
           toast(m.text, "err");
@@ -5302,6 +5374,11 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     };
     ws.onclose = () => {
       clearTimeout(stableTimer);
+      fishAutoReady = false;
+      fishAutoTogglePending = false;
+      catchupSentFor = 0; protectedCatchupSent = false;
+      clearTimeout(fishAutoTimer);
+      $("fish-auto").disabled = true;
       if (typeof setPondPhase === "function") setPondPhase("idle");
       sendBtn.disabled = true;
       presence.textContent = "已断开，重连中…";
@@ -5316,20 +5393,38 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     textInput.style.height = Math.min(textInput.scrollHeight, 110) + "px";
   }
   textInput.addEventListener("input", () => {
+    trackPendingMentions(prevInputValue, textInput.value);
+    prevInputValue = textInput.value;
     autoGrow();
     const at = textInput.value.match(/@([^\s@]*)$/);
     const box = $("mention-box");
     if (at) {
-      const cand = [...new Set(onlineUsers.filter((u) => !isMineUid(u.uid, u.name)).map((u) => u.name))]
-        .filter((n) => n.includes(at[1]));
+      const seenU = new Set();
+      const cand = onlineUsers.filter((u) => !isMineUid(u.uid, u.name) && u.name.includes(at[1]))
+        .filter((u) => { const k = u.uid || u.name; if (seenU.has(k)) return false; seenU.add(k); return true; });
       box.innerHTML = "";
-      for (const n of cand) {
+      const dupNames = new Set(cand.map((u) => u.name)
+        .filter((n, i, a) => a.indexOf(n) !== i));
+      for (const u of cand) {
+        const n = u.name;
         const b = document.createElement("button");
         b.type = "button";
+        b.dataset.uid = u.uid || "";
         b.innerHTML = '<i style="background:' + avatarColor(n) + '">' + ([...n][0] || "?") + "</i>";
         b.append(document.createTextNode(n));
+        if (dupNames.has(n) && u.uid) { // same-name targets distinguishable
+          const tag = document.createElement("small");
+          tag.textContent = "#" + u.uid.slice(0, 4);
+          tag.style.cssText = "opacity:.55;margin-left:4px";
+          b.append(tag);
+        }
         b.onclick = () => {
-          textInput.value = textInput.value.replace(/@[^\s@]*$/, "@" + n + " ");
+          const mAt = textInput.value.match(/@[^\s@]*$/);
+          const pos = mAt ? textInput.value.length - mAt[0].length : textInput.value.length;
+          textInput.value = textInput.value.slice(0, pos) + "@" + n + " ";
+          prevInputValue = textInput.value;
+          if (u.uid && !pendingMentions.some((x) => x.uid === u.uid))
+            pendingMentions.push({ uid: u.uid, name: n, pos });
           box.classList.remove("open");
           textInput.focus(); autoGrow();
         };
@@ -5359,7 +5454,12 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     const text = textInput.value.trim();
     if (!text) return;
     localStorage.setItem("chat-name", nameInput.value.trim());
-    send({ type: "msg", text, reply: replyTo });
+    const leadTrim = textInput.value.length - textInput.value.trimStart().length;
+    send({ type: "msg", text, reply: replyTo,
+      mentions: pendingMentions
+        .map((x) => ({ ...x, pos: x.pos - leadTrim }))
+        .filter((x) => text.slice(x.pos, x.pos + 1 + x.name.length) === "@" + x.name) });
+    pendingMentions = []; prevInputValue = "";
     textInput.value = ""; autoGrow(); clearReply();
     emojiPanel.classList.remove("open");
     textInput.focus();
@@ -5498,6 +5598,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     else send({ type: "points_board" }, true);
   };
   $("board-close").onclick = closeBoard;
+  $("board-close-x").onclick = closeBoard;
   $("board-mask").onclick = closeBoard;
   $("board-checkin").onclick = () => send({ type: "checkin" });
   // 钓鱼 + 积分商城（竞品式 UI）
@@ -5507,7 +5608,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   let SPOTS = [], SPOT_UP = [], SPOT_UNLOCK = [], BAITS = [], BAIT_PRICES = [];
   let SEASON_NAMES = [], SEASON_UP = [], ROD_COST = [], ROD_NAMES = [], ROD_MAX = 0; // ROD_MAX 由 fish-content.json 驱动
   let ROD_TRAITS = [], ROD_TRAIT_COSTS = [0, 200, 400], TREASURE_ALL = [], QUEST_TIERS = [], ACHIEVEMENTS = [];
-  const fishContentReady = fetch("/chat/fish-content.json?v=282").then((r) => r.json()).then((cfg) => {
+  const fishContentReady = fetch("/chat/fish-content.json?v=283").then((r) => r.json()).then((cfg) => {
     FISH_CONTENT = cfg;
     RARITY_LABELS = cfg.rarities.map((r) => r.label);
     RARITY_COLORS = cfg.rarities.map((r) => r.color);
@@ -5678,7 +5779,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
   // 补钓/重连标脏下次打开单次刷新，另有手动「↻ 刷新」。缓存只作首绘与重复打开渲染，
   // 每会话首次打开仍拉一次校准，已购态不会被旧缓存钉死。
   let fishBoardLoaded = false, fishBoardLoadingAt = 0, fishBoardCache = null;
-  const fishCacheKey = () => "chat-fish-panel-v282-" + CLIENT_ID;
+  const fishCacheKey = () => "chat-fish-panel-v283-" + CLIENT_ID;
   const beijingDayStr = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   function saveFishCache() {
     try {
@@ -6192,56 +6293,94 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
       }, fishAuto ? 260 : 1300);
     }, m.biteMs);
   }
-  let fishAuto = false, fishAutoTimer = null;
+  // No global localStorage toggle: only the authenticated server opt-in
+  // enables auto fishing. The identity-scoped timestamp is a UI hint only.
+  let fishAuto = false, fishAutoTimer = null, fishAutoReady = false, fishAutoTogglePending = false;
   let fishPhaseSince = Date.now();
+  let catchupSentFor = 0, catchupRetryAt = 0, catchupSentAt = 0;
+  let fishOfflinePending = 0, protectedCatchupSent = false;
+  const fishAutoTimeKey = "fish-auto-ts:" + CLIENT_ID;
+  function fishAwayTs() {
+    try { return Number(localStorage.getItem(fishAutoTimeKey) || 0) || 0; } catch (e) { return 0; }
+  }
+  function writeFishAwayTs(ts) {
+    try { if (ts) localStorage.setItem(fishAutoTimeKey, String(ts)); else localStorage.removeItem(fishAutoTimeKey); } catch (e) {}
+  }
+  function finishFishCatchup() {
+    fishOfflinePending = 0; protectedCatchupSent = false;
+    catchupSentFor = 0;
+    catchupRetryAt = 0;
+    if (fishAuto) writeFishAwayTs(Date.now());
+  }
   function fishAutoLoop() {
-    if (!fishAuto) return;
-    // v281 ts 只在前台且无待结算离开时长时刷新：后台 timer 被节流仍会跑，
-    // 此前每跑一次就把 fish-auto-ts 刷成现在，回前台离开时长永远 <90 秒；
-    // 重开页面时 loop 首跑也会先刷 ts，必须先查离开时长再刷新。
-    const ts0 = Number(localStorage.getItem("fish-auto-ts") || 0);
-    const awayPending = ts0 && Date.now() - ts0 > 90000;
-    if (document.visibilityState === "visible" && !awayPending) {
-      try { localStorage.setItem("fish-auto-ts", String(Date.now())); } catch (e) {}
-    }
+    clearTimeout(fishAutoTimer);
+    if ((!fishAuto && !fishOfflinePending) || !fishAutoReady) return;
+    fishAutoTimer = setTimeout(fishAutoLoop, 1200);
+    if (fishOfflinePending || (quotaState && quotaState.level >= 3)) { maybeCatchup(); return; }
+    if (!ws || ws.readyState !== 1 || document.visibilityState !== "visible") return;
     if (fishPhase !== "idle" && Date.now() - fishPhaseSince > 15000) {
       fishPhase = "idle"; setPondPhase("idle"); clearTimeout(fishBiteTimer);
-      const b = $("fish-cast"); b.disabled = false; b.classList.remove("reel", "waiting"); }
-    // 离开时长待结算时先发补钓再抛竿，避免新竿 last_cast 钳掉离线时长
-    const awayTs = Number(localStorage.getItem("fish-auto-ts") || 0);
-    if (awayTs && Date.now() - awayTs > 90000 && catchupSentFor !== awayTs) maybeCatchup();
-    else if (fishPhase === "idle" && Date.now() >= fishCooldownUntil) { const b = $("fish-cast"); b.disabled = false; fishPhaseSince = Date.now(); b.click(); }
-    fishAutoTimer = setTimeout(fishAutoLoop, 1200);
+      const b = $("fish-cast"); b.disabled = false; b.classList.remove("reel", "waiting");
+    }
+    const ts = fishAwayTs();
+    if (ts && Date.now() - ts > 90000) { maybeCatchup(); return; }
+    writeFishAwayTs(Date.now());
+    if (fishPhase === "idle" && Date.now() >= fishCooldownUntil) {
+      const b = $("fish-cast"); b.disabled = false; fishPhaseSince = Date.now(); b.click();
+    }
   }
-  function setFishAuto(on) {
-    fishAuto = on;
-    try { localStorage.setItem("fish-auto", on ? "1" : "0"); } catch (e) {}
+  function applyFishAutoState(state) {
+    const wasAuto = fishAuto;
+    fishAutoReady = true;
+    fishAutoTogglePending = false;
+    fishAuto = state.enabled === true;
+    fishOfflinePending = Number(state.pending) || 0;
+    $("fish-auto").disabled = false;
     $("fish-auto").classList.toggle("on", fishAuto);
     $("fish-auto").setAttribute("aria-checked", fishAuto ? "true" : "false");
     $("fish-auto-state").textContent = fishAuto ? "开" : "关";
     clearTimeout(fishAutoTimer);
-    if (fishAuto) fishAutoLoop();
+    if (!fishAuto) {
+      writeFishAwayTs(0); catchupSentFor = 0;
+      if (fishOfflinePending) fishAutoTimer = setTimeout(fishAutoLoop, 300);
+      return;
+    }
+    const ts = fishAwayTs();
+    const floor = Math.max(state.enabledAt || 0, state.lastActivity || 0);
+    if (!ts || ts < floor) writeFishAwayTs(floor || Date.now());
+    if (!wasAuto) catchupRetryAt = 0;
+    // Yield until the history/quota message has updated the local UI.
+    fishAutoTimer = setTimeout(fishAutoLoop, 300);
   }
-  $("fish-auto").onclick = () => setFishAuto(!fishAuto);
-  // v281 补钓触发统一入口：切后台回来/重开页面/断线重连都走这里。
-  // ts 只在收到结算结果后刷新（见 fish_catchup_result）；ws 未连上时保留 ts
-  // 等 onopen 重试（此前无条件刷 ts，断线回来直接把离线时长清零）。
-  let catchupSentFor = 0;
+  $("fish-auto").disabled = true;
+  $("fish-auto").onclick = () => {
+    if (!fishAutoReady || fishAutoTogglePending || !ws || ws.readyState !== 1) return;
+    if (!fishAuto && quotaState && quotaState.level >= 3) { toast("额度保护中，稍后再开启挂机", "err"); return; }
+    fishAutoTogglePending = true;
+    $("fish-auto").disabled = true;
+    send({ type: "fish_auto_set", enabled: !fishAuto });
+  };
   function maybeCatchup() {
-    if (!fishAuto) return;
-    const ts = Number(localStorage.getItem("fish-auto-ts") || 0);
-    if (!ts || Date.now() - ts <= 90000 || catchupSentFor === ts) return;
-    if (!ws || ws.readyState !== 1) return;
+    if ((!fishAuto && !fishOfflinePending) || !fishAutoReady) return;
+    const protectedNow = !!(quotaState && quotaState.level >= 3);
+    if (protectedNow && (fishOfflinePending || protectedCatchupSent)) return;
+    if (document.visibilityState !== "visible" || !ws || ws.readyState !== 1) return;
+    const ts = fishAwayTs() || (fishOfflinePending ? 1 : 0), now = Date.now();
+    if (!ts || (!fishOfflinePending && now - ts <= 90000) || now < catchupRetryAt) return;
+    if (!protectedNow) protectedCatchupSent = false;
+    // A lost response may be retried; server cursor is idempotent.
+    if (catchupSentFor === ts && now - catchupSentAt < 45000) return;
     catchupSentFor = ts;
+    catchupSentAt = now;
+    if (protectedNow) protectedCatchupSent = true;
     loadFishUi();
-    ws.send(JSON.stringify({ type: "fish_catchup", since: ts }));
+    send({ type: "fish_catchup", since: ts });
   }
   window.__maybeCatchup = maybeCatchup;
-  window.__catchupRetry = () => { catchupSentFor = 0; };
+  window.__catchupRetry = () => { catchupSentFor = 0; catchupRetryAt = Date.now() + 30000; };
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") maybeCatchup();
   });
-  try { if (localStorage.getItem("fish-auto") === "1") setFishAuto(true); } catch (e) {}
   const SHOP_ITEMS = [
     { id: "color_rose", name: "樱花粉昵称", price: 50, kind: "color", value: "#e85d9e", bg: "linear-gradient(140deg,#ffe3f0,#ffc2dc)" },
     { id: "color_ocean", name: "海洋蓝昵称", price: 50, kind: "color", value: "#1e9be0", bg: "linear-gradient(140deg,#dff3ff,#b3e0fb)" },
@@ -6340,7 +6479,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     if (fishUiLoaded) return;
     fishUiLoaded = true;
     const sc = document.createElement("script");
-    sc.src = "/chat/fish-ui-assets.js?v=282";
+    sc.src = "/chat/fish-ui-assets.js?v=283";
     document.head.append(sc);
   }
   // 美术素材懒加载（插画 data URI 独立文件，打开玩法时才载）
@@ -6353,12 +6492,12 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     // 鱼图 URL 只在图鉴渲染到该鱼时请求（loading=lazy），背景只在选中钓点时请求。
     const loadExpansionArt = () => {
       const scx = document.createElement("script");
-      scx.src = "/chat/art-expansion.js?v=282";
+      scx.src = "/chat/art-expansion.js?v=283";
       scx.onload = () => { renderDex(); if (fishGear) applySpotArt(); };
       document.head.append(scx);
     };
     const sc = document.createElement("script");
-    sc.src = "/chat/art-data.js?v=282";
+    sc.src = "/chat/art-data.js?v=283";
     sc.onerror = loadExpansionArt;
     sc.onload = () => {
       loadExpansionArt();
@@ -6400,7 +6539,7 @@ html[data-theme="night"] .catchup-stat .cu-lab, html[data-theme="cyber"] .catchu
     };
     document.head.append(sc);
   })();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=282").then((r) => r.update()).catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?v=283").then((r) => r.update()).catch(() => {});
 </script>
 
 

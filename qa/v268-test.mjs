@@ -170,8 +170,10 @@ function client(name, clientId) {
   ok("simulate 80 -> L3", q.level === 3);
   mark = a.inbox.length;
   a.send({ type: "fish_catchup", since: Date.now() - 3600000 });
-  const e3 = await a.waitFrom(mark, (m) => m.type === "error");
-  ok("L3 fish_catchup paused with notice", /额度保护/.test(e3.text) && e3.quotaLevel === 3);
+  const e3 = await a.waitFrom(mark, (m) => ["error","fish_catchup_result","fish_catchup_deferred"].includes(m.type));
+  ok("L3 fish_catchup never issues new rewards",
+    e3.type === "fish_catchup_deferred" || (e3.type === "fish_catchup_result" && e3.casts === 0) ||
+    (e3.type === "error" && /额度保护/.test(e3.text)));
   mark = a.inbox.length;
   a.send({ type: "fish_cast", auto: true });
   const e3b = await a.waitFrom(mark, (m) => m.type === "error");

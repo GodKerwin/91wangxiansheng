@@ -1,0 +1,84 @@
+// SQLite model only (row billing not Cloudflare). Online durable journal.
+import assert from "node:assert/strict";
+import {makeSqlite} from "./sqlite-adapter.mjs";
+import {Db} from "../src/core/database.js";
+import {SqlMetrics} from "../src/core/metrics.js";
+import {onlineBatchPolicy,batchDue,nextBatchDue,buildOnlineBatch,persistOnlineBatch,recoverOnlineBatches,batchPayload} from "../src/modules/fish-online-batch.js";
+import {settlePending,insertSettleEvent} from "../src/core/settle.js";
+const {sql,transactionSync}=makeSqlite(),db=new Db(sql,new SqlMetrics(),transactionSync);
+const exec=(q,...a)=>db.execute("qa","schema",q,...a),one=(q,...a)=>db.queryOne("qa","check",q,...a),all=(q,...a)=>db.queryAll("qa","check",q,...a);
+exec("CREATE TABLE fish_settle_events(event_id TEXT PRIMARY KEY,client_id TEXT,name TEXT,kind TEXT,payload TEXT,settled INTEGER,created INTEGER,settled_at INTEGER)");
+exec("CREATE INDEX idx_settle_pending ON fish_settle_events(settled,created)");
+exec("CREATE INDEX idx_settle_client ON fish_settle_events(client_id,settled,created)");
+exec("CREATE TABLE fishers(client_id TEXT PRIMARY KEY,name TEXT,last_cast INTEGER,total INTEGER,best INTEGER,combo INTEGER,quest_day TEXT,quest_count INTEGER,quest_claimed INTEGER,last_catchup INTEGER)");
+exec("CREATE TABLE points(client_id TEXT PRIMARY KEY,name TEXT,points INTEGER,streak INTEGER,last_day TEXT)");
+exec("CREATE TABLE fish_collection(client_id TEXT,fish TEXT,rarity INTEGER,n INTEGER,max_weight REAL,first_ts INTEGER,trait_mask INTEGER,PRIMARY KEY(client_id,fish,rarity))");
+exec("CREATE TABLE fish_board_agg(client_id TEXT PRIMARY KEY,name TEXT,total INTEGER,legend INTEGER,trait INTEGER,heavy REAL,heavy_fish TEXT,week_count INTEGER,week_start INTEGER,score INTEGER,best INTEGER)");
+const now=Date.now(),tiers=[{rarity:0,pts:5}],questDay=new Date(now+8*3600000).toISOString().slice(0,10);
+let checks=0;
+function eq(n,a,b){assert.deepEqual(a,b,n);console.log("PASS",n);checks++}
+function make(prior,i,clientId="u",policy=onlineBatchPolicy(false,0)){
+ const at=now+i*30000;
+ return buildOnlineBatch(prior,{eventId:clientId+"-"+i,clientId,name:"甲",now:at,policy,pointsBase:10,
+   gear:{rod:1,bait:0,spot:0,rod_trait:""},fisher:{last_cast:at,total:i+1,best:0,combo:i+1,quest_day:questDay,quest_count:i+1,quest_claimed:0},
+   entry:{fish:"普通鱼",rarity:0,weight:i+1,n:1,ts:at,firstTs:at},pointsDelta:5,treasure:i===0?"瓶子":null});
+}
+eq("normal policy",onlineBatchPolicy(false,0),{windowMs:300000,maxReels:12});
+eq("low activity",onlineBatchPolicy(true,0),{windowMs:600000,maxReels:20});
+eq("quota warning",onlineBatchPolicy(false,1),{windowMs:600000,maxReels:20});
+exec("INSERT INTO points VALUES('u','甲',10,0,NULL)");
+const first=make(null,0);
+db.transaction("qa","first",()=>persistOnlineBatch(db,first,null));
+eq("first insert one event",one("SELECT COUNT(*) n FROM fish_settle_events WHERE settled=0").n,1);
+eq("first unawarded base",one("SELECT points FROM points WHERE client_id='u'").points,10);
+let recovered=recoverOnlineBatches(db,tiers).get("u");
+eq("wake restores event",recovered.eventId,first.eventId);
+eq("wake restores points and gear",recovered.pointsDelta,5);
+eq("wake preserves deadline",recovered.dueAt,now+300000);
+eq("wake preserves reward treasure receipt",recovered.treasures,[["瓶子",1]]);
+const second=make(recovered,1,"u",onlineBatchPolicy(true,1));
+eq("same id",second.eventId,first.eventId);
+eq("policy change cannot extend",second.dueAt,first.dueAt);
+eq("prior immutable",recovered.aggEntries.get("普通鱼|0").n,1);
+exec("CREATE TRIGGER force_fail BEFORE UPDATE ON fish_settle_events BEGIN SELECT RAISE(ABORT,'injected write failure'); END");
+assert.throws(()=>db.transaction("qa","failed",()=>persistOnlineBatch(db,second,recovered)),/injected write failure/);checks++;
+eq("rollback retains first",recoverOnlineBatches(db,tiers).get("u").reels,1);
+exec("DROP TRIGGER force_fail");
+db.transaction("qa","second",()=>persistOnlineBatch(db,second,recovered));
+eq("update retains one event",one("SELECT count(*) n FROM fish_settle_events").n,1);
+recovered=recoverOnlineBatches(db,tiers).get("u");
+eq("wake after two rods",recovered.reels,2);
+eq("wake after two rods points",recovered.pointsDelta,10);
+eq("count aggregate",recovered.aggEntries.get("普通鱼|0").n,2);
+eq("max weight",recovered.aggEntries.get("普通鱼|0").weight,2);
+eq("first timestamp",recovered.aggEntries.get("普通鱼|0").firstTs,now);
+eq("due before deadline",batchDue(recovered,now+299999),false);
+eq("due at deadline",batchDue(recovered,now+300000),true);
+eq("next due",nextBatchDue(new Map([["u",recovered]]),now),now+300000);
+eq("settle exactly once",settlePending(db,tiers,"u","新名").events,1);
+eq("points committed",one("SELECT points FROM points WHERE client_id='u'").points,20);
+eq("fisher total",one("SELECT total FROM fishers WHERE client_id='u'").total,2);
+eq("current name wins",one("SELECT name FROM fishers WHERE client_id='u'").name,"新名");
+eq("collection",one("SELECT n FROM fish_collection WHERE client_id='u'").n,2);
+eq("repeat no-op",settlePending(db,tiers,"u").events,0);
+eq("stale update refused",(()=>{try{persistOnlineBatch(db,second,recovered);return false}catch{return true}})(),true);
+eq("wake after settle empty",recoverOnlineBatches(db,tiers).size,0);
+let cap=null;
+for(let i=0;i<12;i++) cap=make(cap,i,"cap");
+eq("12 rods limit",batchDue(cap,now+30000),true);
+eq("cap wake immediately due",nextBatchDue(new Map([["cap",cap]]),now+30000),now+30000);
+const old=make(null,0,"legacy"),p=batchPayload(old);p.v=1;delete p.batch;
+insertSettleEvent(db,"legacy-0",p,0);
+eq("legacy recovery no in-memory batch",recoverOnlineBatches(db,tiers).size,0);
+eq("legacy already settled",one("SELECT settled FROM fish_settle_events WHERE event_id='legacy-0'").settled,1);
+exec("INSERT INTO fish_settle_events VALUES('bad','bad','坏','reel','{}',0,?,NULL)",now);
+assert.throws(()=>recoverOnlineBatches(db,tiers),/invalid legacy/);checks++;
+// Invalid v3 must block rather than assume empty recovered cache
+exec("UPDATE fish_settle_events SET payload='{\"v\":3}' WHERE event_id='bad'");
+assert.throws(()=>recoverOnlineBatches(db,tiers),/invalid durable/);checks++;
+exec("DELETE FROM fish_settle_events WHERE event_id='bad'");
+for(let i=0;i<200;i++)exec("INSERT INTO fish_settle_events VALUES(?,?,?,'reel','{}',0,?,NULL)","qa-"+i,"qa-"+i,"qa",now);
+assert.throws(()=>recoverOnlineBatches(db,tiers),/bounded room capacity/);checks++;
+const qp=all("EXPLAIN QUERY PLAN SELECT event_id,client_id,payload FROM fish_settle_events WHERE settled=0 ORDER BY created LIMIT 200");
+assert.ok(qp.some(r=>/SEARCH.*idx_settle_pending/.test(r.detail)));console.log("PASS indexed recovery",qp[0].detail);checks++;
+console.log("ALL PASS",checks);

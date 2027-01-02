@@ -9,14 +9,14 @@ const headers = read("public/_headers");
 let fail = 0;
 const ok = (name, cond) => { console.log((cond ? "PASS " : "FAIL ") + name); if (!cond) fail++; };
 
-ok("VERSION v282", src.includes('const VERSION = "2026-12-31.282";'));
-ok("前端引用 ?v=282 x5", (html.match(/\?v=282/g) || []).length === 5);
+ok("VERSION v283", src.includes('const VERSION = "2027-01-02.283";'));
+ok("前端引用 ?v=283 x5", (html.match(/\?v=283/g) || []).length === 5);
 ok("无残留 ?v=273", !html.includes("?v=273"));
-ok("SW cache v118", sw.includes('"chat-cache-v118"'));
+ok("SW cache v119", sw.includes('"chat-cache-v119"'));
 const assetsBytes = statSync(new URL("../public/chat/fish-ui-assets.js", import.meta.url)).size;
 ok("fish-ui-assets.js ≤70KB（实测 " + assetsBytes + "B）", assetsBytes <= 70 * 1024);
 ok("素材懒加载（loadFishUi + 面板点击触发）",
-  html.includes("function loadFishUi()") && html.includes('sc.src = "/chat/fish-ui-assets.js?v=282"')
+  html.includes("function loadFishUi()") && html.includes('sc.src = "/chat/fish-ui-assets.js?v=283"')
   && html.includes('$("rail-fish").addEventListener("click", loadFishUi)'));
 ok("素材长缓存头", headers.includes("/chat/fish-ui-assets.js"));
 ok("chips 三态 CSS（v276 纯CSS皮革选中/已购浅绿/未选米白金边，无贴图）",

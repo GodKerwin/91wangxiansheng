@@ -97,9 +97,10 @@ if (fw.type === "fish_wait") {
   const rep1 = await metrics(a);
   mark = a.inbox.length;
   a.send({ type: "fish_cast" });
-  const cd = await a.waitFrom(mark, (m) => m.type === "fish_result" && m.cooldown);
+  // blessing 清零冷却时第二次抛竿合法进入等待，不应等 cooldown 回包
+  const cd = await a.waitFrom(mark, (m) => m.type === "fish_wait" || (m.type === "fish_result" && m.cooldown));
   const rep2 = await metrics(a);
-  ok("冷却拦截", cd.cooldown > 0);
+  ok("冷却拦截", r1.cooldown > 0 ? cd.type === "fish_result" && cd.cooldown > 0 : cd.type === "fish_wait");
   ok("fish_cast 批次优先零 SQL",
     sqlCount(rep2, "fish", "cast_last_cast") === sqlCount(rep1, "fish", "cast_last_cast"));
 } else {

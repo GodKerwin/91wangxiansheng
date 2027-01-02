@@ -155,8 +155,10 @@ const victimId = "qa-sec-victim-" + RUN;
   ok("音乐无签名403", noTok.status === 403, "status=" + noTok.status);
   const badTok = await fetch(BASE + "/chat/music/search?q=test&mt=9999999999999.00000000000000000000000000000000");
   ok("音乐假签名403", badTok.status === 403, "status=" + badTok.status);
-  const good = await fetch(BASE + "/chat/music/ping?mt=" + encodeURIComponent(musicToken));
-  ok("音乐真签名放行(非403)", good.status !== 403, "status=" + good.status);
+  // Unknown endpoint passes the signature gate then returns 404 before upstream fetch.
+  // No real music endpoint or external account needed for automated local QA.
+  const good = await fetch(BASE + "/chat/music/qa-no-upstream?mt=" + encodeURIComponent(musicToken));
+  ok("音乐真签名通过认证、未知端点404且不访问上游", good.status === 404, "status=" + good.status);
 }
 
 // 7. 会员 token 不广播：旁观者收到的 member 消息无 token
@@ -237,31 +239,21 @@ const victimId = "qa-sec-victim-" + RUN;
   }
 }
 
-// 13. 外出收获汇总卡数据：模拟离开 2 小时补钓，summary 分布合计=casts、best 带重量/词条；
-//     短离开（<2 竿）不下发结果（前端不弹窗）
+// 13. Adversarial regression: gear-only or enabled but no actual catch
+// cannot claim offline fish. Positive summary covered by fish-auto-ws-test.
 {
   const { c } = await joinClient("补钓甲" + RUN, "qa-sec-catchup-" + RUN);
-  c.send({ type: "fish_gear" }); // 建 fisher 行（last_cast=0）
+  c.send({ type: "fish_gear" });
   await c.wait((m) => m.type === "fish_gear");
   let mark = c.inbox.length;
   c.send({ type: "fish_catchup", since: Date.now() - 2 * 3600000 });
   const r = await c.waitFrom(mark, (m) => m.type === "fish_catchup_result", 15000);
-  const s = r.summary || {};
-  const sum = (s.epic || []).reduce((a, e) => a + e.n, 0) +
-    (s.rare || []).reduce((a, e) => a + e.n, 0) + (s.common || 0);
-  ok("补钓汇总分布合计=竿数", sum === r.casts && r.casts >= 200, "casts=" + r.casts + " sum=" + sum);
-  ok("补钓汇总离开时长约2小时", s.awayMs > 1.9 * 3600000 && s.awayMs <= 2 * 3600000 + 5000, "awayMs=" + s.awayMs);
-  ok("本段最佳带重量与词条字段", !!r.best && typeof r.best.weight === "number" && "trait" in r.best &&
-    (s.epic.length ? r.best.rarity >= 3 : true), JSON.stringify(r.best));
-  ok("宝物计数与明细一致", s.treasureCount === (s.treasures || []).reduce((a, t) => a + t.n, 0),
-    "treasures=" + s.treasureCount);
-  // 结算后 last_catchup=now，短离开再报不重复补钓（前端不弹窗）
-  mark = c.inbox.length;
-  c.send({ type: "fish_catchup", since: Date.now() - 60000 });
-  await sleep(600);
-  // v281 短离开回空结果（casts=0，前端不弹窗），不再沉默导致客户端反复重试
-  const empty = c.inbox.slice(mark).find((m) => m.type === "fish_catchup_result");
-  ok("短离开不补钓不弹窗", !!empty && empty.casts === 0 && !empty.summary);
+  ok("新用户伪造时间补钓拒绝", r.casts === 0 && !r.summary && r.eligible === false);
+  mark = c.inbox.length; c.send({ type: "fish_auto_set", enabled: true });
+  await c.waitFrom(mark, (m) => m.type === "fish_auto_state" && m.enabled);
+  mark = c.inbox.length; c.send({ type: "fish_catchup", since: 1 });
+  const empty = await c.waitFrom(mark, (m) => m.type === "fish_catchup_result");
+  ok("开启挂机但没钓过鱼也不能补钓", empty.casts === 0 && !empty.summary && !empty.eligible);
   c.ws.close();
 }
 

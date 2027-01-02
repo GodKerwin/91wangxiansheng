@@ -3,7 +3,7 @@
 // 触发 fish_gear 才出现；且每次开面板重拉 fish_board（15s 去重外）。
 import { readFileSync } from "node:fs";
 const html = readFileSync(new URL("../public/chat/index.html", import.meta.url), "utf8");
-const src = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+const src = readFileSync(new URL("../src/modules/chat-fish-board-read.js", import.meta.url), "utf8"); // batch6: fish_board 读路径已拆模块
 let fail = 0;
 const ok = (name, cond) => { console.log((cond ? "PASS " : "FAIL ") + name); if (!cond) fail++; };
 
@@ -14,8 +14,8 @@ ok("gearRow 含 bait_owned（含无行默认 0）",
   src.includes("bait_owned: fisherRow.bait_owned || 0") && src.includes('rod_trait: "", bait_owned: 0'));
 
 // 前端缓存：按版本+身份、任务/天气按日失效、已购首绘
-ok("缓存 key 按版本+身份", html.includes('"chat-fish-panel-v282-" + CLIENT_ID'));
-ok("缓存版本与前端引用一致 v279", html.includes("?v=282"));
+ok("缓存 key 按版本+身份", html.includes('"chat-fish-panel-v283-" + CLIENT_ID'));
+ok("缓存版本与前端引用一致 v279", html.includes("?v=283"));
 ok("loadFishCache 任务/天气按日失效",
   html.includes("if (c.day === beijingDayStr()) { fishQuest = c.quest || fishQuest;"));
 ok("开面板先缓存渲染、未加载才请求一次",

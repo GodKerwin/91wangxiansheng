@@ -13,6 +13,11 @@ export function makeSqlite() {
         const rows = stmt.all(...params);
         return { toArray: () => rows, rowsRead: rows.length, rowsWritten: 0 };
       }
+      if (/\bRETURNING\b/i.test(query)) {
+        const rows = stmt.all(...params);
+        const changed = db.prepare("SELECT changes() AS n").get().n;
+        return { toArray: () => rows, rowsRead: 0, rowsWritten: Number(changed) || 0 };
+      }
       const info = stmt.run(...params);
       return { toArray: () => [], rowsRead: 0, rowsWritten: Number(info.changes) || 0 };
     },
